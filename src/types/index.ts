@@ -405,6 +405,7 @@ export interface AppState {
   keywords: KeywordItem[];
   gscOpportunities: GscOpportunity[];
   folders: TopicFolder[];
+  selectedTopicIds: string[];
   lastSyncTime: string;
   studioDoc: StudioDocument;
   publishSettings: PublishSettings;

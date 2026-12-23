@@ -8,11 +8,11 @@ function escapeXml(text: string): string {
 }
 
 const PALETTES = [
-  { bg1: '#1E1B4B', bg2: '#312E81', accent: '#14B8A6', soft: '#A5B4FC', grid: '#FFFFFF' },
-  { bg1: '#0F172A', bg2: '#0F766E', accent: '#818CF8', soft: '#99F6E4', grid: '#FFFFFF' },
-  { bg1: '#312E81', bg2: '#4F46E5', accent: '#2DD4BF', soft: '#E0E7FF', grid: '#FFFFFF' },
-  { bg1: '#134E4A', bg2: '#1E293B', accent: '#A78BFA', soft: '#CCFBF1', grid: '#FFFFFF' },
-  { bg1: '#1E293B', bg2: '#4338CA', accent: '#34D399', soft: '#C7D2FE', grid: '#FFFFFF' },
+  { bg1: '#064E3B', bg2: '#0F766E', accent: '#34D399', soft: '#D1FAE5', grid: '#FFFFFF' },
+  { bg1: '#10231C', bg2: '#047857', accent: '#2DD4BF', soft: '#CCFBF1', grid: '#FFFFFF' },
+  { bg1: '#065F46', bg2: '#059669', accent: '#A7F3D0', soft: '#ECFDF5', grid: '#FFFFFF' },
+  { bg1: '#134E4A', bg2: '#047857', accent: '#34D399', soft: '#D1FAE5', grid: '#FFFFFF' },
+  { bg1: '#0F2E24', bg2: '#0F766E', accent: '#10B981', soft: '#D1FAE5', grid: '#FFFFFF' },
 ];
 
 export function generateEditorialCoverDataUrl(

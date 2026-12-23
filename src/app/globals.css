@@ -25,34 +25,41 @@
 }
 
 @theme {
-  --color-background: #F5F7FB;
-  --color-background-mist: #F5F7FB;
-  --color-canvas: #F5F7FB;
+  --color-background: #F2F7F5;
+  --color-background-mist: #ECFDF5;
+  --color-canvas: #F2F7F5;
   --color-surface: #FFFFFF;
-  --color-surface-subtle: #F1F5F9;
-  --color-border: #D9E1EC;
-  --color-border-strong: #CBD5E1;
-  --color-text-primary: #172033;
-  --color-text-secondary: #64748B;
-  --color-text-muted: #64748B;
-  --color-primary: #4F46E5;
-  --color-primary-end: #4338CA;
+  --color-surface-subtle: #E8F2EE;
+  --color-secondary: #E8F2EE;
+  --color-border: #D6E4DE;
+  --color-border-strong: #B9D0C6;
+  --color-text-primary: #10231C;
+  --color-text-secondary: #526A61;
+  --color-text-muted: #526A61;
+
+  --color-primary: #059669;
+  --color-primary-end: #047857;
   --color-on-primary: #FFFFFF;
-  --color-primary-hover: #4338CA;
-  --color-primary-soft: #EEF2FF;
-  --color-on-primary-soft: #3730A3;
-  --color-violet: #6D28D9;
+  --color-primary-hover: #047857;
+  --color-primary-soft: #ECFDF5;
+  --color-primary-tint: #D1FAE5;
+  --color-on-primary-soft: #065F46;
+
+  --color-violet: #0F766E;
   --color-on-violet: #FFFFFF;
-  --color-violet-soft: #F3E8FF;
-  --color-on-violet-soft: #5B21B6;
-  --color-geo-teal: #0D9488;
+  --color-violet-soft: #CCFBF1;
+  --color-on-violet-soft: #115E59;
+
+  --color-geo-teal: #0F766E;
   --color-on-geo-teal: #FFFFFF;
-  --color-geo-teal-soft: #CCFBF1;
-  --color-on-geo-teal-soft: #0F766E;
+  --color-geo-teal-soft: #D1FAE5;
+  --color-on-geo-teal-soft: #065F46;
+
   --color-warning: #D97706;
-  --color-on-warning: #172033;
+  --color-on-warning: #10231C;
   --color-warning-soft: #FEF3C7;
   --color-on-warning-soft: #92400E;
+
   --color-error: #DC2626;
   --color-on-error: #FFFFFF;
   --color-error-soft: #FEE2E2;
@@ -77,8 +84,8 @@
   }
 
   body {
-    background-color: #F5F7FB;
-    color: #172033;
+    background-color: #F2F7F5;
+    color: #10231C;
     font-family: "Shabnam", Tahoma, system-ui, sans-serif;
     overflow-x: clip;
     min-height: 100dvh;
@@ -89,23 +96,33 @@
   input,
   textarea,
   select {
-    outline-color: #4F46E5;
+    outline-color: #059669;
   }
 }
 
 .hero-mist {
-  background-color: #F5F7FB;
-  background-image: radial-gradient(circle at 80% 0%, rgba(79, 70, 229, 0.05), transparent 45%);
+  background-color: #F2F7F5;
+  background-image:
+    radial-gradient(ellipse 65% 55% at 85% 0%, rgba(5, 150, 105, 0.14), transparent 60%),
+    radial-gradient(ellipse 50% 45% at 12% 20%, rgba(15, 118, 110, 0.10), transparent 55%),
+    linear-gradient(180deg, #ECFDF5 0%, #F2F7F5 68%, #F2F7F5 100%);
+}
+
+.hero-grid-pattern {
+  background-image:
+    linear-gradient(to left, rgba(5, 150, 105, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(5, 150, 105, 0.055) 1px, transparent 1px);
+  background-size: 36px 36px;
 }
 
 .card-elevated {
-  box-shadow: 0 1px 3px rgba(23, 32, 51, 0.04), 0 4px 12px -4px rgba(23, 32, 51, 0.05);
+  box-shadow: 0 1px 3px rgba(16, 35, 28, 0.045), 0 6px 16px -6px rgba(5, 150, 105, 0.07);
 }
 
 .card-elevated-lg {
-  box-shadow: 0 4px 16px -4px rgba(23, 32, 51, 0.08), 0 1px 4px rgba(23, 32, 51, 0.04);
+  box-shadow: 0 8px 24px -6px rgba(16, 35, 28, 0.09), 0 2px 6px rgba(5, 150, 105, 0.06);
 }
 
 .deep-indigo-band {
-  background-color: #172033;
+  background-color: #10231C;
 }

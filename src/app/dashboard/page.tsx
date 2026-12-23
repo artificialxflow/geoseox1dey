@@ -14,12 +14,16 @@ import {
   CheckCircle2,
   Compass,
   TrendingUp,
+  Database,
+  Sparkles,
+  AlertCircle,
 } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { ContentTrendChart, QueueDonutChart } from '@/components/shared/Charts';
 import { useApp } from '@/context/AppContext';
 import { formatNumber, formatToman, toPersianDigits } from '@/utils/format';
 import { formatJalaliDisplay } from '@/utils/jalali';
+import { dispatchOpenAssistant, getProjectMemorySources } from '@/utils/ragEngine';
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -27,6 +31,7 @@ export default function DashboardPage() {
   const activeProject = state.projects[state.activeProjectId];
   const connectedCount = state.publishSettings.channels.filter((c) => c.connected).length;
   const totalTopics = state.folders.reduce((sum, f) => sum + f.items.length, 0);
+  const ragMemory = getProjectMemorySources(state);
 
   const publishedQueueCount = state.queue.filter((q) => q.status === 'published').length;
   const pendingQueueCount = state.queue.filter(
@@ -251,6 +256,96 @@ export default function DashboardPage() {
         </div>
       </section>
 
+      {/* Project Smart Memory (RAG) Transparency Section */}
+      <section className="bg-surface border border-border rounded-2xl p-4 sm:p-6 card-elevated flex flex-col gap-4">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <span className="w-10 h-10 rounded-xl bg-primary-soft text-primary flex items-center justify-center shrink-0">
+              <Database className="w-5 h-5" />
+            </span>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="font-bold text-[16.5px] text-text-primary">
+                  حافظه هوشمند پروژه (RAG)
+                </h2>
+                <span className="px-2.5 py-0.5 rounded-md bg-primary-tint text-on-primary-soft text-[11px] font-bold tabular-nums">
+                  آمادگی حافظه: {toPersianDigits(ragMemory.overallReadiness)}٪
+                </span>
+              </div>
+              <p className="text-[12.5px] text-text-secondary mt-0.5">
+                دستیار هوشمند و موتور تولید محتوا به‌صورت زنده از این ۵ منبع پروژه برای پاسخ‌گویی و
+                رعایت لحن برند تغذیه می‌شوند.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() =>
+                dispatchOpenAssistant({
+                  tab: 'chat',
+                  prompt: 'گزارش وضعیت پروژه و پیشنهاد قدم بعدی',
+                })
+              }
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[12.5px] font-bold transition-colors cursor-pointer"
+            >
+              <Sparkles className="w-4 h-4" />
+              <span>دریافت گزارش از دستیار هوشمند</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => dispatchOpenAssistant({ tab: 'memory' })}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-border bg-canvas hover:border-primary text-text-primary text-[12px] font-bold transition-colors cursor-pointer"
+            >
+              <span>نمایش در پنجره چت‌بات</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+          {ragMemory.sources.map((src) => (
+            <Link
+              key={src.id}
+              href={src.href}
+              className="rounded-xl bg-canvas border border-border hover:border-primary p-3.5 flex flex-col justify-between gap-2.5 transition-colors"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <span className="font-bold text-[12.5px] text-text-primary leading-snug">
+                  {src.title}
+                </span>
+                {src.status === 'complete' ? (
+                  <CheckCircle2 className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+                ) : src.status === 'attention' ? (
+                  <AlertCircle className="w-4 h-4 text-warning shrink-0 mt-0.5" />
+                ) : (
+                  <Clock className="w-4 h-4 text-geo-teal shrink-0 mt-0.5" />
+                )}
+              </div>
+
+              <p className="text-[11.5px] text-text-secondary leading-relaxed line-clamp-2">
+                {src.summary}
+              </p>
+
+              <div className="flex flex-col gap-1.5 pt-1">
+                <div className="flex items-center justify-between text-[11px] tabular-nums">
+                  <span className="text-text-secondary">{src.metricLabel}</span>
+                  <span className="font-bold text-primary">
+                    {toPersianDigits(src.readinessPct)}٪
+                  </span>
+                </div>
+                <div className="w-full h-1.5 rounded-full bg-surface-subtle overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-primary"
+                    style={{ width: `${Math.max(8, src.readinessPct)}%` }}
+                  />
+                </div>
+              </div>
+            </Link>
+          ))}
+        </div>
+      </section>
+
       {/* Unlocked 6-Step Progress Bar */}
       <section className="bg-surface border border-border rounded-2xl p-4 sm:p-6 card-elevated flex flex-col gap-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -259,7 +354,7 @@ export default function DashboardPage() {
               مسیر ۶ مرحله‌ای تولید و انتشار (آزاد و بدون قفل)
             </h2>
             <p className="text-[13px] text-text-secondary mt-0.5">
-              سبز: تکمیل‌شده · ایندیگو: گام فعلی · خنثی: مراحل بعدی — در هر لحظه آزادانه جابه‌جا شوید.
+              سبز تیره: تکمیل‌شده · سبز زمردی: گام فعلی · خنثی: مراحل بعدی — در هر لحظه آزادانه جابه‌جا شوید.
             </p>
           </div>
           <Link

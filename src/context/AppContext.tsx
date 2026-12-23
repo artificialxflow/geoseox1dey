@@ -78,6 +78,10 @@ export interface AppContextValue {
   updateTopicItem: (folderId: string, itemId: string, patch: Partial<Omit<TopicItem, 'id'>>) => void;
   deleteTopicItem: (folderId: string, itemId: string) => void;
   addSuggestedFolders: (folders: TopicFolder[]) => void;
+  setSelectedTopicIds: (ids: string[]) => void;
+  toggleTopicSelection: (topicId: string) => void;
+  toggleFolderTopicsSelection: (folderId: string) => void;
+  bulkUpdateTopicStatus: (topicIds: string[], target: 'approved' | 'ready' | 'review') => void;
 
   // Studio (Step 5)
   updateStudioDoc: (patch: Partial<StudioDocument>) => void;
@@ -200,6 +204,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             parsed.blogPosts && parsed.blogPosts.length > 0
               ? parsed.blogPosts
               : prev.blogPosts,
+          selectedTopicIds: Array.isArray(parsed.selectedTopicIds)
+            ? parsed.selectedTopicIds
+            : [],
           aiSettings: {
             ...prev.aiSettings,
             ...(parsed.aiSettings ?? {}),
@@ -461,9 +468,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     (id: string) => {
       setState((prev) => {
         const target = prev.folders.find((f) => f.id === id);
+        const removedIds = new Set(target?.items.map((it) => it.id) ?? []);
         return {
           ...prev,
           folders: prev.folders.filter((f) => f.id !== id),
+          selectedTopicIds: prev.selectedTopicIds.filter((tid) => !removedIds.has(tid)),
           activities: target
             ? pushActivity(prev, `حذف پوشه موضوعی «${target.title}».`)
             : prev.activities,
@@ -526,10 +535,120 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               }
             : f
         ),
+        selectedTopicIds: prev.selectedTopicIds.filter((tid) => tid !== itemId),
       }));
       notify('عنوان از پوشه حذف شد.', 'info');
     },
     [notify]
+  );
+
+  const setSelectedTopicIds = useCallback((ids: string[]) => {
+    setState((prev) => ({
+      ...prev,
+      selectedTopicIds: Array.from(new Set(ids)),
+    }));
+  }, []);
+
+  const toggleTopicSelection = useCallback((topicId: string) => {
+    setState((prev) => {
+      const exists = prev.selectedTopicIds.includes(topicId);
+      return {
+        ...prev,
+        selectedTopicIds: exists
+          ? prev.selectedTopicIds.filter((id) => id !== topicId)
+          : [...prev.selectedTopicIds, topicId],
+      };
+    });
+  }, []);
+
+  const toggleFolderTopicsSelection = useCallback((folderId: string) => {
+    setState((prev) => {
+      const folder = prev.folders.find((f) => f.id === folderId);
+      if (!folder || folder.items.length === 0) return prev;
+      const folderItemIds = folder.items.map((it) => it.id);
+      const allSelected = folderItemIds.every((id) => prev.selectedTopicIds.includes(id));
+      if (allSelected) {
+        const removeSet = new Set(folderItemIds);
+        return {
+          ...prev,
+          selectedTopicIds: prev.selectedTopicIds.filter((id) => !removeSet.has(id)),
+        };
+      }
+      return {
+        ...prev,
+        selectedTopicIds: Array.from(new Set([...prev.selectedTopicIds, ...folderItemIds])),
+      };
+    });
+  }, []);
+
+  const bulkUpdateTopicStatus = useCallback(
+    (topicIds: string[], target: 'approved' | 'ready' | 'review') => {
+      if (topicIds.length === 0) return;
+      const targetSet = new Set(topicIds);
+      const labels: Record<'approved' | 'ready' | 'review', string> = {
+        approved: 'تأییدشده',
+        ready: 'آماده',
+        review: 'نیاز به بازبینی',
+      };
+      setState((prev) => ({
+        ...prev,
+        folders: prev.folders.map((folder) => ({
+          ...folder,
+          items: folder.items.map((item) => {
+            if (!targetSet.has(item.id)) return item;
+            if (target === 'approved') {
+              return {
+                ...item,
+                promptPack: {
+                  articlePrompt:
+                    item.promptPack?.articlePrompt ??
+                    `یک مقاله تخصصی و فارسی با موضوع «${item.title}» همراه با پاسخ کوتاه مستقیم و جدول مقایسه بنویس.`,
+                  featuredImagePrompt:
+                    item.promptPack?.featuredImagePrompt ??
+                    `تصویر کاور مدرن، روشن و حرفه‌ای برای مقاله «${item.title}» بدون متن اضافه.`,
+                  inlineImagePrompts:
+                    item.promptPack?.inlineImagePrompts ?? [
+                      `اینفوگرافیک مقایسه معیارهای اصلی درباره «${item.title}»`,
+                    ],
+                  metaTitle: item.promptPack?.metaTitle ?? `${item.title} | راهنمای تخصصی`,
+                  metaDescription:
+                    item.promptPack?.metaDescription ??
+                    `بررسی کامل «${item.title}» همراه با جدول مقایسه، نکات کاربردی و سؤالات متداول.`,
+                  slug:
+                    item.promptPack?.slug ??
+                    `article-${item.id.replace(/[^a-z0-9-]/gi, '').toLowerCase()}`,
+                  directAnswer:
+                    item.promptPack?.directAnswer ??
+                    `برای انتخاب بهتر در موضوع «${item.title}»، ابتدا نیاز و بودجه خود را مشخص کنید و معیارهای کلیدی را مقایسه نمایید.`,
+                  schemaEnabled: item.promptPack?.schemaEnabled ?? true,
+                  approved: true,
+                  updatedAtText: 'تأیید گروهی',
+                },
+              };
+            }
+            if (target === 'ready') {
+              return {
+                ...item,
+                status: 'published',
+              };
+            }
+            return {
+              ...item,
+              status: 'needs-content',
+              promptPack: item.promptPack
+                ? { ...item.promptPack, approved: false, updatedAtText: 'نیاز به بازبینی' }
+                : undefined,
+            };
+          }),
+        })),
+        activities: pushActivity(
+          prev,
+          `تغییر وضعیت گروهی ${topicIds.length} موضوع به «${labels[target]}».`
+        ),
+      }));
+      notify(`وضعیت ${topicIds.length} مورد به «${labels[target]}» تغییر یافت.`);
+    },
+    [notify, pushActivity]
   );
 
   // Studio
@@ -1329,6 +1448,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       updateTopicItem,
       deleteTopicItem,
       addSuggestedFolders,
+      setSelectedTopicIds,
+      toggleTopicSelection,
+      toggleFolderTopicsSelection,
+      bulkUpdateTopicStatus,
       updateStudioDoc,
       loadTopicIntoStudio,
       saveStudioToQueue,
@@ -1394,6 +1517,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       updateTopicItem,
       deleteTopicItem,
       addSuggestedFolders,
+      setSelectedTopicIds,
+      toggleTopicSelection,
+      toggleFolderTopicsSelection,
+      bulkUpdateTopicStatus,
       updateStudioDoc,
       loadTopicIntoStudio,
       saveStudioToQueue,

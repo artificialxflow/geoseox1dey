@@ -328,6 +328,7 @@ export const INITIAL_SEED_STATE: AppState = {
       ],
     },
   ],
+  selectedTopicIds: [],
   lastSyncTime: 'امروز، ساعت ۰۸:۴۲ به وقت تهران',
   studioDoc: {
     id: 'doc-1',
@@ -833,10 +834,10 @@ export const INITIAL_SEED_STATE: AppState = {
       },
     ],
     defaultTextProviderId: 'gapgpt',
-    defaultImageProviderId: 'avalai',
+    defaultImageProviderId: 'gapgpt',
     defaultSearchEngine: 'perplexity',
     perplexityApiKey: '',
-    perplexityModel: 'sonar-pro',
+    perplexityModel: 'perplexity/sonar-pro',
     googleSearchNote: 'دریافت داده از خروجی CSV سرچ کنسول گوگل یا لیست کلیدواژه‌های دستی',
   },
   cart: {

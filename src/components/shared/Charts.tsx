@@ -56,8 +56,8 @@ export function ContentTrendChart({
       >
         <defs>
           <linearGradient id="trendAreaFill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#4F46E5" stopOpacity="0.24" />
-            <stop offset="100%" stopColor="#4F46E5" stopOpacity="0.02" />
+            <stop offset="0%" stopColor="#059669" stopOpacity="0.24" />
+            <stop offset="100%" stopColor="#059669" stopOpacity="0.02" />
           </linearGradient>
         </defs>
 
@@ -70,7 +70,7 @@ export function ContentTrendChart({
               y1={y}
               x2={w - padX}
               y2={y}
-              stroke="#D5DCE8"
+              stroke="#D6E4DE"
               strokeDasharray="4 4"
               strokeWidth="1"
             />
@@ -81,7 +81,7 @@ export function ContentTrendChart({
         <path
           d={linePath}
           fill="none"
-          stroke="#4F46E5"
+          stroke="#059669"
           strokeWidth="2.5"
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -95,8 +95,8 @@ export function ContentTrendChart({
                 cx={p.x}
                 cy={p.y}
                 r={isCurrent ? 5.5 : 3.5}
-                fill={isCurrent ? '#0D9488' : '#FFFFFF'}
-                stroke={isCurrent ? '#FFFFFF' : '#4F46E5'}
+                fill={isCurrent ? '#0F766E' : '#FFFFFF'}
+                stroke={isCurrent ? '#FFFFFF' : '#059669'}
                 strokeWidth="2"
               />
               <text
@@ -139,9 +139,9 @@ export function QueueDonutChart({
   const circumference = 2 * Math.PI * r;
 
   const segments = [
-    { label: 'منتشرشده', value: published, color: '#0D9488', textClass: 'text-on-geo-teal-soft' },
-    { label: 'در انتظار / ارسال', value: pending, color: '#4F46E5', textClass: 'text-primary' },
-    { label: 'نیاز به بررسی', value: failed, color: '#E11D48', textClass: 'text-error' },
+    { label: 'منتشرشده', value: published, color: '#059669', textClass: 'text-primary' },
+    { label: 'در انتظار / ارسال', value: pending, color: '#0F766E', textClass: 'text-geo-teal' },
+    { label: 'نیاز به بررسی', value: failed, color: '#DC2626', textClass: 'text-error' },
   ];
 
   let offset = 0;
@@ -150,7 +150,7 @@ export function QueueDonutChart({
     <div className="flex flex-col sm:flex-row items-center gap-4">
       <div className="relative w-28 h-28 shrink-0">
         <svg viewBox="0 0 120 120" className="w-full h-full -rotate-90" role="img" aria-label="نمودار دایره‌ای وضعیت صف انتشار">
-          <circle cx={cx} cy={cy} r={r} fill="none" stroke="#E2E8F4" strokeWidth="13" />
+          <circle cx={cx} cy={cy} r={r} fill="none" stroke="#D6E4DE" strokeWidth="13" />
           {segments.map((seg) => {
             if (seg.value <= 0) return null;
             const dash = (seg.value / total) * circumference;
@@ -218,13 +218,13 @@ export function VisibilityRingGauge({
   const c = 2 * Math.PI * r;
   const dash = (clamped / 100) * c;
   const strokeColor =
-    clamped >= 80 ? '#0D9488' : clamped >= 50 ? '#4F46E5' : '#D97706';
+    clamped >= 80 ? '#059669' : clamped >= 50 ? '#0F766E' : '#D97706';
 
   return (
     <div className="flex items-center gap-4">
       <div className="relative w-24 h-24 shrink-0">
         <svg viewBox="0 0 112 112" className="w-full h-full -rotate-90" role="img" aria-label={label}>
-          <circle cx="56" cy="56" r={r} fill="none" stroke="#E2E8F4" strokeWidth="10" />
+          <circle cx="56" cy="56" r={r} fill="none" stroke="#D6E4DE" strokeWidth="10" />
           <circle
             cx="56"
             cy="56"

@@ -12,8 +12,15 @@ import {
   LayoutGrid,
   Network,
   CheckCircle2,
+  Clock3,
   SlidersHorizontal,
   Link2,
+  Search,
+  Send,
+  CheckSquare,
+  Square,
+  MinusSquare,
+  X,
 } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { Modal } from '@/components/shared/Modal';
@@ -33,13 +40,49 @@ import type {
 } from '@/types';
 import { formatNumber } from '@/utils/format';
 
+type StatusFilter = 'all' | 'ready' | 'approved' | 'review';
+
+function getItemStatusCategory(item?: TopicItem | null): Exclude<StatusFilter, 'all'> {
+  if (!item) return 'review';
+  if (item.status === 'published') return 'ready';
+  if (item.promptPack?.approved) return 'approved';
+  return 'review';
+}
+
+function getStatusBadge(item?: TopicItem | null): {
+  label: string;
+  className: string;
+  category: Exclude<StatusFilter, 'all'>;
+} {
+  const category = getItemStatusCategory(item);
+  if (category === 'ready') {
+    return {
+      category,
+      label: 'آماده',
+      className: 'bg-primary-tint text-on-primary-soft border-primary/30',
+    };
+  }
+  if (category === 'approved') {
+    return {
+      category,
+      label: 'تأییدشده',
+      className: 'bg-primary-soft text-primary border-primary/30',
+    };
+  }
+  return {
+    category,
+    label: 'نیاز به بازبینی',
+    className: 'bg-warning-soft text-on-warning-soft border-warning/30',
+  };
+}
+
 function makeDefaultPromptPack(
   title: string,
   folderTitle: string,
   brandName: string,
   source: ResearchSource
 ): TopicPromptPack {
-  const sourceLabel = source === 'perplexity' ? 'Perplexity' : 'جست‌وجوی گوگل';
+  const sourceLabel = source === 'perplexity' ? 'Perplexity (از طریق GapGPT)' : 'جست‌وجوی گوگل';
   const cleanSlug =
     title
       .trim()
@@ -75,6 +118,10 @@ export default function ClustersPage() {
     updateTopicItem,
     deleteTopicItem,
     addSuggestedFolders,
+    setSelectedTopicIds,
+    toggleTopicSelection,
+    toggleFolderTopicsSelection,
+    bulkUpdateTopicStatus,
     loadTopicIntoStudio,
     notify,
   } = useApp();
@@ -84,9 +131,13 @@ export default function ClustersPage() {
   const defaultSource: ResearchSource =
     state.aiSettings.defaultSearchEngine === 'google_search' ? 'google' : 'perplexity';
 
-  // Tab switch between Horizontal Matrix View and Visual SVG Tree Graph
+  // Tab switch: Horizontal Matrix View vs HTML+SVG Tree Graph
   const [viewMode, setViewMode] = useState<'matrix' | 'graph'>('matrix');
   const [suggestingTree, setSuggestingTree] = useState(false);
+
+  // Matrix search & status filter
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
 
   // Slide-over Drawer state for editing/approving Cluster/Pillar prompt & SEO
   const [drawerTarget, setDrawerTarget] = useState<{ folderId: string; itemId: string } | null>(
@@ -109,7 +160,9 @@ export default function ClustersPage() {
   // Cluster Item Modal
   const [itemModalOpen, setItemModalOpen] = useState(false);
   const [targetFolderId, setTargetFolderId] = useState('');
-  const [editingItem, setEditingItem] = useState<{ folderId: string; item: TopicItem } | null>(null);
+  const [editingItem, setEditingItem] = useState<{ folderId: string; item: TopicItem } | null>(
+    null
+  );
   const [deletingItem, setDeletingItem] = useState<{ folderId: string; item: TopicItem } | null>(
     null
   );
@@ -120,6 +173,8 @@ export default function ClustersPage() {
     targetUrl: '',
   });
 
+  const selectedSet = useMemo(() => new Set(state.selectedTopicIds), [state.selectedTopicIds]);
+
   const activeDrawerInfo = useMemo(() => {
     if (!drawerTarget) return null;
     const folder = state.folders.find((f) => f.id === drawerTarget.folderId);
@@ -128,19 +183,70 @@ export default function ClustersPage() {
     return { folder, item };
   }, [drawerTarget, state.folders]);
 
-  const totalArticles = useMemo(
-    () => state.folders.reduce((sum, f) => sum + f.items.length, 0),
-    [state.folders]
-  );
-
-  const approvedCount = useMemo(
+  const allItemsFlat = useMemo(
     () =>
-      state.folders.reduce(
-        (sum, f) => sum + f.items.filter((it) => it.promptPack?.approved).length,
-        0
+      state.folders.flatMap((folder) =>
+        folder.items.map((item) => ({ folder, item, status: getItemStatusCategory(item) }))
       ),
     [state.folders]
   );
+
+  const statusCounts = useMemo(() => {
+    const counts = { all: allItemsFlat.length, ready: 0, approved: 0, review: 0 };
+    allItemsFlat.forEach(({ status }) => {
+      counts[status] += 1;
+    });
+    return counts;
+  }, [allItemsFlat]);
+
+  const filteredFolders = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return state.folders
+      .map((folder) => {
+        const pillarItem =
+          folder.items.find((i) => i.type === 'pillar') ?? folder.items[0] ?? null;
+        const clusterItems = folder.items.filter((i) => i.id !== pillarItem?.id);
+
+        const folderMatchesQuery =
+          !q ||
+          folder.title.toLowerCase().includes(q) ||
+          (pillarItem?.title.toLowerCase().includes(q) ?? false);
+
+        const matchingClusters = clusterItems.filter((cl) => {
+          const matchesQ = !q || folderMatchesQuery || cl.title.toLowerCase().includes(q);
+          const matchesS = statusFilter === 'all' || getItemStatusCategory(cl) === statusFilter;
+          return matchesQ && matchesS;
+        });
+
+        const pillarMatchesStatus =
+          statusFilter === 'all' ||
+          (pillarItem ? getItemStatusCategory(pillarItem) === statusFilter : false);
+
+        const keepFolder =
+          (folderMatchesQuery && pillarMatchesStatus) || matchingClusters.length > 0;
+
+        if (!keepFolder) return null;
+
+        return {
+          folder,
+          pillarItem,
+          clusterItems: matchingClusters,
+          allFolderItemsCount: folder.items.length,
+        };
+      })
+      .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
+  }, [state.folders, searchQuery, statusFilter]);
+
+  const visibleSelectableIds = useMemo(() => {
+    const ids: string[] = [];
+    filteredFolders.forEach(({ pillarItem, clusterItems }) => {
+      if (pillarItem) ids.push(pillarItem.id);
+      clusterItems.forEach((c) => ids.push(c.id));
+    });
+    return ids;
+  }, [filteredFolders]);
+
+  const selectedCount = state.selectedTopicIds.length;
 
   const openPromptDrawer = (folder: TopicFolder, item: TopicItem) => {
     setDrawerTarget({ folderId: folder.id, itemId: item.id });
@@ -187,7 +293,7 @@ export default function ClustersPage() {
         coverageLevel: 'medium',
         keywordsCount: 5,
         pagesCount: 3,
-        summary: `ساختار پیشنهادی بر اساس تحقیق ${defaultSource === 'perplexity' ? 'Perplexity' : 'گوگل'} برای پوشش کامل موضوع.`,
+        summary: `ساختار پیشنهادی بر اساس تحقیق ${defaultSource === 'perplexity' ? 'Perplexity (از طریق GapGPT)' : 'گوگل'} برای پوشش کامل موضوع.`,
         researchSource: defaultSource,
         items: [
           {
@@ -313,24 +419,35 @@ export default function ClustersPage() {
     setItemModalOpen(false);
   };
 
-  const handleProceedToStudio = () => {
-    const firstFolder = state.folders[0];
-    const firstItem =
-      firstFolder?.items.find((i) => i.promptPack?.approved) ?? firstFolder?.items[0];
-    if (firstFolder && firstItem) {
+  const handleTransferToStudio = (idsToTransfer?: string[]) => {
+    const targetIds = idsToTransfer && idsToTransfer.length > 0 ? idsToTransfer : state.selectedTopicIds;
+
+    let leadEntry = allItemsFlat.find((entry) => targetIds.includes(entry.item.id));
+    if (!leadEntry) {
+      leadEntry =
+        allItemsFlat.find((entry) => entry.item.promptPack?.approved) ?? allItemsFlat[0];
+    }
+
+    if (leadEntry) {
       loadTopicIntoStudio(
-        firstItem.title,
-        `${firstFolder.parentCategory} > ${firstFolder.title}`,
-        firstItem.promptPack ??
+        leadEntry.item.title,
+        `${leadEntry.folder.parentCategory} > ${leadEntry.folder.title}`,
+        leadEntry.item.promptPack ??
           makeDefaultPromptPack(
-            firstItem.title,
-            firstFolder.title,
+            leadEntry.item.title,
+            leadEntry.folder.title,
             brandBook.siteName || activeProject.name,
-            firstItem.researchSource ?? defaultSource
+            leadEntry.item.researchSource ?? defaultSource
           ),
-        firstItem.researchSource ?? defaultSource
+        leadEntry.item.researchSource ?? defaultSource
       );
     }
+
+    if (targetIds.length > 0) {
+      setSelectedTopicIds(targetIds);
+      notify(`${formatNumber(targetIds.length)} موضوع انتخاب‌شده به استودیو منتقل شد.`, 'success');
+    }
+
     router.push('/studio');
   };
 
@@ -338,7 +455,7 @@ export default function ClustersPage() {
     <AppShell
       title="درخت موضوعی و پرامپت‌ها"
       stepText="گام ۴ از ۶"
-      subtitle="پیلارها و کلاسترها را بررسی کنید، پرامپت هر کلاستر را تأیید کنید و نقشه لینک را ببینید"
+      subtitle="پیلارها و کلاسترها را انتخاب و مدیریت کنید، پرامپت‌ها را تأیید کنید و نقشه لینک را ببینید"
     >
       <WizardStepper currentStep={3} />
 
@@ -381,14 +498,16 @@ export default function ClustersPage() {
 
         <div className="flex flex-wrap items-center gap-2 text-[12px]">
           <span className="text-text-secondary tabular-nums ml-1">
-            {formatNumber(state.folders.length)} پیلار · {formatNumber(totalArticles)} عنوان ·{' '}
-            <strong className="text-geo-teal">{formatNumber(approvedCount)} تأییدشده</strong>
+            {formatNumber(state.folders.length)} پیلار · {formatNumber(statusCounts.all)} عنوان ·{' '}
+            <strong className="text-primary">
+              {formatNumber(statusCounts.ready + statusCounts.approved)} آماده/تأییدشده
+            </strong>
           </span>
           <button
             type="button"
             disabled={suggestingTree}
             onClick={handleSuggestTree}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-geo-teal/35 bg-geo-teal-soft/50 hover:bg-geo-teal hover:text-on-geo-teal text-on-geo-teal-soft font-bold transition-colors cursor-pointer whitespace-nowrap disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-primary/35 bg-primary-soft hover:bg-primary hover:text-on-primary text-on-primary-soft font-bold transition-colors cursor-pointer whitespace-nowrap disabled:opacity-60"
           >
             {suggestingTree ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -400,7 +519,7 @@ export default function ClustersPage() {
           <button
             type="button"
             onClick={openAddFolder}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-border bg-canvas hover:bg-surface-subtle text-text-primary font-medium transition-colors cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-border bg-canvas hover:bg-surface-subtle text-text-primary font-bold transition-colors cursor-pointer whitespace-nowrap"
           >
             <FolderPlus className="w-3.5 h-3.5 text-primary" />
             <span>پیلار جدید</span>
@@ -408,18 +527,164 @@ export default function ClustersPage() {
         </div>
       </section>
 
-      {/* TAB 1: Horizontal Matrix Layout (Right = Pillar, Directly Opposite = Clusters) */}
+      {/* TAB 1: Enhanced Horizontal Matrix with Checkboxes, Search, Filter & Bulk Actions */}
       {viewMode === 'matrix' && (
         <section className="flex flex-col gap-4">
-          {state.folders.length === 0 ? (
+          {/* Search + Status Filter Toolbar */}
+          <div className="bg-surface border border-border rounded-2xl p-3.5 sm:p-4 card-elevated flex flex-col gap-3">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              {/* Search input */}
+              <div className="relative flex-1 max-w-md">
+                <Search className="w-4 h-4 text-text-secondary absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="جست‌وجو در نام پیلار یا کلاسترها..."
+                  className="w-full pr-9 pl-8 py-2 rounded-xl border border-border bg-canvas text-[12.5px] text-text-primary placeholder:text-text-secondary focus:border-primary focus:outline-none"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    aria-label="پاک کردن جست‌وجو"
+                    onClick={() => setSearchQuery('')}
+                    className="absolute left-2.5 top-1/2 -translate-y-1/2 text-text-secondary hover:text-text-primary cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+
+              {/* Status quick filter pills */}
+              <div className="flex flex-wrap items-center gap-1.5 text-[12px]">
+                {(
+                  [
+                    { id: 'all', label: 'همه', count: statusCounts.all },
+                    { id: 'ready', label: 'آماده', count: statusCounts.ready },
+                    { id: 'approved', label: 'تأییدشده', count: statusCounts.approved },
+                    { id: 'review', label: 'نیاز به بازبینی', count: statusCounts.review },
+                  ] as const
+                ).map((tab) => {
+                  const active = statusFilter === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setStatusFilter(tab.id)}
+                      className={`px-3 py-1.5 rounded-xl font-bold transition-colors cursor-pointer tabular-nums ${
+                        active
+                          ? 'bg-primary text-on-primary'
+                          : 'bg-canvas border border-border text-text-secondary hover:text-text-primary hover:border-primary/40'
+                      }`}
+                    >
+                      {tab.label} ({formatNumber(tab.count)})
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Selection & Bulk Actions Bar */}
+            <div className="pt-3 border-t border-border flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex flex-wrap items-center gap-2 text-[12px]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const allVisibleSelected =
+                      visibleSelectableIds.length > 0 &&
+                      visibleSelectableIds.every((id) => selectedSet.has(id));
+                    if (allVisibleSelected) {
+                      setSelectedTopicIds([]);
+                    } else {
+                      setSelectedTopicIds(visibleSelectableIds);
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-border bg-canvas hover:border-primary text-text-primary font-bold cursor-pointer"
+                >
+                  {visibleSelectableIds.length > 0 &&
+                  visibleSelectableIds.every((id) => selectedSet.has(id)) ? (
+                    <CheckSquare className="w-4 h-4 text-primary" />
+                  ) : (
+                    <Square className="w-4 h-4 text-text-secondary" />
+                  )}
+                  <span>انتخاب همه</span>
+                </button>
+
+                {selectedCount > 0 ? (
+                  <>
+                    <span className="px-2.5 py-1 rounded-lg bg-primary-soft text-on-primary-soft font-bold tabular-nums">
+                      {formatNumber(selectedCount)} مورد انتخاب شده
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedTopicIds([])}
+                      className="text-text-secondary hover:text-error font-medium cursor-pointer"
+                    >
+                      لغو انتخاب
+                    </button>
+                  </>
+                ) : (
+                  <span className="text-text-secondary">
+                    برای تغییر وضعیت گروهی یا انتقال به استودیو، پیلار یا کلاسترها را تیک بزنید.
+                  </span>
+                )}
+              </div>
+
+              {selectedCount > 0 && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="inline-flex items-center gap-1 rounded-xl bg-canvas border border-border p-1 text-[11.5px]">
+                    <span className="px-2 text-text-secondary font-medium">تغییر وضعیت:</span>
+                    <button
+                      type="button"
+                      onClick={() => bulkUpdateTopicStatus(state.selectedTopicIds, 'approved')}
+                      className="px-2.5 py-1 rounded-lg bg-primary-soft text-primary hover:bg-primary hover:text-on-primary font-bold transition-colors cursor-pointer"
+                    >
+                      تأییدشده
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => bulkUpdateTopicStatus(state.selectedTopicIds, 'ready')}
+                      className="px-2.5 py-1 rounded-lg bg-primary-tint text-on-primary-soft hover:bg-primary hover:text-on-primary font-bold transition-colors cursor-pointer"
+                    >
+                      آماده
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => bulkUpdateTopicStatus(state.selectedTopicIds, 'review')}
+                      className="px-2.5 py-1 rounded-lg bg-warning-soft text-on-warning-soft hover:bg-warning hover:text-on-primary font-bold transition-colors cursor-pointer"
+                    >
+                      نیاز به بازبینی
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => handleTransferToStudio(state.selectedTopicIds)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[12px] font-bold transition-colors cursor-pointer"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    <span>انتقال به استودیو ({formatNumber(selectedCount)})</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Matrix Rows */}
+          {filteredFolders.length === 0 ? (
             <div className="bg-surface border border-dashed border-border-strong rounded-2xl p-10 text-center text-[13px] text-text-secondary">
-              هنوز پیلاری ایجاد نشده است. از دکمه «پیلار جدید» یا «پیشنهاد پیلار هوشمند» استفاده کنید.
+              {state.folders.length === 0
+                ? 'هنوز پیلاری ایجاد نشده است. از دکمه «پیلار جدید» یا «پیشنهاد پیلار هوشمند» استفاده کنید.'
+                : 'موردی با جست‌وجو یا فیلتر فعلی پیدا نشد. فیلترها را تغییر دهید.'}
             </div>
           ) : (
-            state.folders.map((folder) => {
-              const pillarItem =
-                folder.items.find((i) => i.type === 'pillar') ?? folder.items[0] ?? null;
-              const clusterItems = folder.items.filter((i) => i.id !== pillarItem?.id);
+            filteredFolders.map(({ folder, pillarItem, clusterItems }) => {
+              const folderItemIds = folder.items.map((it) => it.id);
+              const selectedInFolder = folderItemIds.filter((id) => selectedSet.has(id)).length;
+              const allFolderSelected =
+                folderItemIds.length > 0 && selectedInFolder === folderItemIds.length;
+              const someFolderSelected = selectedInFolder > 0 && !allFolderSelected;
+              const pillarBadge = getStatusBadge(pillarItem);
 
               return (
                 <div
@@ -427,11 +692,37 @@ export default function ClustersPage() {
                   className="bg-surface border border-border rounded-2xl p-4 sm:p-5 card-elevated grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch"
                 >
                   {/* Right Column (RTL Start): Pillar Card */}
-                  <div className="md:col-span-4 rounded-xl bg-primary-soft/55 border border-primary/25 p-4 flex flex-col justify-between gap-3 min-w-0">
-                    <div className="flex flex-col gap-2">
+                  <div
+                    className={`md:col-span-4 rounded-xl border p-4 flex flex-col justify-between gap-3 min-w-0 transition-colors ${
+                      allFolderSelected || someFolderSelected
+                        ? 'bg-primary-soft/80 border-primary'
+                        : 'bg-primary-soft/45 border-primary/25'
+                    }`}
+                  >
+                    <div className="flex flex-col gap-2.5">
                       <div className="flex items-center justify-between gap-2 text-[11px]">
-                        <span className="font-bold text-primary">پیلار اصلی</span>
+                        <button
+                          type="button"
+                          onClick={() => toggleFolderTopicsSelection(folder.id)}
+                          aria-label={`انتخاب پیلار ${folder.title} و تمام کلاسترهایش`}
+                          className="inline-flex items-center gap-1.5 font-bold text-primary cursor-pointer"
+                        >
+                          {allFolderSelected ? (
+                            <CheckSquare className="w-4 h-4 text-primary shrink-0" />
+                          ) : someFolderSelected ? (
+                            <MinusSquare className="w-4 h-4 text-primary shrink-0" />
+                          ) : (
+                            <Square className="w-4 h-4 text-primary/70 shrink-0" />
+                          )}
+                          <span>پیلار اصلی</span>
+                        </button>
+
                         <div className="flex items-center gap-1">
+                          <span
+                            className={`px-2 py-0.5 rounded-md border text-[10px] font-bold ${pillarBadge.className}`}
+                          >
+                            {pillarBadge.label}
+                          </span>
                           <button
                             type="button"
                             onClick={() => openEditFolder(folder)}
@@ -451,19 +742,35 @@ export default function ClustersPage() {
                         </div>
                       </div>
 
-                      <h2 className="font-bold text-[15.5px] text-text-primary leading-snug">
+                      <h2 className="font-bold text-[15.5px] text-text-primary leading-snug break-words">
                         {folder.title}
                       </h2>
+
                       {pillarItem && (
-                        <p className="text-[12.5px] text-text-secondary leading-relaxed">
-                          صفحه مرجع: <strong className="text-text-primary">{pillarItem.title}</strong>
-                        </p>
+                        <div className="flex items-start gap-2 rounded-lg bg-surface/85 border border-border px-2.5 py-2">
+                          <input
+                            type="checkbox"
+                            checked={selectedSet.has(pillarItem.id)}
+                            onChange={() => toggleTopicSelection(pillarItem.id)}
+                            aria-label={`انتخاب صفحه پیلار ${pillarItem.title}`}
+                            className="mt-0.5 w-4 h-4 accent-primary cursor-pointer shrink-0"
+                          />
+                          <p className="text-[12px] text-text-secondary leading-relaxed break-words">
+                            صفحه مرجع:{' '}
+                            <strong className="text-text-primary">{pillarItem.title}</strong>
+                          </p>
+                        </div>
                       )}
                     </div>
 
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-primary/15">
                       <span className="text-[11.5px] text-text-secondary tabular-nums">
-                        {formatNumber(clusterItems.length)} کلاستر متصل
+                        {formatNumber(clusterItems.length)} کلاستر
+                        {selectedInFolder > 0 && (
+                          <strong className="text-primary mr-1">
+                            ({formatNumber(selectedInFolder)} انتخاب‌شده)
+                          </strong>
+                        )}
                       </span>
                       {pillarItem && (
                         <button
@@ -482,7 +789,7 @@ export default function ClustersPage() {
                   <div className="md:col-span-8 flex flex-col justify-between gap-3 min-w-0">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[12px] font-bold text-text-secondary">
-                        کلاسترهای زیرمجموعه (روی هر کارت برای ویرایش پرامپت و سئو کلیک کنید)
+                        کلاسترهای زیرمجموعه (تیک بزنید یا برای ویرایش پرامپت کلیک کنید)
                       </span>
                       <button
                         type="button"
@@ -496,12 +803,15 @@ export default function ClustersPage() {
 
                     {clusterItems.length === 0 ? (
                       <div className="flex-1 rounded-xl border border-dashed border-border-strong bg-canvas p-5 flex items-center justify-center text-[12.5px] text-text-secondary">
-                        هنوز کلاستری مقابل این پیلار اضافه نشده است.
+                        {statusFilter === 'all' && !searchQuery
+                          ? 'هنوز کلاستری مقابل این پیلار اضافه نشده است.'
+                          : 'کلاستری با فیلتر فعلی در این پیلار وجود ندارد.'}
                       </div>
                     ) : (
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         {clusterItems.map((cluster) => {
-                          const isApproved = Boolean(cluster.promptPack?.approved);
+                          const isChecked = selectedSet.has(cluster.id);
+                          const badge = getStatusBadge(cluster);
                           return (
                             <div
                               key={cluster.id}
@@ -514,16 +824,31 @@ export default function ClustersPage() {
                                   openPromptDrawer(folder, cluster);
                                 }
                               }}
-                              className={`rounded-xl p-3.5 border transition-colors flex flex-col justify-between gap-2.5 cursor-pointer text-right ${
-                                isApproved
-                                  ? 'bg-geo-teal-soft/25 border-geo-teal/40 hover:border-geo-teal'
-                                  : 'bg-canvas border-border hover:border-primary'
+                              className={`rounded-xl p-3.5 border transition-all flex flex-col justify-between gap-2.5 cursor-pointer text-right ${
+                                isChecked
+                                  ? 'bg-primary-soft/50 border-primary shadow-xs'
+                                  : 'bg-canvas/70 border-border hover:border-primary/60 hover:bg-surface'
                               }`}
                             >
                               <div className="flex items-start justify-between gap-2">
-                                <h3 className="font-bold text-[13.5px] text-text-primary leading-snug">
-                                  {cluster.title}
-                                </h3>
+                                <div className="flex items-start gap-2.5 min-w-0">
+                                  <div
+                                    className="pt-0.5 shrink-0"
+                                    onClick={(e) => e.stopPropagation()}
+                                  >
+                                    <input
+                                      type="checkbox"
+                                      checked={isChecked}
+                                      onChange={() => toggleTopicSelection(cluster.id)}
+                                      aria-label={`انتخاب کلاستر ${cluster.title}`}
+                                      className="w-4 h-4 accent-primary cursor-pointer"
+                                    />
+                                  </div>
+                                  <h3 className="font-bold text-[13.5px] text-text-primary leading-snug break-words">
+                                    {cluster.title}
+                                  </h3>
+                                </div>
+
                                 <div
                                   className="flex items-center gap-0.5 shrink-0"
                                   onClick={(e) => e.stopPropagation()}
@@ -532,13 +857,15 @@ export default function ClustersPage() {
                                     type="button"
                                     onClick={() => openEditItem(folder.id, cluster)}
                                     aria-label={`ویرایش عنوان ${cluster.title}`}
-                                    className="p-1 rounded-md text-text-secondary hover:text-primary cursor-pointer"
+                                    className="p-1 rounded-md text-text-secondary hover:text-primary hover:bg-surface cursor-pointer"
                                   >
                                     <Pencil className="w-3.5 h-3.5" />
                                   </button>
                                   <button
                                     type="button"
-                                    onClick={() => setDeletingItem({ folderId: folder.id, item: cluster })}
+                                    onClick={() =>
+                                      setDeletingItem({ folderId: folder.id, item: cluster })
+                                    }
                                     aria-label={`حذف ${cluster.title}`}
                                     className="p-1 rounded-md text-error hover:bg-error-soft cursor-pointer"
                                   >
@@ -547,21 +874,24 @@ export default function ClustersPage() {
                                 </div>
                               </div>
 
-                              <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
-                                <span className="inline-flex items-center gap-1 text-text-secondary">
-                                  <Link2 className="w-3.5 h-3.5 text-geo-teal" />
-                                  <span>لینک داخلی به پیلار</span>
+                              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/70 text-[11px]">
+                                <span
+                                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border font-bold ${badge.className}`}
+                                >
+                                  {badge.category === 'ready' ? (
+                                    <CheckCircle2 className="w-3 h-3" />
+                                  ) : badge.category === 'approved' ? (
+                                    <Sparkles className="w-3 h-3" />
+                                  ) : (
+                                    <Clock3 className="w-3 h-3" />
+                                  )}
+                                  {badge.label}
                                 </span>
-                                {isApproved ? (
-                                  <span className="inline-flex items-center gap-1 font-bold text-geo-teal">
-                                    <CheckCircle2 className="w-3.5 h-3.5" />
-                                    <span>پرامپت تأییدشده</span>
-                                  </span>
-                                ) : (
-                                  <span className="font-bold text-primary">
-                                    تنظیم پرامپت و سئو
-                                  </span>
-                                )}
+
+                                <span className="inline-flex items-center gap-1 text-geo-teal font-semibold">
+                                  <Link2 className="w-3 h-3" />
+                                  <span>لینک ← پیلار</span>
+                                </span>
                               </div>
                             </div>
                           );
@@ -576,9 +906,9 @@ export default function ClustersPage() {
         </section>
       )}
 
-      {/* TAB 2: Structured SVG Visual Tree Graph with PNG/SVG Download */}
+      {/* TAB 2: Native HTML RTL Cards + Dynamic SVG Visual Tree Graph */}
       {viewMode === 'graph' && (
-        <section className="bg-surface border border-border rounded-2xl p-4 sm:p-6 card-elevated">
+        <section>
           <ClusterTreeGraph
             projectName={activeProject.name}
             projectDomain={activeProject.domain}
@@ -593,12 +923,20 @@ export default function ClustersPage() {
       <WizardBottomBar
         prevHref="/keywords"
         prevLabel="گام قبلی (کلیدواژه)"
-        onNext={handleProceedToStudio}
-        nextLabel="تأیید و رفتن به تولید محتوا"
-        helperText={`${formatNumber(approvedCount)} از ${formatNumber(totalArticles)} عنوان آماده تولید در استودیو هستند.`}
+        onNext={() => handleTransferToStudio()}
+        nextLabel={
+          selectedCount > 0
+            ? `انتقال ${formatNumber(selectedCount)} موضوع به استودیو`
+            : 'تأیید و رفتن به تولید محتوا'
+        }
+        helperText={
+          selectedCount > 0
+            ? `${formatNumber(selectedCount)} موضوع انتخاب‌شده به‌صورت خودکار در استودیو تیک می‌خورند.`
+            : `${formatNumber(statusCounts.approved + statusCounts.ready)} از ${formatNumber(statusCounts.all)} عنوان آماده تولید در استودیو هستند.`
+        }
       />
 
-      {/* Slide-Over Drawer: Edit & Approve Prompts + SEO for Clicked Cluster/Pillar */}
+      {/* Slide-Over Drawer: Edit & Approve Prompts + SEO */}
       <Drawer
         open={Boolean(activeDrawerInfo && promptDraft)}
         onClose={() => setDrawerTarget(null)}
@@ -613,7 +951,7 @@ export default function ClustersPage() {
             <button
               type="button"
               onClick={() => handleSavePromptDrawer(true)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-geo-teal hover:opacity-95 text-on-geo-teal text-[12.5px] font-bold cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[12.5px] font-bold cursor-pointer"
             >
               <CheckCircle2 className="w-4 h-4" />
               <span>تأیید و ذخیره پرامپت</span>
@@ -720,7 +1058,9 @@ export default function ClustersPage() {
             <div className="pt-3 border-t border-border flex flex-col gap-3">
               <h3 className="font-bold text-[13px] text-text-primary">تنظیمات سئو و GEO</h3>
               <label className="flex flex-col gap-1">
-                <span className="text-[12px] font-bold text-text-secondary">عنوان سئو (Meta Title)</span>
+                <span className="text-[12px] font-bold text-text-secondary">
+                  عنوان سئو (Meta Title)
+                </span>
                 <input
                   type="text"
                   value={promptDraft.metaTitle}
@@ -729,7 +1069,9 @@ export default function ClustersPage() {
                 />
               </label>
               <label className="flex flex-col gap-1">
-                <span className="text-[12px] font-bold text-text-secondary">توضیحات سئو (Meta Description)</span>
+                <span className="text-[12px] font-bold text-text-secondary">
+                  توضیحات سئو (Meta Description)
+                </span>
                 <textarea
                   rows={2}
                   value={promptDraft.metaDescription}
@@ -756,7 +1098,7 @@ export default function ClustersPage() {
                   onChange={(e) =>
                     setPromptDraft({ ...promptDraft, schemaEnabled: e.target.checked })
                   }
-                  className="accent-geo-teal w-4 h-4"
+                  className="accent-primary w-4 h-4"
                 />
                 <span>تولید خودکار داده ساختاریافته (Schema + FAQ)</span>
               </label>
@@ -799,7 +1141,7 @@ export default function ClustersPage() {
               rows={2}
               value={folderForm.summary}
               onChange={(e) => setFolderForm({ ...folderForm, summary: e.target.value })}
-              className="px-3.5 py-2 rounded-xl border border-border bg-canvas text-[13px] text-text-primary focus:border-primary focus:outline-none"
+              className="px-3.5 py-2.5 rounded-xl border border-border bg-canvas text-[13px] text-text-primary focus:border-primary focus:outline-none"
             />
           </label>
           <div className="flex justify-end gap-2 pt-3 border-t border-border">
