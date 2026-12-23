@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   Globe,
@@ -9,6 +9,7 @@ import {
   Clapperboard,
   Palette,
   Webhook,
+  Radio,
   ClipboardList,
   ArrowLeft,
 } from 'lucide-react';
@@ -25,12 +26,22 @@ const ICON_MAP = {
   design: Palette,
   video: Clapperboard,
   api: Webhook,
+  iot: Radio,
 };
 
 export default function ServicesPage() {
   const { state } = useApp();
   const [quoteOpen, setQuoteOpen] = useState(false);
   const [initialServiceId, setInitialServiceId] = useState<string>(SERVICE_CATALOG[0].id);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const requested = new URLSearchParams(window.location.search).get('service');
+    if (requested && SERVICE_CATALOG.some((s) => s.id === requested)) {
+      setInitialServiceId(requested);
+      setQuoteOpen(true);
+    }
+  }, []);
 
   const recentQuotes = state.orders.filter((o) => o.orderKind !== 'plan').slice(0, 4);
 

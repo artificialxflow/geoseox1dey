@@ -10,6 +10,9 @@ import {
   Globe2,
   Link2,
   Sparkles,
+  ZoomIn,
+  ZoomOut,
+  RotateCcw,
 } from 'lucide-react';
 import type { TopicFolder, TopicItem, ToastMessage } from '@/types';
 import { toPersianDigits } from '@/utils/format';
@@ -125,6 +128,7 @@ export function ClusterTreeGraph({
     height: 480,
   });
   const [exporting, setExporting] = useState<'svg' | 'png' | null>(null);
+  const [zoom, setZoom] = useState<number>(1);
 
   const normalizedFolders = useMemo(
     () =>
@@ -147,18 +151,19 @@ export function ClusterTreeGraph({
     if (!container || !rootEl) return;
 
     const cRect = container.getBoundingClientRect();
-    const width = Math.max(container.scrollWidth, Math.ceil(cRect.width));
-    const height = Math.max(container.scrollHeight, Math.ceil(cRect.height));
+    const safeZoom = zoom || 1;
+    const width = Math.max(container.scrollWidth, container.offsetWidth, Math.ceil(cRect.width / safeZoom));
+    const height = Math.max(container.scrollHeight, container.offsetHeight, Math.ceil(cRect.height / safeZoom));
     setSvgSize({ width, height });
 
     const relRect = (el: HTMLElement) => {
       const r = el.getBoundingClientRect();
       return {
-        left: r.left - cRect.left,
-        right: r.right - cRect.left,
-        top: r.top - cRect.top,
-        bottom: r.bottom - cRect.top,
-        cy: r.top - cRect.top + r.height / 2,
+        left: (r.left - cRect.left) / safeZoom,
+        right: (r.right - cRect.left) / safeZoom,
+        top: (r.top - cRect.top) / safeZoom,
+        bottom: (r.bottom - cRect.top) / safeZoom,
+        cy: (r.top - cRect.top + r.height / 2) / safeZoom,
       };
     };
 
@@ -215,7 +220,7 @@ export function ClusterTreeGraph({
     });
 
     setEdges(nextEdges);
-  }, [normalizedFolders]);
+  }, [normalizedFolders, zoom]);
 
   useLayoutEffect(() => {
     recomputeEdges();
@@ -532,6 +537,38 @@ export function ClusterTreeGraph({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {/* Zoom controls */}
+          <div className="inline-flex items-center gap-1 rounded-lg bg-surface border border-border p-0.5 text-xs">
+            <button
+              type="button"
+              onClick={() => setZoom((z) => Math.max(0.6, Number((z - 0.15).toFixed(2))))}
+              aria-label="کوچک‌نمایی"
+              className="p-1.5 rounded-md hover:bg-surface-subtle text-text-primary cursor-pointer"
+            >
+              <ZoomOut className="w-3.5 h-3.5" />
+            </button>
+            <span className="px-1.5 text-[11px] font-bold text-text-secondary tabular-nums min-w-[42px] text-center">
+              {toPersianDigits(Math.round(zoom * 100))}٪
+            </span>
+            <button
+              type="button"
+              onClick={() => setZoom((z) => Math.min(1.5, Number((z + 0.15).toFixed(2))))}
+              aria-label="بزرگ‌نمایی"
+              className="p-1.5 rounded-md hover:bg-surface-subtle text-text-primary cursor-pointer"
+            >
+              <ZoomIn className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setZoom(1)}
+              aria-label="بازنشانی بزرگ‌نمایی"
+              title="بازنشانی"
+              className="p-1.5 rounded-md hover:bg-surface-subtle text-text-secondary hover:text-text-primary cursor-pointer border-r border-border"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
           <button
             type="button"
             onClick={handleDownloadPng}
@@ -554,11 +591,15 @@ export function ClusterTreeGraph({
       </div>
 
       {/* Native HTML RTL Tree Cards + Dynamic SVG Connectors */}
-      <div className="overflow-x-auto bg-canvas/85 p-4 sm:p-6">
+      <div className="overflow-auto bg-canvas/85 p-4 sm:p-6">
         <div
           ref={canvasRef}
           dir="rtl"
-          className="relative min-w-[880px] flex items-center gap-14 sm:gap-16 py-2"
+          style={{
+            transform: `scale(${zoom})`,
+            transformOrigin: 'top right',
+          }}
+          className="relative min-w-[880px] flex items-center gap-14 sm:gap-16 py-2 transition-transform duration-150"
         >
           {/* SVG Connectors Behind Cards */}
           <svg
@@ -729,6 +770,18 @@ export function ClusterTreeGraph({
                             <p className="text-[12.5px] font-bold text-text-primary leading-relaxed break-words group-hover:text-primary transition-colors">
                               {cluster.title}
                             </p>
+                            {cluster.subtopics && cluster.subtopics.length > 0 && (
+                              <div className="mt-2 pt-1.5 border-t border-border/70 flex flex-wrap gap-1">
+                                {cluster.subtopics.map((sub, sIdx) => (
+                                  <span
+                                    key={`${cluster.id}-sub-${sIdx}`}
+                                    className="px-2 py-0.5 rounded-md bg-canvas border border-border text-[10.5px] text-text-secondary"
+                                  >
+                                    {sub}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
                           </button>
                         );
                       })

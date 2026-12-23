@@ -17,6 +17,10 @@ import {
   CheckCircle2,
   Link2,
   TrendingUp,
+  Radio,
+  Scale,
+  Database,
+  Activity,
 } from 'lucide-react';
 import { PublicHeader } from '@/components/layout/PublicHeader';
 import { SiteFooter } from '@/components/layout/SiteFooter';
@@ -47,6 +51,7 @@ const SERVICE_ICONS = {
   design: Palette,
   video: Clapperboard,
   api: Webhook,
+  iot: Radio,
 };
 
 export default function LandingPage() {
@@ -387,6 +392,86 @@ export default function LandingPage() {
                 </div>
               );
             })}
+          </div>
+        </section>
+
+        {/* Secondary Specialized Path: IoT & Hardware-to-Software Integration */}
+        <section id="iot-integration" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          <div className="bg-surface border border-border rounded-3xl p-6 sm:p-8 card-elevated flex flex-col gap-6">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-border">
+              <div className="flex items-start gap-3.5 max-w-2xl">
+                <span className="w-11 h-11 rounded-2xl bg-geo-teal-soft text-geo-teal flex items-center justify-center shrink-0 mt-0.5">
+                  <Radio className="w-5 h-5" />
+                </span>
+                <div>
+                  <span className="text-[12px] font-bold text-geo-teal">
+                    مسیر تخصصی دوم · یکپارچه‌سازی تجهیزات صنعتی و فروشگاهی
+                  </span>
+                  <h2 className="font-bold text-[20px] sm:text-[24px] text-text-primary mt-0.5">
+                    اتصال تجهیزات و اینترنت اشیا (IoT) به نرم‌افزار
+                  </h2>
+                  <p className="text-[13.5px] text-text-secondary leading-relaxed mt-1.5">
+                    علاوه بر رشد ارگانیک سئو و GEO، تیم فنی جئوسئوایکس داده‌های تجهیزات فیزیکی شما را
+                    به‌صورت مستقیم و ایمن به نرم‌افزار حسابداری، وب‌سایت، اپلیکیشن یا ERP متصل می‌کند.
+                  </p>
+                </div>
+              </div>
+
+              <Link
+                href="/services?service=svc-iot"
+                className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-geo-teal hover:opacity-95 text-on-geo-teal text-[13.5px] font-bold shadow-sm transition-opacity whitespace-nowrap shrink-0 self-start lg:self-center"
+              >
+                <span>ثبت سفارش اتصال سخت‌افزار</span>
+                <ArrowLeft className="w-4 h-4 shrink-0" />
+              </Link>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="rounded-2xl bg-canvas border border-border p-4 flex items-start gap-3">
+                <span className="w-9 h-9 rounded-xl bg-primary-soft text-primary flex items-center justify-center shrink-0">
+                  <Scale className="w-4 h-4" />
+                </span>
+                <div className="min-w-0">
+                  <h3 className="font-bold text-[14px] text-text-primary leading-snug">
+                    ارسال مستقیم وزن ترازو و باسکول
+                  </h3>
+                  <p className="text-[12.5px] text-text-secondary leading-relaxed mt-1">
+                    ارسال مستقیم وزن ترازو و باسکول از طریق پورت ترازو به سیستم حسابداری و وب بدون
+                    ورود دستی و خطای اپراتوری.
+                  </p>
+                </div>
+              </div>
+
+              <div className="rounded-2xl bg-canvas border border-border p-4 flex items-start gap-3">
+                <span className="w-9 h-9 rounded-xl bg-geo-teal-soft text-geo-teal flex items-center justify-center shrink-0">
+                  <Database className="w-4 h-4" />
+                </span>
+                <div className="min-w-0">
+                  <h3 className="font-bold text-[14px] text-text-primary leading-snug">
+                    ثبت خودکار تراکنش و موجودی
+                  </h3>
+                  <p className="text-[12.5px] text-text-secondary leading-relaxed mt-1">
+                    ثبت خودکار تراکنش و موجودی در سایت یا اپلیکیشن هم‌زمان با توزین، اسکن یا خروج کالا
+                    از انبار.
+                  </p>
+                </div>
+              </div>
+
+              <div className="rounded-2xl bg-canvas border border-border p-4 flex items-start gap-3">
+                <span className="w-9 h-9 rounded-xl bg-primary-soft text-primary flex items-center justify-center shrink-0">
+                  <Activity className="w-4 h-4" />
+                </span>
+                <div className="min-w-0">
+                  <h3 className="font-bold text-[14px] text-text-primary leading-snug">
+                    مانیتورینگ و گزارش‌گیری لحظه‌ای
+                  </h3>
+                  <p className="text-[12.5px] text-text-secondary leading-relaxed mt-1">
+                    مانیتورینگ دستگاه‌ها و گزارش‌گیری لحظه‌ای از وضعیت اتصال، میزان تولید و شاخص‌های
+                    عملیاتی در داشبورد یکپارچه.
+                  </p>
+                </div>
+              </div>
+            </div>
           </div>
         </section>
 

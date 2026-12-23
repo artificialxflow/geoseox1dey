@@ -57,6 +57,7 @@ export function FloatingRagAssistant() {
     },
   ]);
 
+  const containerRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
   const sendPrompt = (promptText: string) => {
@@ -106,14 +107,23 @@ export function FloatingRagAssistant() {
     return () => window.removeEventListener(ASSISTANT_OPEN_EVENT, handler);
   }, [state]);
 
-  // Escape key dismissal
+  // Escape key + outside-click dismissal (works across mouse & touch)
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setOpen(false);
     };
+    const onPointerDown = (e: PointerEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    document.addEventListener('pointerdown', onPointerDown, true);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('pointerdown', onPointerDown, true);
+    };
   }, [open]);
 
   // Auto-scroll to latest message
@@ -131,23 +141,26 @@ export function FloatingRagAssistant() {
   };
 
   return (
-    <div className="fixed bottom-4 left-4 z-40 flex flex-col items-start">
-      {/* Chat & RAG Memory Panel */}
+    <div
+      ref={containerRef}
+      className="fixed bottom-20 md:bottom-6 left-4 z-40 flex flex-col items-start"
+    >
+      {/* Chat & RAG Memory Panel (Bottom Sheet on mobile, crisp popover on desktop) */}
       {open && (
         <div
           role="dialog"
           aria-label="دستیار هوشمند و حافظه پروژه جئوسئوایکس"
-          className="mb-3 w-[calc(100vw-2rem)] sm:w-[400px] max-h-[78dvh] rounded-2xl bg-surface border border-border card-elevated-lg flex flex-col overflow-hidden"
+          className="fixed inset-x-3 bottom-36 max-h-[70vh] sm:static sm:inset-auto sm:mb-3 sm:w-[400px] sm:max-h-[75dvh] rounded-2xl bg-surface border border-border card-elevated-lg flex flex-col overflow-hidden"
         >
           {/* Header */}
-          <div className="bg-primary text-on-primary px-4 py-3 flex items-center justify-between gap-2 shrink-0">
+          <div className="bg-[#EA580C] text-white px-4 py-3 flex items-center justify-between gap-2 shrink-0">
             <div className="flex items-center gap-2.5 min-w-0">
               <span className="w-8 h-8 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
                 <Bot className="w-4.5 h-4.5" />
               </span>
               <div className="min-w-0">
                 <p className="font-bold text-[13.5px] truncate">دستیار هوشمند جئوسئوایکس</p>
-                <p className="text-[11px] text-primary-tint truncate">
+                <p className="text-[11px] text-orange-100 truncate">
                   حافظه زنده: {activeProject.name} ({toPersianDigits(memory.overallReadiness)}٪)
                 </p>
               </div>
@@ -350,12 +363,15 @@ export function FloatingRagAssistant() {
         </div>
       )}
 
-      {/* Floating Emerald Trigger Button */}
+      {/* Floating Deep-Orange Trigger Button (High contrast on Emerald theme) */}
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
         aria-label={open ? 'بستن دستیار هوشمند' : 'باز کردن دستیار هوشمند و راهنما'}
-        className="inline-flex items-center gap-2 px-4 py-3 rounded-2xl bg-primary hover:bg-primary-hover text-on-primary font-bold text-[13px] card-elevated-lg transition-all cursor-pointer"
+        aria-expanded={open}
+        className={`inline-flex items-center gap-2 px-3.5 sm:px-4 py-3 rounded-full bg-[#EA580C] hover:bg-[#F97316] text-white font-bold text-[13px] shadow-lg transition-all cursor-pointer ${
+          open ? 'ring-4 ring-orange-200' : ''
+        }`}
       >
         {open ? <X className="w-4.5 h-4.5" /> : <Bot className="w-4.5 h-4.5" />}
         <span className="hidden sm:inline">{open ? 'بستن دستیار' : 'دستیار هوشمند'}</span>

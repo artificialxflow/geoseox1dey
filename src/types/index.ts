@@ -88,6 +88,7 @@ export interface TopicItem {
   coverImage?: string;
   researchSource?: ResearchSource;
   promptPack?: TopicPromptPack;
+  subtopics?: string[];
 }
 
 export interface TopicFolder {
@@ -101,6 +102,7 @@ export interface TopicFolder {
   summary: string;
   coverImage?: string;
   researchSource?: ResearchSource;
+  categoryTag?: 'seo' | 'iot';
   items: TopicItem[];
 }
 
@@ -250,6 +252,12 @@ export interface ServiceOrder {
   createdAtJalali: string;
   adminNote?: string;
   customerReplyNote?: string;
+  iotDetails?: {
+    projectType: string;
+    deviceType: string;
+    connectionMethod: string;
+    targetSystem: string;
+  };
 }
 
 export type SubscriptionPlan = 'رایگان' | 'پایه' | 'حرفه‌ای' | 'آژانس';
@@ -381,6 +389,7 @@ export interface AiSearchSettings {
   defaultSearchEngine: WebSearchEngineId;
   perplexityApiKey: string;
   perplexityModel: string;
+  imageModel?: string;
   googleSearchNote: string;
 }
 

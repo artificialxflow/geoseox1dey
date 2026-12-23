@@ -23,13 +23,13 @@ import {
   ArrowRight,
   LayoutDashboard,
   AlertTriangle,
+  ShieldCheck,
 } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { Modal } from '@/components/shared/Modal';
 import { ConfirmDeleteModal } from '@/components/shared/ConfirmDeleteModal';
 import { JalaliDatePicker } from '@/components/shared/JalaliDatePicker';
 import { ServiceQuoteModal } from '@/components/shared/ServiceQuoteModal';
-import { WizardStepper } from '@/components/shared/WizardNav';
 import { useApp } from '@/context/AppContext';
 import { SERVICE_CATALOG } from '@/data/catalog';
 import type { PublishCadence, PublishChannelId, QueueItem, QueueStatus } from '@/types';
@@ -45,12 +45,13 @@ const DIRECT_CHANNEL_IDS = new Set<PublishChannelId>([
 ]);
 
 type DeliveryTab = 'wordpress' | 'custom-api' | 'manual-download';
-type PublishSubStep = 1 | 2 | 3;
+type PublishStep = 1 | 2 | 3 | 4;
 
-const SUBSTEPS: Array<{ step: PublishSubStep; label: string }> = [
+const PUBLISH_STEPS: Array<{ step: PublishStep; label: string }> = [
   { step: 1, label: '۱. محل انتشار' },
   { step: 2, label: '۲. زمان‌بندی و کانال‌ها' },
-  { step: 3, label: '۳. تأیید و گزارش نهایی' },
+  { step: 3, label: '۳. بررسی نهایی و تست' },
+  { step: 4, label: '۴. نتیجه و گزارش' },
 ];
 
 const CADENCE_OPTIONS: Array<{ value: PublishCadence; label: string; desc: string }> = [
@@ -93,9 +94,9 @@ export default function PublishingPage() {
   const activeProject = state.projects[state.activeProjectId];
   const apiService = SERVICE_CATALOG.find((s) => s.id === 'svc-api');
 
-  const [subStep, setSubStep] = useState<PublishSubStep>(1);
+  const [step, setStep] = useState<PublishStep>(1);
 
-  // Sub-step 1: Destination
+  // Step 1: Destination
   const [deliveryTab, setDeliveryTab] = useState<DeliveryTab>(
     settings.connectionType === 'custom-api' ? 'custom-api' : 'wordpress'
   );
@@ -108,14 +109,14 @@ export default function PublishingPage() {
   const [testResult, setTestResult] = useState<string | null>(null);
   const [quoteOpen, setQuoteOpen] = useState(false);
 
-  // Sub-step 2: Schedule & Channels
+  // Step 2: Schedule & Channels
   const [scheduleDate, setScheduleDate] = useState(() =>
     formatJalaliKey(getTodayJalaliTehran())
   );
   const [scheduleTime, setScheduleTime] = useState(settings.scheduleSlots[0] || '14:00');
   const publishCadence = state.studioDoc.publishCadence || 'daily';
 
-  // Sub-step 3: Queue & Final Report
+  // Step 4: Queue & Report
   const [statusFilter, setStatusFilter] = useState<'all' | QueueStatus>('all');
   const [queueModalOpen, setQueueModalOpen] = useState(false);
   const [editingQueue, setEditingQueue] = useState<QueueItem | null>(null);
@@ -143,10 +144,25 @@ export default function PublishingPage() {
     return state.queue.filter((item) => statusFilter === 'all' || item.status === statusFilter);
   }, [state.queue, statusFilter]);
 
+  const connectedChannels = useMemo(
+    () => settings.channels.filter((c) => c.connected),
+    [settings.channels]
+  );
+
   const totalClusterArticles = useMemo(
     () => state.folders.reduce((sum, f) => sum + f.items.length, 0),
     [state.folders]
   );
+
+  const destinationLabel =
+    deliveryTab === 'wordpress'
+      ? 'وردپرس و ووکامرس'
+      : deliveryTab === 'custom-api'
+        ? 'سایت اختصاصی (API)'
+        : 'دانلود بسته خوشه‌بندی‌شده';
+
+  const cadenceLabel =
+    CADENCE_OPTIONS.find((opt) => opt.value === publishCadence)?.label || 'روزانه';
 
   const samplePayloadObj = {
     title: state.studioDoc.title,
@@ -184,7 +200,7 @@ export default function PublishingPage() {
       },
     };
     triggerJsonDownload(`geoseox-api-spec-${activeProject.shortCode}.json`, spec);
-    notify('فایل استاندارد API دانلود شد.', 'success');
+    notify('فایل استاندارد JSON/API دانلود شد.', 'success');
   };
 
   const handleDownloadClusterPackage = () => {
@@ -204,6 +220,7 @@ export default function PublishingPage() {
           title: item.title,
           type: item.type === 'pillar' ? 'صفحه اصلی موضوعی' : 'مقاله زیرمجموعه',
           status: item.status,
+          subtopics: item.subtopics ?? [],
           prompts: item.promptPack ?? null,
         })),
       })),
@@ -230,26 +247,16 @@ export default function PublishingPage() {
 
   const handleTestPublish = () => {
     persistDestination();
-    const dest =
-      deliveryTab === 'wordpress'
-        ? 'وردپرس و ووکامرس'
-        : deliveryTab === 'custom-api'
-          ? 'سایت اختصاصی (API)'
-          : 'بسته دانلود خوشه‌بندی‌شده';
     setTestResult(
-      `اتصال با «${dest}» بررسی شد و یک پیش‌نویس تستی برای «${state.studioDoc.title}» با موفقیت آماده ارسال است.`
+      `اتصال با «${destinationLabel}» بررسی شد و یک پیش‌نویس تستی برای «${state.studioDoc.title}» با موفقیت آماده ارسال است.`
     );
     notify('انتشار تستی با موفقیت انجام شد.', 'success');
   };
 
-  const handleContinueFromStep1 = () => {
+  const handleConfirmAndPublishFinal = () => {
     persistDestination();
-    setSubStep(2);
-  };
-
-  const handleContinueFromStep2 = () => {
-    notify('برنامه زمان‌بندی و کانال‌های انتشار ذخیره شد.', 'success');
-    setSubStep(3);
+    runQueueNow();
+    setStep(4);
   };
 
   const handleCopyText = async (text: string, label: string) => {
@@ -310,6 +317,14 @@ export default function PublishingPage() {
     setQueueModalOpen(false);
   };
 
+  const handleSaveFeedback = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!feedbackTarget) return;
+    saveQueueFeedback(feedbackTarget.id, feedbackText.trim());
+    setFeedbackTarget(null);
+    setFeedbackText('');
+  };
+
   const statusText = (status: QueueStatus) => {
     if (status === 'published') return 'منتشرشده';
     if (status === 'sending') return 'در حال ارسال';
@@ -320,47 +335,46 @@ export default function PublishingPage() {
   return (
     <AppShell
       title="تنظیم انتشار و گزارش نهایی"
-      subtitle="در ۳ مرحله کوتاه محل انتشار، زمان‌بندی و وضعیت صف مطالب را نهایی کنید"
+      stepText={`مرحله ${toPersianDigits(step)} از ۴`}
+      subtitle="در ۴ گام یکپارچه محل انتشار، زمان‌بندی، انتشار تستی و گزارش صف مطالب را مدیریت کنید"
     >
-      <WizardStepper currentStep={5} />
-
-      {/* Clean 3-Substep Switcher */}
+      {/* Single Unified 4-Step Publishing Bar (No duplicate top stepper) */}
       <nav
-        aria-label="مراحل تنظیم انتشار"
-        className="bg-surface border border-border rounded-2xl p-2 card-elevated grid grid-cols-1 sm:grid-cols-3 gap-2"
+        aria-label="مراحل چهارگانه انتشار"
+        className="bg-surface border border-border rounded-2xl p-2 card-elevated grid grid-cols-2 lg:grid-cols-4 gap-2"
       >
-        {SUBSTEPS.map((s) => {
-          const active = subStep === s.step;
-          const completed = subStep > s.step;
+        {PUBLISH_STEPS.map((s) => {
+          const active = step === s.step;
+          const completed = step > s.step;
           return (
             <button
               key={s.step}
               type="button"
-              onClick={() => setSubStep(s.step)}
-              className={`px-4 py-2.5 rounded-xl text-[13px] font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer ${
+              onClick={() => setStep(s.step)}
+              className={`px-3 py-2.5 rounded-xl text-[12.5px] font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
                 active
                   ? 'bg-primary text-on-primary shadow-sm'
                   : completed
-                    ? 'bg-geo-teal-soft text-on-geo-teal-soft'
+                    ? 'bg-primary-soft text-on-primary-soft border border-primary/20'
                     : 'bg-canvas text-text-secondary hover:text-text-primary'
               }`}
             >
-              {completed && <CheckCircle2 className="w-4 h-4 shrink-0" />}
-              <span>{s.label}</span>
+              {completed && <CheckCircle2 className="w-3.5 h-3.5 text-primary shrink-0" />}
+              <span className="truncate">{s.label}</span>
             </button>
           );
         })}
       </nav>
 
-      {/* SUB-STEP 1: DESTINATION & TEST PUBLISH */}
-      {subStep === 1 && (
+      {/* STEP 1: DESTINATION */}
+      {step === 1 && (
         <section className="bg-surface border border-border rounded-2xl p-4 sm:p-6 card-elevated flex flex-col gap-5">
           <div>
             <h2 className="font-bold text-[17px] text-text-primary">
               محل انتشار مطالب را انتخاب کنید
             </h2>
             <p className="text-[12px] text-text-secondary mt-0.5">
-              اتصال مستقیم وردپرس، درگاه API سایت اختصاصی یا دریافت فایل بسته خوشه‌بندی‌شده
+              اتصال مستقیم وردپرس و ووکامرس، ارسال JSON به سایت اختصاصی یا دانلود بسته خوشه‌بندی‌شده
             </p>
           </div>
 
@@ -502,7 +516,7 @@ export default function PublishingPage() {
               <div className="rounded-xl bg-canvas border border-border p-4 flex flex-col gap-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-[12px] font-bold text-text-primary">
-                    نمونه ساختار JSON ارسالی
+                    نمونه ساختار JSON استاندارد ارسالی
                   </span>
                   <div className="flex flex-wrap items-center gap-2">
                     <button
@@ -511,7 +525,7 @@ export default function PublishingPage() {
                       className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-geo-teal text-on-geo-teal text-[11px] font-bold cursor-pointer"
                     >
                       <Download className="w-3.5 h-3.5" />
-                      <span>دانلود استاندارد API</span>
+                      <span>دانلود JSON استاندارد</span>
                     </button>
                     <button
                       type="button"
@@ -528,7 +542,7 @@ export default function PublishingPage() {
                         className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-primary-soft text-primary text-[11px] font-bold cursor-pointer"
                       >
                         <ClipboardCheck className="w-3.5 h-3.5" />
-                        <span>دریافت مظنه اتصال توسط تیم ما</span>
+                        <span>سفارش اتصال اختصاصی</span>
                       </button>
                     )}
                   </div>
@@ -565,52 +579,32 @@ export default function PublishingPage() {
             </div>
           )}
 
-          {/* Test Publish Action & Feedback */}
-          <div className="pt-3 border-t border-border flex flex-col gap-3">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <span className="text-[12px] text-text-secondary">
-                پیش از فعال‌سازی انتشار خودکار، اتصال را با یک پیش‌نویس تستی بررسی کنید.
-              </span>
-              <button
-                type="button"
-                onClick={handleTestPublish}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-geo-teal bg-geo-teal-soft text-on-geo-teal-soft hover:bg-geo-teal hover:text-on-geo-teal text-[12px] font-bold transition-colors cursor-pointer"
-              >
-                <Play className="w-3.5 h-3.5" />
-                <span>انتشار تستی</span>
-              </button>
-            </div>
-            {testResult && (
-              <div className="rounded-xl bg-geo-teal-soft/50 border border-geo-teal/35 p-3 flex items-start gap-2 text-[12px] text-on-geo-teal-soft font-medium">
-                <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
-                <span>{testResult}</span>
-              </div>
-            )}
-          </div>
-
           {/* Step 1 Bottom Navigation */}
           <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-border">
             <Link
               href="/studio"
-              className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl border border-border bg-canvas hover:bg-secondary text-[13px] font-bold text-text-primary"
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl border border-border bg-canvas hover:bg-surface-subtle text-[13px] font-bold text-text-primary"
             >
               <ArrowRight className="w-4 h-4" />
               <span>بازگشت به استودیو</span>
             </Link>
             <button
               type="button"
-              onClick={handleContinueFromStep1}
+              onClick={() => {
+                persistDestination();
+                setStep(2);
+              }}
               className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[13px] font-bold shadow-sm cursor-pointer"
             >
-              <span>ذخیره و ادامه به زمان‌بندی</span>
+              <span>ادامه به زمان‌بندی و کانال‌ها</span>
               <ArrowLeft className="w-4 h-4" />
             </button>
           </div>
         </section>
       )}
 
-      {/* SUB-STEP 2: SCHEDULE & CHANNELS */}
-      {subStep === 2 && (
+      {/* STEP 2: SCHEDULE & CHANNELS */}
+      {step === 2 && (
         <section className="bg-surface border border-border rounded-2xl p-4 sm:p-6 card-elevated flex flex-col gap-5">
           <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5 border-b border-border">
             <div>
@@ -619,7 +613,8 @@ export default function PublishingPage() {
                 <span>زمان‌بندی و انتخاب کانال‌ها</span>
               </h2>
               <p className="text-[12px] text-text-secondary mt-0.5">
-                ریتم انتشار به وقت تهران و کانال‌های متصل را مشخص کنید.
+                دوره انتشار به وقت تهران و کانال‌های متصل (وب، مارکت‌پلیس و پیام‌رسان‌ها) را تنظیم
+                کنید.
               </p>
             </div>
             <label className="inline-flex items-center gap-2 text-[13px] font-bold text-text-primary cursor-pointer">
@@ -663,13 +658,14 @@ export default function PublishingPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
             {publishCadence === 'custom-date' ? (
               <JalaliDatePicker
-                label="تاریخ انتشار دلخواه (شمسی)"
+                label="تاریخ انتشار دلخواه (شمسی · به وقت تهران)"
                 value={scheduleDate}
                 onChange={setScheduleDate}
               />
             ) : (
               <div className="p-3 rounded-xl bg-canvas border border-border text-[12px] text-text-secondary">
-                شروع برنامه از تاریخ امروز ({formatJalaliDisplay(scheduleDate)}) با ریتم انتخاب‌شده
+                شروع برنامه از امروز ({formatJalaliDisplay(scheduleDate)}) با ریتم{' '}
+                <strong className="text-text-primary">{cadenceLabel}</strong>
               </div>
             )}
 
@@ -694,8 +690,7 @@ export default function PublishingPage() {
           {/* Channels Toggle Grid */}
           <div className="flex flex-col gap-3 pt-2 border-t border-border">
             <h3 className="font-bold text-[14px] text-text-primary">
-              کانال‌های انتشار ({formatNumber(settings.channels.filter((c) => c.connected).length)}{' '}
-              کانال فعال)
+              کانال‌های انتشار ({formatNumber(connectedChannels.length)} کانال فعال)
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {settings.channels.map((ch) => {
@@ -705,14 +700,14 @@ export default function PublishingPage() {
                     key={ch.id}
                     className={`p-3.5 rounded-xl border flex items-center justify-between gap-3 transition-colors ${
                       ch.connected
-                        ? 'bg-geo-teal-soft/25 border-geo-teal/40'
+                        ? 'bg-primary-soft/45 border-primary/35'
                         : 'bg-canvas border-border'
                     }`}
                   >
                     <div className="min-w-0">
                       <p className="font-bold text-[13px] text-text-primary truncate">{ch.name}</p>
                       <p className="text-[11px] text-text-secondary mt-0.5">
-                        {isDirect ? 'ارسال مستقیم' : 'بسته آماده کپی'}
+                        {isDirect ? 'ارسال مستقیم' : 'بسته آماده انتشار'}
                       </p>
                     </div>
                     <button
@@ -736,39 +731,159 @@ export default function PublishingPage() {
           <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-border">
             <button
               type="button"
-              onClick={() => setSubStep(1)}
-              className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl border border-border bg-canvas hover:bg-secondary text-[13px] font-bold text-text-primary cursor-pointer"
+              onClick={() => setStep(1)}
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl border border-border bg-canvas hover:bg-surface-subtle text-[13px] font-bold text-text-primary cursor-pointer"
             >
               <ArrowRight className="w-4 h-4" />
               <span>مرحله قبل (محل انتشار)</span>
             </button>
             <button
               type="button"
-              onClick={handleContinueFromStep2}
+              onClick={() => setStep(3)}
               className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[13px] font-bold shadow-sm cursor-pointer"
             >
-              <span>تأیید و مشاهده گزارش نهایی</span>
+              <span>ادامه به بررسی نهایی</span>
               <ArrowLeft className="w-4 h-4" />
             </button>
           </div>
         </section>
       )}
 
-      {/* SUB-STEP 3: CONFIRMATION & FINAL REPORT */}
-      {subStep === 3 && (
+      {/* STEP 3: FINAL REVIEW & TEST PUBLISH */}
+      {step === 3 && (
+        <section className="bg-surface border border-border rounded-2xl p-4 sm:p-6 card-elevated flex flex-col gap-5">
+          <div className="flex items-start gap-3 pb-3.5 border-b border-border">
+            <span className="w-10 h-10 rounded-xl bg-primary-soft text-primary flex items-center justify-center shrink-0">
+              <ShieldCheck className="w-5 h-5" />
+            </span>
+            <div>
+              <h2 className="font-bold text-[17px] text-text-primary">
+                بررسی نهایی و انتشار تستی
+              </h2>
+              <p className="text-[12px] text-text-secondary mt-0.5">
+                پیش از اجرای نهایی صف، خلاصه تنظیمات را مرور کنید یا یک انتشار تستی انجام دهید.
+              </p>
+            </div>
+          </div>
+
+          {/* Summary Grid */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+            <div className="rounded-2xl bg-canvas border border-border p-4 flex flex-col gap-1.5">
+              <span className="text-[11.5px] text-text-secondary">محل انتشار</span>
+              <p className="font-bold text-[14.5px] text-text-primary">{destinationLabel}</p>
+              {deliveryTab !== 'manual-download' && (
+                <p className="text-[11.5px] text-text-secondary truncate" dir="ltr">
+                  {endpointUrl}
+                </p>
+              )}
+            </div>
+
+            <div className="rounded-2xl bg-canvas border border-border p-4 flex flex-col gap-1.5">
+              <span className="text-[11.5px] text-text-secondary">زمان‌بندی (به وقت تهران)</span>
+              <p className="font-bold text-[14.5px] text-text-primary">
+                {cadenceLabel} · ساعت {toPersianDigits(scheduleTime)}
+              </p>
+              <p className="text-[11.5px] text-text-secondary">
+                {publishCadence === 'custom-date'
+                  ? `تاریخ انتخابی: ${formatJalaliDisplay(scheduleDate)}`
+                  : settings.autoPublishActive
+                    ? 'انتشار خودکار فعال است'
+                    : 'انتشار دستی (تأیید موردی)'}
+              </p>
+            </div>
+
+            <div className="rounded-2xl bg-canvas border border-border p-4 flex flex-col gap-1.5">
+              <span className="text-[11.5px] text-text-secondary">وضعیت فعلی صف</span>
+              <p className="font-bold text-[14.5px] text-primary tabular-nums">
+                {formatNumber(queueStats.ready)} مورد آماده ارسال
+              </p>
+              <p className="text-[11.5px] text-text-secondary tabular-nums">
+                مجموع صف: {formatNumber(queueStats.total)} · منتشرشده:{' '}
+                {formatNumber(queueStats.published)}
+              </p>
+            </div>
+          </div>
+
+          {/* Active Channels Preview */}
+          <div className="rounded-2xl bg-canvas border border-border p-4 flex flex-col gap-2">
+            <span className="text-[12px] font-bold text-text-primary">
+              کانال‌های متصل ({formatNumber(connectedChannels.length)})
+            </span>
+            <div className="flex flex-wrap gap-2">
+              {connectedChannels.length === 0 ? (
+                <span className="text-[12px] text-text-secondary">
+                  هیچ کانالی فعال نیست — می‌توانید از مرحله قبل کانال‌ها را متصل کنید.
+                </span>
+              ) : (
+                connectedChannels.map((ch) => (
+                  <span
+                    key={ch.id}
+                    className="px-3 py-1 rounded-lg bg-surface border border-primary/30 text-[12px] font-bold text-on-primary-soft"
+                  >
+                    {ch.name}
+                  </span>
+                ))
+              )}
+            </div>
+          </div>
+
+          {/* Test Publish Preview Feedback */}
+          {testResult && (
+            <div className="rounded-xl bg-primary-soft border border-primary/30 p-3.5 flex items-start gap-2.5 text-[12.5px] text-on-primary-soft font-medium">
+              <CheckCircle2 className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+              <span>{testResult}</span>
+            </div>
+          )}
+
+          {/* Step 3 Bottom Actions: Back + Secondary Test Publish + Primary Confirm & Final Send */}
+          <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-border">
+            <button
+              type="button"
+              onClick={() => setStep(2)}
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl border border-border bg-canvas hover:bg-surface-subtle text-[13px] font-bold text-text-primary cursor-pointer"
+            >
+              <ArrowRight className="w-4 h-4" />
+              <span>مرحله قبل (زمان‌بندی)</span>
+            </button>
+
+            <div className="flex flex-wrap items-center justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={handleTestPublish}
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl border border-geo-teal bg-geo-teal-soft text-on-geo-teal-soft hover:bg-geo-teal hover:text-on-geo-teal text-[13px] font-bold transition-colors cursor-pointer"
+              >
+                <Play className="w-4 h-4" />
+                <span>انتشار تستی</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleConfirmAndPublishFinal}
+                className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[13px] font-bold shadow-sm cursor-pointer"
+              >
+                <Send className="w-4 h-4" />
+                <span>تأیید و ارسال نهایی</span>
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* STEP 4: RESULT & REPORT */}
+      {step === 4 && (
         <div className="flex flex-col gap-5">
           {/* Transparent Final Summary KPIs */}
           <section className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
             <div className="bg-surface border border-border rounded-2xl p-4 card-elevated flex flex-col gap-1">
-              <span className="text-[12px] text-text-secondary">آماده انتشار (در صف)</span>
+              <span className="text-[12px] text-text-secondary">منتشرشده</span>
               <span className="font-bold text-[24px] text-primary tabular-nums">
-                {formatNumber(queueStats.ready + queueStats.sending)}
+                {formatNumber(queueStats.published)}
               </span>
             </div>
             <div className="bg-surface border border-border rounded-2xl p-4 card-elevated flex flex-col gap-1">
-              <span className="text-[12px] text-text-secondary">منتشرشده</span>
+              <span className="text-[12px] text-text-secondary">در صف انتشار</span>
               <span className="font-bold text-[24px] text-geo-teal tabular-nums">
-                {formatNumber(queueStats.published)}
+                {formatNumber(queueStats.ready + queueStats.sending)}
               </span>
             </div>
             <div className="bg-surface border border-border rounded-2xl p-4 card-elevated flex flex-col gap-1">
@@ -822,7 +937,7 @@ export default function PublishingPage() {
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-geo-teal hover:opacity-95 text-on-geo-teal text-[12px] font-bold cursor-pointer"
                 >
                   <Send className="w-3.5 h-3.5" />
-                  <span>اجرای فوری صف</span>
+                  <span>اجرای مجدد صف</span>
                 </button>
               </div>
             </div>
@@ -844,10 +959,10 @@ export default function PublishingPage() {
                         <span
                           className={`text-[11px] font-bold ${
                             item.status === 'published'
-                              ? 'text-geo-teal'
+                              ? 'text-primary'
                               : item.status === 'failed'
                                 ? 'text-error'
-                                : 'text-primary'
+                                : 'text-geo-teal'
                           }`}
                         >
                           · {statusText(item.status)}
@@ -917,15 +1032,15 @@ export default function PublishingPage() {
               </div>
             )}
 
-            {/* Step 3 Bottom Navigation -> Single Final Dashboard Button */}
+            {/* Step 4 Bottom Navigation -> Single Final Dashboard Button */}
             <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-border">
               <button
                 type="button"
-                onClick={() => setSubStep(2)}
-                className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl border border-border bg-canvas hover:bg-secondary text-[13px] font-bold text-text-primary cursor-pointer"
+                onClick={() => setStep(3)}
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl border border-border bg-canvas hover:bg-surface-subtle text-[13px] font-bold text-text-primary cursor-pointer"
               >
                 <ArrowRight className="w-4 h-4" />
-                <span>بازگشت به زمان‌بندی</span>
+                <span>بازگشت به بررسی نهایی</span>
               </button>
               <Link
                 href="/dashboard"
@@ -939,7 +1054,7 @@ export default function PublishingPage() {
         </div>
       )}
 
-      {/* Modals */}
+      {/* Queue Create / Edit Modal */}
       <Modal
         open={queueModalOpen}
         onClose={() => setQueueModalOpen(false)}
@@ -1007,28 +1122,21 @@ export default function PublishingPage() {
         </form>
       </Modal>
 
+      {/* Queue Feedback Modal */}
       <Modal
         open={Boolean(feedbackTarget)}
         onClose={() => setFeedbackTarget(null)}
         title="ثبت بازخورد انتشار"
       >
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!feedbackTarget) return;
-            saveQueueFeedback(feedbackTarget.id, feedbackText.trim());
-            setFeedbackTarget(null);
-          }}
-          className="flex flex-col gap-3"
-        >
-          <p className="text-[13px] text-text-secondary">
-            یادداشت یا نتیجه بررسی برای «{feedbackTarget?.title}»:
+        <form onSubmit={handleSaveFeedback} className="flex flex-col gap-3">
+          <p className="text-[12px] text-text-secondary">
+            یادداشت یا بازخورد برای «<strong className="text-text-primary">{feedbackTarget?.title}</strong>»:
           </p>
           <textarea
             rows={3}
             value={feedbackText}
             onChange={(e) => setFeedbackText(e.target.value)}
-            placeholder="مثلاً: در گوگل ایندکس شد یا نیاز به اصلاح تصویر شاخص دارد..."
+            placeholder="مثلاً: لینک داخلی بررسی و تایید شد."
             className="px-3.5 py-2 rounded-xl border border-border bg-canvas text-[13px] text-text-primary focus:border-primary focus:outline-none"
           />
           <div className="flex justify-end gap-2 pt-2 border-t border-border">
@@ -1041,29 +1149,34 @@ export default function PublishingPage() {
             </button>
             <button
               type="submit"
-              className="px-5 py-2 rounded-xl bg-geo-teal text-on-geo-teal text-[13px] font-bold cursor-pointer"
+              className="px-5 py-2 rounded-xl bg-primary text-on-primary text-[13px] font-bold cursor-pointer"
             >
-              ثبت بازخورد
+              ذخیره بازخورد
             </button>
           </div>
         </form>
       </Modal>
 
+      {/* Delete Queue Confirm Modal */}
       <ConfirmDeleteModal
         open={Boolean(deletingQueue)}
         onClose={() => setDeletingQueue(null)}
-        onConfirm={() => deletingQueue && deleteQueueItem(deletingQueue.id)}
-        title="تأیید حذف از صف انتشار"
-        itemLabel={deletingQueue?.title ?? ''}
+        onConfirm={() => {
+          if (deletingQueue) {
+            deleteQueueItem(deletingQueue.id);
+            setDeletingQueue(null);
+          }
+        }}
+        title="حذف از صف انتشار"
+        itemLabel={deletingQueue?.title || ''}
       />
 
-      {apiService && (
-        <ServiceQuoteModal
-          open={quoteOpen}
-          onClose={() => setQuoteOpen(false)}
-          initialServiceId={apiService.id}
-        />
-      )}
+      {/* Custom API Quote Modal */}
+      <ServiceQuoteModal
+        open={quoteOpen}
+        onClose={() => setQuoteOpen(false)}
+        initialServiceId="svc-api"
+      />
     </AppShell>
   );
 }

@@ -402,7 +402,7 @@ export default function StudioPage() {
 
         const doneTimer = window.setTimeout(() => {
           setTopicStatuses((prev) => ({ ...prev, [entry.id]: 'ready' }));
-          updateTopicItem(entry.folderId, entry.id, { status: 'published' });
+          updateTopicItem(entry.folderId, entry.id, { status: 'published' }, true);
 
           // Load last generated article into editor preview
           if (idx === total - 1) {
@@ -559,7 +559,7 @@ export default function StudioPage() {
         setAutoCurrentTitle(topic.title);
         setTopicStatuses((prev) => ({ ...prev, [topic.id]: 'ready' }));
         if (topic.folderId) {
-          updateTopicItem(topic.folderId, topic.id, { status: 'published' });
+          updateTopicItem(topic.folderId, topic.id, { status: 'published' }, true);
         }
       }, (idx + 1) * stepMs);
       timersRef.current.push(t);
@@ -671,9 +671,17 @@ export default function StudioPage() {
       <section className="bg-surface border border-border rounded-2xl p-4 sm:p-5 card-elevated flex flex-col gap-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 border-b border-border">
           <div className="min-w-0">
-            <span className="text-[11px] font-bold text-geo-teal">
-              {doc.promptsApproved ? 'پرامپت تأییدشده از گام درخت موضوعی' : 'موضوع فعال در ویرایشگر'}
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[11px] font-bold text-geo-teal">
+                {doc.promptsApproved ? 'پرامپت تأییدشده از گام درخت موضوعی' : 'موضوع فعال در ویرایشگر'}
+              </span>
+              {doc.lastSavedText && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-primary-soft text-primary text-[10.5px] font-bold">
+                  <CheckCircle2 className="w-3 h-3" />
+                  <span>{doc.lastSavedText}</span>
+                </span>
+              )}
+            </div>
             <h2 className="font-bold text-[16px] text-text-primary mt-0.5 truncate">{doc.title}</h2>
           </div>
           <Link

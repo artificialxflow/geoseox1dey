@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   FolderPlus,
@@ -9,8 +9,7 @@ import {
   Trash2,
   Sparkles,
   Loader2,
-  LayoutGrid,
-  Network,
+  Maximize2,
   CheckCircle2,
   Clock3,
   SlidersHorizontal,
@@ -21,6 +20,12 @@ import {
   Square,
   MinusSquare,
   X,
+  MoreVertical,
+  ArrowUpRight,
+  CornerDownLeft,
+  Radio,
+  Check,
+  FolderTree,
 } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { Modal } from '@/components/shared/Modal';
@@ -98,13 +103,43 @@ function makeDefaultPromptPack(
       `چک‌لیست تصویری انتخاب نهایی درباره «${title}»`,
     ],
     metaTitle: `${title} | راهنمای تخصصی ${brandName}`,
-    metaDescription: `بررسی کامل «${title}» همراه با جدول مقایسه، نکات خرید و پاسخ کوتاه در ${brandName}.`,
+    metaDescription: `بررسی کامل «${title}» همراه با جدول مقایسه، نکات کلیدی و پاسخ کوتاه در ${brandName}.`,
     slug: cleanSlug,
     directAnswer: `برای تصمیم‌گیری دقیق در موضوع «${title}»، ابتدا نیاز و بودجه خود را مشخص کنید و سپس گزینه‌ها را بر اساس معیارهای جدول مقایسه در ${brandName} بسنجید.`,
     schemaEnabled: true,
     approved: false,
-    updatedAtText: 'پیشنهاد اولیه آماده بررسی',
+    updatedAtText: 'آماده بازبینی',
   };
+}
+
+function generateSmartClusterSuggestions(folder: TopicFolder): string[] {
+  const base = folder.title.replace(/^راهنمای\s+(جامع|تخصصی|کامل)\s+/u, '').trim() || folder.title;
+  const existing = new Set(folder.items.map((it) => it.title.trim()));
+  const candidates =
+    folder.categoryTag === 'iot'
+      ? [
+          `معماری ارسال امن داده از پورت تجهیزات در ${base}`,
+          `چک‌لیست تست و کالیبراسیون دوره‌ای در ${base}`,
+          `مقایسه پروتکل‌های شبکه و API برای ${base}`,
+          `خطاهای رایج اتصال سخت‌افزار و روش رفع سریع`,
+        ]
+      : [
+          `مقایسه گزینه‌های پرفروش در ${base} بر اساس بودجه`,
+          `اشتباهات رایج پیش از انتخاب در ${base}`,
+          `چک‌لیست فنی و معیارهای کلیدی ${base}`,
+          `پاسخ به پرتکرارترین سؤالات خریداران درباره ${base}`,
+          `راهنمای نگهداری و افزایش طول عمر در ${base}`,
+        ];
+  return candidates.filter((c) => !existing.has(c)).slice(0, 4);
+}
+
+function generateStarterClustersForPromotion(clusterTitle: string): string[] {
+  const clean = clusterTitle.trim();
+  return [
+    `راهنمای انتخاب و مقایسه گزینه‌های ${clean}`,
+    `نکات کاربردی و اشتباهات رایج در ${clean}`,
+    `سؤالات متداول کاربران درباره ${clean}`,
+  ];
 }
 
 export default function ClustersPage() {
@@ -118,6 +153,7 @@ export default function ClustersPage() {
     updateTopicItem,
     deleteTopicItem,
     addSuggestedFolders,
+    promoteClusterToPillar,
     setSelectedTopicIds,
     toggleTopicSelection,
     toggleFolderTopicsSelection,
@@ -131,20 +167,55 @@ export default function ClustersPage() {
   const defaultSource: ResearchSource =
     state.aiSettings.defaultSearchEngine === 'google_search' ? 'google' : 'perplexity';
 
-  // Tab switch: Horizontal Matrix View vs HTML+SVG Tree Graph
-  const [viewMode, setViewMode] = useState<'matrix' | 'graph'>('matrix');
-  const [suggestingTree, setSuggestingTree] = useState(false);
-
-  // Matrix search & status filter
+  // Filters & search
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [iotFilterOnly, setIotFilterOnly] = useState(false);
 
-  // Slide-over Drawer state for editing/approving Cluster/Pillar prompt & SEO
-  const [drawerTarget, setDrawerTarget] = useState<{ folderId: string; itemId: string } | null>(
-    null
-  );
+  // Active selected Pillar (Column 1) & Active selected Item for Prompt Editor (Column 3 / Mobile Drawer)
+  const [selectedFolderId, setSelectedFolderId] = useState<string>(state.folders[0]?.id ?? '');
+  const [activeEditorTarget, setActiveEditorTarget] = useState<{
+    folderId: string;
+    itemId: string;
+  } | null>(() => {
+    const firstFolder = state.folders[0];
+    const firstItem = firstFolder?.items[0];
+    return firstFolder && firstItem ? { folderId: firstFolder.id, itemId: firstItem.id } : null;
+  });
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+
+  // Prompt draft & quiet inline saved indicator
   const [promptDraft, setPromptDraft] = useState<TopicPromptPack | null>(null);
   const [newInlinePrompt, setNewInlinePrompt] = useState('');
+  const [quietSavedText, setQuietSavedText] = useState<string>('');
+
+  // Full-screen Map Overlay
+  const [mapModalOpen, setMapModalOpen] = useState(false);
+
+  // Smart Suggestions (per-pillar)
+  const [suggestingTree, setSuggestingTree] = useState(false);
+  const [clusterSuggestions, setClusterSuggestions] = useState<Record<string, string[]>>({});
+  const [suggestingClustersFor, setSuggestingClustersFor] = useState<string | null>(null);
+
+  // 3-dot Menu open cluster ID
+  const [openMenuClusterId, setOpenMenuClusterId] = useState<string | null>(null);
+  const menuWrapperRef = useRef<HTMLDivElement | null>(null);
+
+  // Promote Cluster to Pillar Preview Modal
+  const [promoteTarget, setPromoteTarget] = useState<{
+    folderId: string;
+    item: TopicItem;
+  } | null>(null);
+  const [promotePillarTitle, setPromotePillarTitle] = useState('');
+  const [promoteStarters, setPromoteStarters] = useState<string[]>([]);
+  const [newStarterDraft, setNewStarterDraft] = useState('');
+
+  // Add Level-3 Subtopic Modal
+  const [subtopicTarget, setSubtopicTarget] = useState<{
+    folderId: string;
+    item: TopicItem;
+  } | null>(null);
+  const [subtopicInput, setSubtopicInput] = useState('');
 
   // Folder (Pillar) Modal
   const [folderModalOpen, setFolderModalOpen] = useState(false);
@@ -155,6 +226,7 @@ export default function ClustersPage() {
     parentCategory: 'لپ‌تاپ و تجهیزات دیجیتال',
     coverageLevel: 'medium' as CoverageLevel,
     summary: '',
+    categoryTag: 'seo' as 'seo' | 'iot',
   });
 
   // Cluster Item Modal
@@ -175,13 +247,34 @@ export default function ClustersPage() {
 
   const selectedSet = useMemo(() => new Set(state.selectedTopicIds), [state.selectedTopicIds]);
 
-  const activeDrawerInfo = useMemo(() => {
-    if (!drawerTarget) return null;
-    const folder = state.folders.find((f) => f.id === drawerTarget.folderId);
-    const item = folder?.items.find((i) => i.id === drawerTarget.itemId);
-    if (!folder || !item) return null;
-    return { folder, item };
-  }, [drawerTarget, state.folders]);
+  // Close 3-dot dropdown on click outside or Escape
+  useEffect(() => {
+    if (!openMenuClusterId) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (menuWrapperRef.current && !menuWrapperRef.current.contains(e.target as Node)) {
+        setOpenMenuClusterId(null);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpenMenuClusterId(null);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [openMenuClusterId]);
+
+  // Close full-screen map modal on Escape
+  useEffect(() => {
+    if (!mapModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMapModalOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mapModalOpen]);
 
   const allItemsFlat = useMemo(
     () =>
@@ -199,9 +292,15 @@ export default function ClustersPage() {
     return counts;
   }, [allItemsFlat]);
 
+  const hasIotFolders = useMemo(
+    () => state.folders.some((f) => f.categoryTag === 'iot'),
+    [state.folders]
+  );
+
   const filteredFolders = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return state.folders
+      .filter((f) => (!iotFilterOnly ? true : f.categoryTag === 'iot'))
       .map((folder) => {
         const pillarItem =
           folder.items.find((i) => i.type === 'pillar') ?? folder.items[0] ?? null;
@@ -213,7 +312,9 @@ export default function ClustersPage() {
           (pillarItem?.title.toLowerCase().includes(q) ?? false);
 
         const matchingClusters = clusterItems.filter((cl) => {
-          const matchesQ = !q || folderMatchesQuery || cl.title.toLowerCase().includes(q);
+          const subMatch = (cl.subtopics ?? []).some((s) => s.toLowerCase().includes(q));
+          const matchesQ =
+            !q || folderMatchesQuery || cl.title.toLowerCase().includes(q) || subMatch;
           const matchesS = statusFilter === 'all' || getItemStatusCategory(cl) === statusFilter;
           return matchesQ && matchesS;
         });
@@ -231,11 +332,51 @@ export default function ClustersPage() {
           folder,
           pillarItem,
           clusterItems: matchingClusters,
-          allFolderItemsCount: folder.items.length,
         };
       })
       .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
-  }, [state.folders, searchQuery, statusFilter]);
+  }, [state.folders, searchQuery, statusFilter, iotFilterOnly]);
+
+  // Keep selectedFolderId valid
+  const activeFolderEntry = useMemo(() => {
+    if (filteredFolders.length === 0) return null;
+    return (
+      filteredFolders.find((e) => e.folder.id === selectedFolderId) ?? filteredFolders[0]
+    );
+  }, [filteredFolders, selectedFolderId]);
+
+  const activeEditorInfo = useMemo(() => {
+    if (!activeEditorTarget) return null;
+    const folder = state.folders.find((f) => f.id === activeEditorTarget.folderId);
+    const item = folder?.items.find((i) => i.id === activeEditorTarget.itemId);
+    if (!folder || !item) return null;
+    return { folder, item };
+  }, [activeEditorTarget, state.folders]);
+
+  // Keep promptDraft synced when activeEditorInfo changes
+  useEffect(() => {
+    if (!activeEditorInfo) {
+      setPromptDraft(null);
+      return;
+    }
+    setPromptDraft(
+      activeEditorInfo.item.promptPack ??
+        makeDefaultPromptPack(
+          activeEditorInfo.item.title,
+          activeEditorInfo.folder.title,
+          brandBook.siteName || activeProject.name,
+          activeEditorInfo.item.researchSource ?? defaultSource
+        )
+    );
+    setNewInlinePrompt('');
+    setQuietSavedText('');
+  }, [
+    activeEditorInfo?.folder.id,
+    activeEditorInfo?.item.id,
+    brandBook.siteName,
+    activeProject.name,
+    defaultSource,
+  ]);
 
   const visibleSelectableIds = useMemo(() => {
     const ids: string[] = [];
@@ -248,45 +389,46 @@ export default function ClustersPage() {
 
   const selectedCount = state.selectedTopicIds.length;
 
-  const openPromptDrawer = (folder: TopicFolder, item: TopicItem) => {
-    setDrawerTarget({ folderId: folder.id, itemId: item.id });
-    setPromptDraft(
-      item.promptPack ??
-        makeDefaultPromptPack(
-          item.title,
-          folder.title,
-          brandBook.siteName || activeProject.name,
-          item.researchSource ?? defaultSource
-        )
-    );
-    setNewInlinePrompt('');
+  const selectItemForEditor = (
+    folder: TopicFolder,
+    item: TopicItem,
+    openMobileDrawer = false
+  ) => {
+    setSelectedFolderId(folder.id);
+    setActiveEditorTarget({ folderId: folder.id, itemId: item.id });
+    if (openMobileDrawer) {
+      setMobileDrawerOpen(true);
+    }
   };
 
-  const handleSavePromptDrawer = (approve: boolean) => {
-    if (!activeDrawerInfo || !promptDraft) return;
+  const handleSavePrompt = (approve: boolean) => {
+    if (!activeEditorInfo || !promptDraft) return;
     const nextPack: TopicPromptPack = {
       ...promptDraft,
       approved: approve ? true : promptDraft.approved,
-      updatedAtText: approve ? 'تأییدشده' : 'ذخیره‌شده',
+      updatedAtText: approve ? 'تأییدشده' : 'ذخیره شد',
     };
-    updateTopicItem(activeDrawerInfo.folder.id, activeDrawerInfo.item.id, {
-      promptPack: nextPack,
-    });
-    notify(
-      approve
-        ? `پرامپت و تنظیمات سئو «${activeDrawerInfo.item.title}» تأیید شد.`
-        : 'تغییرات پرامپت ذخیره شد.',
-      'success'
+    // Silent save to avoid notification noise; quiet inline status confirms save
+    updateTopicItem(
+      activeEditorInfo.folder.id,
+      activeEditorInfo.item.id,
+      { promptPack: nextPack },
+      true
     );
-    setDrawerTarget(null);
+    setPromptDraft(nextPack);
+    setQuietSavedText(approve ? 'تأیید و ذخیره شد' : 'ذخیره شد');
+    if (approve) {
+      notify(`پرامپت و تنظیمات سئو «${activeEditorInfo.item.title}» تأیید شد.`, 'success');
+    }
   };
 
   const handleSuggestTree = () => {
     setSuggestingTree(true);
     window.setTimeout(() => {
       const selectedKw = state.keywords.filter((k) => k.selected)[0]?.keyword || 'لپ‌تاپ مهندسی';
+      const newId = `fld-ai-${Date.now().toString().slice(-4)}`;
       const newFolder: TopicFolder = {
-        id: `fld-ai-${Date.now().toString().slice(-4)}`,
+        id: newId,
         title: `راهنمای تخصصی ${selectedKw}`,
         parentCategory: activeProject.name,
         coverageLabel: 'پیشنهاد هوش مصنوعی',
@@ -295,6 +437,7 @@ export default function ClustersPage() {
         pagesCount: 3,
         summary: `ساختار پیشنهادی بر اساس تحقیق ${defaultSource === 'perplexity' ? 'Perplexity (از طریق GapGPT)' : 'گوگل'} برای پوشش کامل موضوع.`,
         researchSource: defaultSource,
+        categoryTag: 'seo',
         items: [
           {
             id: `top-p-${Date.now()}`,
@@ -326,8 +469,155 @@ export default function ClustersPage() {
         ],
       };
       addSuggestedFolders([newFolder]);
+      setSelectedFolderId(newId);
+      setActiveEditorTarget({ folderId: newId, itemId: newFolder.items[0].id });
       setSuggestingTree(false);
-    }, 320);
+    }, 280);
+  };
+
+  // Optional 3-topic IoT hardware template (zero brand names, zero customer SMS)
+  const handleAddIotTemplatePillar = () => {
+    const newId = `fld-iot-${Date.now().toString().slice(-4)}`;
+    const pillarTitle = 'اتصال تجهیزات و اینترنت اشیا (IoT) به نرم‌افزار';
+    const iotFolder: TopicFolder = {
+      id: newId,
+      title: pillarTitle,
+      parentCategory: 'سخت‌افزار و اینترنت اشیا (IoT)',
+      coverageLabel: 'قالب آماده IoT',
+      coverageLevel: 'medium',
+      keywordsCount: 4,
+      pagesCount: 4,
+      summary:
+        'قالب آماده ۳ موضوعی برای تولید محتوای تخصصی در حوزه اتصال تجهیزات فروشگاهی و صنعتی به نرم‌افزار، حسابداری و وب.',
+      researchSource: defaultSource,
+      categoryTag: 'iot',
+      items: [
+        {
+          id: `iot-p-${Date.now()}`,
+          type: 'pillar',
+          title: 'راهنمای جامع اتصال تجهیزات و اینترنت اشیا (IoT) به نرم‌افزار',
+          status: 'needs-content',
+          researchSource: defaultSource,
+          promptPack: makeDefaultPromptPack(
+            'راهنمای جامع اتصال تجهیزات و اینترنت اشیا (IoT) به نرم‌افزار',
+            pillarTitle,
+            brandBook.siteName || activeProject.name,
+            defaultSource
+          ),
+        },
+        {
+          id: `iot-c1-${Date.now()}`,
+          type: 'cluster',
+          title: 'راهنمای راه‌اندازی اتصال پورت ترازو و باسکول به نرم‌افزار حسابداری',
+          status: 'needs-content',
+          researchSource: defaultSource,
+          subtopics: ['تنظیم پورت سریال و نرخ انتقال داده', 'تست ارسال مستقیم وزن به سیستم'],
+        },
+        {
+          id: `iot-c2-${Date.now()}`,
+          type: 'cluster',
+          title: 'یکپارچه‌سازی داده‌های سخت‌افزار با وب‌سایت، اپلیکیشن و ERP',
+          status: 'needs-content',
+          researchSource: defaultSource,
+          subtopics: ['ثبت خودکار تراکنش و موجودی در وب', 'اتصال از طریق API و پروتکل MQTT'],
+        },
+        {
+          id: `iot-c3-${Date.now()}`,
+          type: 'cluster',
+          title: 'عیب‌یابی اتصال تجهیزات، مانیتورینگ دستگاه‌ها و گزارش‌گیری لحظه‌ای',
+          status: 'draft',
+          researchSource: defaultSource,
+          subtopics: ['رفع قطعی ارتباط شبکه و پورت', 'پایش لحظه‌ای وضعیت دستگاه‌ها'],
+        },
+      ],
+    };
+    addSuggestedFolders([iotFolder]);
+    setSelectedFolderId(newId);
+    setActiveEditorTarget({ folderId: newId, itemId: iotFolder.items[0].id });
+  };
+
+  const handleSuggestClustersForPillar = (folder: TopicFolder) => {
+    setSuggestingClustersFor(folder.id);
+    window.setTimeout(() => {
+      const suggestions = generateSmartClusterSuggestions(folder);
+      setClusterSuggestions((prev) => ({ ...prev, [folder.id]: suggestions }));
+      setSuggestingClustersFor(null);
+      if (suggestions.length === 0) {
+        notify('تمام پیشنهادهای هوشمند این پیلار پیش‌تر اضافه شده‌اند.', 'info');
+      }
+    }, 240);
+  };
+
+  const handleAcceptClusterSuggestion = (folderId: string, title: string) => {
+    addTopicItem(folderId, {
+      title,
+      type: 'cluster',
+      status: 'needs-content',
+      researchSource: defaultSource,
+    });
+    setClusterSuggestions((prev) => ({
+      ...prev,
+      [folderId]: (prev[folderId] ?? []).filter((s) => s !== title),
+    }));
+  };
+
+  const handleDismissClusterSuggestion = (folderId: string, title: string) => {
+    setClusterSuggestions((prev) => ({
+      ...prev,
+      [folderId]: (prev[folderId] ?? []).filter((s) => s !== title),
+    }));
+  };
+
+  // Promote Cluster to Pillar (with 2-3 editable suggested starter clusters)
+  const openPromoteModal = (folderId: string, item: TopicItem) => {
+    setOpenMenuClusterId(null);
+    setPromoteTarget({ folderId, item });
+    setPromotePillarTitle(item.title);
+    setPromoteStarters(generateStarterClustersForPromotion(item.title));
+    setNewStarterDraft('');
+  };
+
+  const handleConfirmPromote = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!promoteTarget || !promotePillarTitle.trim()) return;
+    const cleanedStarters = promoteStarters.map((s) => s.trim()).filter(Boolean);
+    const newFolderId = promoteClusterToPillar(
+      promoteTarget.folderId,
+      promoteTarget.item.id,
+      promotePillarTitle.trim(),
+      cleanedStarters
+    );
+    if (newFolderId) {
+      setSelectedFolderId(newFolderId);
+    }
+    setPromoteTarget(null);
+  };
+
+  // Level-3 Subtopic (strictly max depth = 3: Pillar -> Cluster -> Subtopic)
+  const openSubtopicModal = (folderId: string, item: TopicItem) => {
+    setOpenMenuClusterId(null);
+    setSubtopicTarget({ folderId, item });
+    setSubtopicInput('');
+  };
+
+  const handleAddSubtopic = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!subtopicTarget || !subtopicInput.trim()) return;
+    const existing = subtopicTarget.item.subtopics ?? [];
+    updateTopicItem(
+      subtopicTarget.folderId,
+      subtopicTarget.item.id,
+      { subtopics: [...existing, subtopicInput.trim()] },
+      true
+    );
+    notify('زیرموضوع (سطح ۳) اضافه شد.', 'success');
+    setSubtopicTarget(null);
+    setSubtopicInput('');
+  };
+
+  const handleRemoveSubtopic = (folderId: string, item: TopicItem, idx: number) => {
+    const next = (item.subtopics ?? []).filter((_, i) => i !== idx);
+    updateTopicItem(folderId, item.id, { subtopics: next }, true);
   };
 
   const openAddFolder = () => {
@@ -337,6 +627,7 @@ export default function ClustersPage() {
       parentCategory: activeProject.name,
       coverageLevel: 'medium',
       summary: '',
+      categoryTag: 'seo',
     });
     setFolderModalOpen(true);
   };
@@ -348,6 +639,7 @@ export default function ClustersPage() {
       parentCategory: f.parentCategory,
       coverageLevel: f.coverageLevel,
       summary: f.summary,
+      categoryTag: f.categoryTag ?? 'seo',
     });
     setFolderModalOpen(true);
   };
@@ -361,17 +653,19 @@ export default function ClustersPage() {
         parentCategory: folderForm.parentCategory.trim() || activeProject.name,
         coverageLevel: folderForm.coverageLevel,
         summary: folderForm.summary.trim(),
+        categoryTag: folderForm.categoryTag,
       });
     } else {
       addFolder({
         title: folderForm.title.trim(),
         parentCategory: folderForm.parentCategory.trim() || activeProject.name,
         coverageLevel: folderForm.coverageLevel,
-        coverageLabel: 'پیلار جدید',
+        coverageLabel: folderForm.categoryTag === 'iot' ? 'موضوع IoT' : 'پیلار جدید',
         keywordsCount: 4,
         pagesCount: 1,
         summary: folderForm.summary.trim() || 'پیلار موضوعی و کلاسترهای مرتبط',
         researchSource: defaultSource,
+        categoryTag: folderForm.categoryTag,
       });
     }
     setFolderModalOpen(false);
@@ -390,6 +684,7 @@ export default function ClustersPage() {
   };
 
   const openEditItem = (folderId: string, item: TopicItem) => {
+    setOpenMenuClusterId(null);
     setTargetFolderId(folderId);
     setEditingItem({ folderId, item });
     setItemForm({
@@ -420,7 +715,8 @@ export default function ClustersPage() {
   };
 
   const handleTransferToStudio = (idsToTransfer?: string[]) => {
-    const targetIds = idsToTransfer && idsToTransfer.length > 0 ? idsToTransfer : state.selectedTopicIds;
+    const targetIds =
+      idsToTransfer && idsToTransfer.length > 0 ? idsToTransfer : state.selectedTopicIds;
 
     let leadEntry = allItemsFlat.find((entry) => targetIds.includes(entry.item.id));
     if (!leadEntry) {
@@ -451,471 +747,893 @@ export default function ClustersPage() {
     router.push('/studio');
   };
 
+  const renderPromptEditorBody = () => {
+    if (!activeEditorInfo || !promptDraft) {
+      return (
+        <div className="p-6 text-center text-[12.5px] text-text-secondary">
+          یک پیلار یا کلاستر را از ستون میانی انتخاب کنید تا پرامپت متن، تصویر و سئو آن نمایش داده
+          شود.
+        </div>
+      );
+    }
+
+    return (
+      <div className="flex flex-col gap-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-border">
+          <div className="min-w-0">
+            <span className="text-[11px] font-bold text-geo-teal">
+              {activeEditorInfo.item.type === 'pillar' ? 'صفحه پیلار' : 'کلاستر زیرمجموعه'} ·{' '}
+              {activeEditorInfo.folder.title}
+            </span>
+            <h3 className="font-bold text-[14px] text-text-primary leading-snug break-words mt-0.5">
+              {activeEditorInfo.item.title}
+            </h3>
+          </div>
+          {quietSavedText && (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-primary-soft text-primary text-[11px] font-bold shrink-0">
+              <Check className="w-3 h-3" />
+              {quietSavedText}
+            </span>
+          )}
+        </div>
+
+        <label className="flex flex-col gap-1">
+          <span className="text-[12px] font-bold text-text-primary">پرامپت متن مقاله</span>
+          <textarea
+            rows={4}
+            value={promptDraft.articlePrompt}
+            onChange={(e) => {
+              setPromptDraft({ ...promptDraft, articlePrompt: e.target.value });
+              setQuietSavedText('');
+            }}
+            className="px-3 py-2 rounded-xl border border-border bg-canvas text-[12px] leading-relaxed text-text-primary focus:border-primary focus:outline-none"
+          />
+        </label>
+
+        <label className="flex flex-col gap-1">
+          <span className="text-[12px] font-bold text-text-primary">پرامپت تصویر شاخص</span>
+          <textarea
+            rows={2}
+            value={promptDraft.featuredImagePrompt}
+            onChange={(e) => {
+              setPromptDraft({ ...promptDraft, featuredImagePrompt: e.target.value });
+              setQuietSavedText('');
+            }}
+            className="px-3 py-2 rounded-xl border border-border bg-canvas text-[12px] leading-relaxed text-text-primary focus:border-primary focus:outline-none"
+          />
+        </label>
+
+        <div className="flex flex-col gap-1.5">
+          <span className="text-[12px] font-bold text-text-primary">
+            پرامپت تصاویر داخل متن ({formatNumber(promptDraft.inlineImagePrompts.length)})
+          </span>
+          {promptDraft.inlineImagePrompts.map((p, idx) => (
+            <div key={idx} className="flex items-center gap-1.5">
+              <input
+                type="text"
+                value={p}
+                onChange={(e) => {
+                  const next = [...promptDraft.inlineImagePrompts];
+                  next[idx] = e.target.value;
+                  setPromptDraft({ ...promptDraft, inlineImagePrompts: next });
+                  setQuietSavedText('');
+                }}
+                className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-border bg-canvas text-[11.5px] text-text-primary focus:border-primary focus:outline-none"
+              />
+              <button
+                type="button"
+                aria-label="حذف پرامپت تصویر داخلی"
+                onClick={() =>
+                  setPromptDraft({
+                    ...promptDraft,
+                    inlineImagePrompts: promptDraft.inlineImagePrompts.filter((_, i) => i !== idx),
+                  })
+                }
+                className="p-1.5 rounded-lg border border-border text-error hover:bg-error-soft cursor-pointer shrink-0"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          ))}
+          <div className="flex items-center gap-1.5">
+            <input
+              type="text"
+              value={newInlinePrompt}
+              onChange={(e) => setNewInlinePrompt(e.target.value)}
+              placeholder="افزودن پرامپت تصویر داخلی..."
+              className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-border bg-canvas text-[11.5px] text-text-primary focus:border-primary focus:outline-none"
+            />
+            <button
+              type="button"
+              onClick={() => {
+                if (!newInlinePrompt.trim()) return;
+                setPromptDraft({
+                  ...promptDraft,
+                  inlineImagePrompts: [...promptDraft.inlineImagePrompts, newInlinePrompt.trim()],
+                });
+                setNewInlinePrompt('');
+              }}
+              className="px-2.5 py-1.5 rounded-lg bg-primary-soft text-primary text-[11.5px] font-bold cursor-pointer shrink-0"
+            >
+              افزودن
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-2.5 pt-2 border-t border-border">
+          <label className="flex flex-col gap-1">
+            <span className="text-[11.5px] font-bold text-text-primary">عنوان سئو (Meta Title)</span>
+            <input
+              type="text"
+              value={promptDraft.metaTitle}
+              onChange={(e) => setPromptDraft({ ...promptDraft, metaTitle: e.target.value })}
+              className="px-3 py-1.5 rounded-lg border border-border bg-canvas text-[12px] text-text-primary focus:border-primary focus:outline-none"
+            />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-[11.5px] font-bold text-text-primary">
+              توضیحات متا (Meta Description)
+            </span>
+            <textarea
+              rows={2}
+              value={promptDraft.metaDescription}
+              onChange={(e) => setPromptDraft({ ...promptDraft, metaDescription: e.target.value })}
+              className="px-3 py-1.5 rounded-lg border border-border bg-canvas text-[12px] leading-relaxed text-text-primary focus:border-primary focus:outline-none"
+            />
+          </label>
+          <div className="grid grid-cols-2 gap-2">
+            <label className="flex flex-col gap-1">
+              <span className="text-[11.5px] font-bold text-text-primary">نامک (Slug)</span>
+              <input
+                type="text"
+                dir="ltr"
+                value={promptDraft.slug}
+                onChange={(e) => setPromptDraft({ ...promptDraft, slug: e.target.value })}
+                className="px-2.5 py-1.5 rounded-lg border border-border bg-canvas text-[11.5px] text-text-primary focus:border-primary focus:outline-none"
+              />
+            </label>
+            <label className="flex items-center gap-2 self-end pb-1.5 text-[11.5px] font-bold text-text-primary cursor-pointer">
+              <input
+                type="checkbox"
+                checked={promptDraft.schemaEnabled}
+                onChange={(e) =>
+                  setPromptDraft({ ...promptDraft, schemaEnabled: e.target.checked })
+                }
+                className="w-4 h-4 accent-primary"
+              />
+              <span>اسکیما FAQ/Article</span>
+            </label>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-border">
+          <button
+            type="button"
+            onClick={() => handleSavePrompt(true)}
+            className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[12px] font-bold cursor-pointer whitespace-nowrap"
+          >
+            <CheckCircle2 className="w-3.5 h-3.5" />
+            <span>تأیید پرامپت</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => handleSavePrompt(false)}
+            className="px-3 py-2 rounded-xl border border-border bg-canvas hover:bg-surface-subtle text-[12px] font-medium text-text-primary cursor-pointer whitespace-nowrap"
+          >
+            ذخیره
+          </button>
+          <button
+            type="button"
+            onClick={() => handleTransferToStudio([activeEditorInfo.item.id])}
+            className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-primary-soft hover:bg-primary-tint text-on-primary-soft text-[12px] font-bold cursor-pointer transition-colors"
+          >
+            <Send className="w-3.5 h-3.5" />
+            <span>ارسال این موضوع به استودیو</span>
+          </button>
+        </div>
+      </div>
+    );
+  };
+
   return (
     <AppShell
       title="درخت موضوعی و پرامپت‌ها"
       stepText="گام ۴ از ۶"
-      subtitle="پیلارها و کلاسترها را انتخاب و مدیریت کنید، پرامپت‌ها را تأیید کنید و نقشه لینک را ببینید"
+      subtitle="ساختار ۳ سطحی پیلار، کلاستر و زیرموضوع را مدیریت کنید، پرامپت‌ها را ویرایش کنید و نقشه بزرگ لینک داخلی را ببینید"
     >
       <WizardStepper currentStep={3} />
 
-      {/* Top View Switcher & Compact Actions */}
-      <section className="bg-surface border border-border rounded-2xl p-4 sm:p-5 card-elevated flex flex-col md:flex-row md:items-center justify-between gap-3.5">
-        <div
-          className="inline-flex items-center gap-1 p-1 rounded-xl bg-canvas border border-border self-start"
-          role="tablist"
-          aria-label="نمای درخت موضوعی"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={viewMode === 'matrix'}
-            onClick={() => setViewMode('matrix')}
-            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-[12.5px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
-              viewMode === 'matrix'
-                ? 'bg-primary text-on-primary'
-                : 'text-text-secondary hover:text-text-primary'
-            }`}
-          >
-            <LayoutGrid className="w-4 h-4 shrink-0" />
-            <span>نمای ماتریسی</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={viewMode === 'graph'}
-            onClick={() => setViewMode('graph')}
-            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-[12.5px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
-              viewMode === 'graph'
-                ? 'bg-primary text-on-primary'
-                : 'text-text-secondary hover:text-text-primary'
-            }`}
-          >
-            <Network className="w-4 h-4 shrink-0" />
-            <span>نمای گرافیکی درختی</span>
-          </button>
+      {/* Top Action & Filter Toolbar */}
+      <section className="bg-surface border border-border rounded-2xl p-4 card-elevated flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          {/* Primary visual action: Full-Screen Map Overlay */}
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setMapModalOpen(true)}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[12.5px] font-bold shadow-xs transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <Maximize2 className="w-4 h-4 shrink-0" />
+              <span>نمایش نقشه بزرگ</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={suggestingTree}
+              onClick={handleSuggestTree}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-primary/35 bg-primary-soft hover:bg-primary-tint text-on-primary-soft text-[12px] font-bold transition-colors cursor-pointer whitespace-nowrap disabled:opacity-60"
+            >
+              {suggestingTree ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Sparkles className="w-3.5 h-3.5" />
+              )}
+              <span>پیشنهاد پیلار هوشمند</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={openAddFolder}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-border bg-canvas hover:bg-surface-subtle text-text-primary text-[12px] font-bold transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <FolderPlus className="w-3.5 h-3.5 text-primary" />
+              <span>پیلار جدید</span>
+            </button>
+          </div>
+
+          {/* Subtle Optional IoT Category Filter / 3-Topic Template */}
+          <div className="flex flex-wrap items-center gap-2 text-[11.5px]">
+            <button
+              type="button"
+              onClick={() => {
+                if (!hasIotFolders) {
+                  handleAddIotTemplatePillar();
+                } else {
+                  setIotFilterOnly((v) => !v);
+                }
+              }}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border transition-colors cursor-pointer whitespace-nowrap ${
+                iotFilterOnly
+                  ? 'bg-geo-teal text-on-geo-teal border-geo-teal font-bold'
+                  : 'bg-canvas border-border text-text-secondary hover:text-geo-teal hover:border-geo-teal/40'
+              }`}
+              title="قالب آماده ۳ موضوعی سخت‌افزار و اینترنت اشیا"
+            >
+              <Radio className="w-3.5 h-3.5 shrink-0" />
+              <span>
+                {hasIotFolders
+                  ? iotFilterOnly
+                    ? 'نمایش همه موضوعات'
+                    : 'موضوعات سخت‌افزاری و IoT'
+                  : 'موضوعات سخت‌افزاری و IoT (افزودن قالب ۳ موضوعی)'}
+              </span>
+            </button>
+            {hasIotFolders && (
+              <button
+                type="button"
+                onClick={handleAddIotTemplatePillar}
+                className="px-2.5 py-1.5 rounded-xl bg-canvas border border-border text-text-secondary hover:text-primary cursor-pointer whitespace-nowrap"
+              >
+                + قالب ۳ موضوعی IoT
+              </button>
+            )}
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 text-[12px]">
-          <span className="text-text-secondary tabular-nums ml-1">
-            {formatNumber(state.folders.length)} پیلار · {formatNumber(statusCounts.all)} عنوان ·{' '}
-            <strong className="text-primary">
-              {formatNumber(statusCounts.ready + statusCounts.approved)} آماده/تأییدشده
-            </strong>
-          </span>
-          <button
-            type="button"
-            disabled={suggestingTree}
-            onClick={handleSuggestTree}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-primary/35 bg-primary-soft hover:bg-primary hover:text-on-primary text-on-primary-soft font-bold transition-colors cursor-pointer whitespace-nowrap disabled:opacity-60"
-          >
-            {suggestingTree ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            ) : (
-              <Sparkles className="w-3.5 h-3.5" />
+        {/* Search + Status Quick Filters */}
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 pt-2.5 border-t border-border">
+          <div className="relative flex-1 max-w-md">
+            <Search className="w-4 h-4 text-text-secondary absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="جست‌وجو در نام پیلار، کلاستر یا زیرموضوع..."
+              className="w-full pr-9 pl-8 py-2 rounded-xl border border-border bg-canvas text-[12.5px] text-text-primary placeholder:text-text-secondary focus:border-primary focus:outline-none"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                aria-label="پاک کردن جست‌وجو"
+                onClick={() => setSearchQuery('')}
+                className="absolute left-2.5 top-1/2 -translate-y-1/2 text-text-secondary hover:text-text-primary cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
             )}
-            <span>پیشنهاد پیلار هوشمند</span>
-          </button>
-          <button
-            type="button"
-            onClick={openAddFolder}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-border bg-canvas hover:bg-surface-subtle text-text-primary font-bold transition-colors cursor-pointer whitespace-nowrap"
-          >
-            <FolderPlus className="w-3.5 h-3.5 text-primary" />
-            <span>پیلار جدید</span>
-          </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5 text-[11.5px]">
+            {(
+              [
+                { id: 'all', label: 'همه', count: statusCounts.all },
+                { id: 'ready', label: 'آماده', count: statusCounts.ready },
+                { id: 'approved', label: 'تأییدشده', count: statusCounts.approved },
+                { id: 'review', label: 'نیاز به بازبینی', count: statusCounts.review },
+              ] as const
+            ).map((tab) => {
+              const active = statusFilter === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setStatusFilter(tab.id)}
+                  className={`px-2.5 py-1.5 rounded-xl font-bold transition-colors cursor-pointer tabular-nums ${
+                    active
+                      ? 'bg-primary text-on-primary'
+                      : 'bg-canvas border border-border text-text-secondary hover:text-text-primary hover:border-primary/40'
+                  }`}
+                >
+                  {tab.label} ({formatNumber(tab.count)})
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Selection & Bulk Actions Bar */}
+        <div className="pt-2.5 border-t border-border flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2 text-[12px]">
+            <button
+              type="button"
+              onClick={() => {
+                const allVisibleSelected =
+                  visibleSelectableIds.length > 0 &&
+                  visibleSelectableIds.every((id) => selectedSet.has(id));
+                setSelectedTopicIds(allVisibleSelected ? [] : visibleSelectableIds);
+              }}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-border bg-canvas hover:border-primary text-text-primary font-bold cursor-pointer"
+            >
+              {visibleSelectableIds.length > 0 &&
+              visibleSelectableIds.every((id) => selectedSet.has(id)) ? (
+                <CheckSquare className="w-4 h-4 text-primary" />
+              ) : (
+                <Square className="w-4 h-4 text-text-secondary" />
+              )}
+              <span>انتخاب همه</span>
+            </button>
+
+            {selectedCount > 0 ? (
+              <>
+                <span className="px-2.5 py-1 rounded-lg bg-primary-soft text-on-primary-soft font-bold tabular-nums">
+                  {formatNumber(selectedCount)} مورد انتخاب شده
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedTopicIds([])}
+                  className="text-text-secondary hover:text-error font-medium cursor-pointer"
+                >
+                  لغو انتخاب
+                </button>
+              </>
+            ) : (
+              <span className="text-text-secondary text-[12px]">
+                موضوعات دلخواه را تیک بزنید تا به‌صورت خودکار برای تولید دسته‌ای به استودیو منتقل شوند.
+              </span>
+            )}
+          </div>
+
+          {selectedCount > 0 && (
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex items-center gap-1 rounded-xl bg-canvas border border-border p-1 text-[11px]">
+                <span className="px-1.5 text-text-secondary font-medium">وضعیت:</span>
+                <button
+                  type="button"
+                  onClick={() => bulkUpdateTopicStatus(state.selectedTopicIds, 'approved')}
+                  className="px-2 py-1 rounded-lg bg-primary-soft text-primary hover:bg-primary hover:text-on-primary font-bold cursor-pointer"
+                >
+                  تأییدشده
+                </button>
+                <button
+                  type="button"
+                  onClick={() => bulkUpdateTopicStatus(state.selectedTopicIds, 'ready')}
+                  className="px-2 py-1 rounded-lg bg-primary-tint text-on-primary-soft hover:bg-primary hover:text-on-primary font-bold cursor-pointer"
+                >
+                  آماده
+                </button>
+                <button
+                  type="button"
+                  onClick={() => bulkUpdateTopicStatus(state.selectedTopicIds, 'review')}
+                  className="px-2 py-1 rounded-lg bg-warning-soft text-on-warning-soft hover:bg-warning hover:text-on-primary font-bold cursor-pointer"
+                >
+                  نیاز به بازبینی
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleTransferToStudio(state.selectedTopicIds)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[12px] font-bold cursor-pointer"
+              >
+                <Send className="w-3.5 h-3.5" />
+                <span>انتقال به استودیو ({formatNumber(selectedCount)})</span>
+              </button>
+            </div>
+          )}
         </div>
       </section>
 
-      {/* TAB 1: Enhanced Horizontal Matrix with Checkboxes, Search, Filter & Bulk Actions */}
-      {viewMode === 'matrix' && (
-        <section className="flex flex-col gap-4">
-          {/* Search + Status Filter Toolbar */}
-          <div className="bg-surface border border-border rounded-2xl p-3.5 sm:p-4 card-elevated flex flex-col gap-3">
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-              {/* Search input */}
-              <div className="relative flex-1 max-w-md">
-                <Search className="w-4 h-4 text-text-secondary absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="جست‌وجو در نام پیلار یا کلاسترها..."
-                  className="w-full pr-9 pl-8 py-2 rounded-xl border border-border bg-canvas text-[12.5px] text-text-primary placeholder:text-text-secondary focus:border-primary focus:outline-none"
-                />
-                {searchQuery && (
-                  <button
-                    type="button"
-                    aria-label="پاک کردن جست‌وجو"
-                    onClick={() => setSearchQuery('')}
-                    className="absolute left-2.5 top-1/2 -translate-y-1/2 text-text-secondary hover:text-text-primary cursor-pointer"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </div>
-
-              {/* Status quick filter pills */}
-              <div className="flex flex-wrap items-center gap-1.5 text-[12px]">
-                {(
-                  [
-                    { id: 'all', label: 'همه', count: statusCounts.all },
-                    { id: 'ready', label: 'آماده', count: statusCounts.ready },
-                    { id: 'approved', label: 'تأییدشده', count: statusCounts.approved },
-                    { id: 'review', label: 'نیاز به بازبینی', count: statusCounts.review },
-                  ] as const
-                ).map((tab) => {
-                  const active = statusFilter === tab.id;
-                  return (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      onClick={() => setStatusFilter(tab.id)}
-                      className={`px-3 py-1.5 rounded-xl font-bold transition-colors cursor-pointer tabular-nums ${
-                        active
-                          ? 'bg-primary text-on-primary'
-                          : 'bg-canvas border border-border text-text-secondary hover:text-text-primary hover:border-primary/40'
-                      }`}
-                    >
-                      {tab.label} ({formatNumber(tab.count)})
-                    </button>
-                  );
-                })}
-              </div>
+      {/* 3-Column Hierarchical Workspace (Desktop lg+: Right Pillars | Middle Indented Clusters | Left Prompt Panel) */}
+      {filteredFolders.length === 0 ? (
+        <section className="bg-surface border border-dashed border-border-strong rounded-2xl p-10 text-center text-[13px] text-text-secondary">
+          {state.folders.length === 0
+            ? 'هنوز پیلاری ایجاد نشده است. از دکمه «پیلار جدید» یا «پیشنهاد پیلار هوشمند» استفاده کنید.'
+            : 'موردی با جست‌وجو یا فیلتر فعلی پیدا نشد.'}
+        </section>
+      ) : (
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+          {/* COLUMN 1 (Right in RTL): Pillars List */}
+          <aside className="lg:col-span-3 bg-surface border border-border rounded-2xl p-3.5 card-elevated flex flex-col gap-2.5 min-w-0">
+            <div className="flex items-center justify-between gap-2 pb-2 border-b border-border">
+              <span className="text-[12.5px] font-bold text-text-primary inline-flex items-center gap-1.5">
+                <FolderTree className="w-4 h-4 text-primary" />
+                پیلارها ({formatNumber(filteredFolders.length)})
+              </span>
+              <button
+                type="button"
+                onClick={openAddFolder}
+                className="text-[11px] font-bold text-primary hover:underline cursor-pointer"
+              >
+                + جدید
+              </button>
             </div>
 
-            {/* Selection & Bulk Actions Bar */}
-            <div className="pt-3 border-t border-border flex flex-wrap items-center justify-between gap-2.5">
-              <div className="flex flex-wrap items-center gap-2 text-[12px]">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const allVisibleSelected =
-                      visibleSelectableIds.length > 0 &&
-                      visibleSelectableIds.every((id) => selectedSet.has(id));
-                    if (allVisibleSelected) {
-                      setSelectedTopicIds([]);
-                    } else {
-                      setSelectedTopicIds(visibleSelectableIds);
-                    }
-                  }}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-border bg-canvas hover:border-primary text-text-primary font-bold cursor-pointer"
-                >
-                  {visibleSelectableIds.length > 0 &&
-                  visibleSelectableIds.every((id) => selectedSet.has(id)) ? (
-                    <CheckSquare className="w-4 h-4 text-primary" />
-                  ) : (
-                    <Square className="w-4 h-4 text-text-secondary" />
-                  )}
-                  <span>انتخاب همه</span>
-                </button>
+            <div className="flex flex-col gap-2">
+              {filteredFolders.map(({ folder, clusterItems }) => {
+                const isSelectedFolder = activeFolderEntry?.folder.id === folder.id;
+                const folderItemIds = folder.items.map((it) => it.id);
+                const selectedInFolder = folderItemIds.filter((id) => selectedSet.has(id)).length;
+                const allFolderSelected =
+                  folderItemIds.length > 0 && selectedInFolder === folderItemIds.length;
+                const someFolderSelected = selectedInFolder > 0 && !allFolderSelected;
 
-                {selectedCount > 0 ? (
-                  <>
-                    <span className="px-2.5 py-1 rounded-lg bg-primary-soft text-on-primary-soft font-bold tabular-nums">
-                      {formatNumber(selectedCount)} مورد انتخاب شده
+                return (
+                  <div
+                    key={folder.id}
+                    onClick={() => {
+                      setSelectedFolderId(folder.id);
+                      const firstItem = folder.items[0];
+                      if (firstItem) {
+                        setActiveEditorTarget({ folderId: folder.id, itemId: firstItem.id });
+                      }
+                    }}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setSelectedFolderId(folder.id);
+                      }
+                    }}
+                    className={`rounded-xl p-3 border transition-all cursor-pointer text-right ${
+                      isSelectedFolder
+                        ? 'bg-primary-soft/80 border-primary shadow-xs'
+                        : 'bg-canvas/70 border-border hover:border-primary/45 hover:bg-surface'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-start gap-2 min-w-0">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleFolderTopicsSelection(folder.id);
+                          }}
+                          aria-label={`انتخاب کل پیلار ${folder.title}`}
+                          className="mt-0.5 shrink-0 cursor-pointer"
+                        >
+                          {allFolderSelected ? (
+                            <CheckSquare className="w-4 h-4 text-primary" />
+                          ) : someFolderSelected ? (
+                            <MinusSquare className="w-4 h-4 text-primary" />
+                          ) : (
+                            <Square className="w-4 h-4 text-text-secondary" />
+                          )}
+                        </button>
+                        <div className="min-w-0">
+                          <p className="font-bold text-[13px] text-text-primary leading-snug break-words">
+                            {folder.title}
+                          </p>
+                          <div className="flex flex-wrap items-center gap-1.5 mt-1 text-[11px] text-text-secondary tabular-nums">
+                            <span>{formatNumber(clusterItems.length)} کلاستر</span>
+                            {folder.categoryTag === 'iot' && (
+                              <span className="px-1.5 py-0.5 rounded bg-geo-teal-soft text-on-geo-teal-soft text-[10px] font-bold">
+                                IoT
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div
+                        className="flex items-center gap-0.5 shrink-0"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => openEditFolder(folder)}
+                          aria-label={`ویرایش پیلار ${folder.title}`}
+                          className="p-1 rounded-md text-text-secondary hover:text-primary hover:bg-surface cursor-pointer"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDeletingFolder(folder)}
+                          aria-label={`حذف پیلار ${folder.title}`}
+                          className="p-1 rounded-md text-error hover:bg-error-soft cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </aside>
+
+          {/* COLUMN 2 (Middle in RTL): Indented Clusters & Level-3 Subtopics of Selected Pillar */}
+          {activeFolderEntry && (
+            <div className="lg:col-span-5 bg-surface border border-border rounded-2xl p-4 card-elevated flex flex-col gap-3.5 min-w-0">
+              {/* Active Pillar Header + Smart Cluster Suggestions Trigger */}
+              <div className="flex flex-wrap items-start justify-between gap-2.5 pb-3 border-b border-border">
+                <div className="min-w-0">
+                  <span className="text-[11px] font-bold text-primary">پیلار انتخاب‌شده</span>
+                  <h2 className="font-bold text-[15.5px] text-text-primary leading-snug break-words mt-0.5">
+                    {activeFolderEntry.folder.title}
+                  </h2>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    disabled={suggestingClustersFor === activeFolderEntry.folder.id}
+                    onClick={() => handleSuggestClustersForPillar(activeFolderEntry.folder)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-primary-soft hover:bg-primary-tint text-on-primary-soft text-[11.5px] font-bold cursor-pointer transition-colors disabled:opacity-60"
+                  >
+                    {suggestingClustersFor === activeFolderEntry.folder.id ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Sparkles className="w-3.5 h-3.5" />
+                    )}
+                    <span>پیشنهاد کلاسترهای هوشمند</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openAddCluster(activeFolderEntry.folder.id)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border bg-canvas hover:border-primary text-[11.5px] font-bold text-primary cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>کلاستر جدید</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Inline Smart Cluster Suggestions Tray (Add or Dismiss individually) */}
+              {(clusterSuggestions[activeFolderEntry.folder.id] ?? []).length > 0 && (
+                <div className="rounded-xl bg-primary-soft/55 border border-primary/25 p-3 flex flex-col gap-2">
+                  <div className="flex items-center justify-between gap-2 text-[11.5px]">
+                    <span className="font-bold text-on-primary-soft inline-flex items-center gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5 text-primary" />
+                      پیشنهادهای هوشمند برای این پیلار
                     </span>
                     <button
                       type="button"
-                      onClick={() => setSelectedTopicIds([])}
-                      className="text-text-secondary hover:text-error font-medium cursor-pointer"
+                      onClick={() =>
+                        setClusterSuggestions((prev) => ({
+                          ...prev,
+                          [activeFolderEntry.folder.id]: [],
+                        }))
+                      }
+                      className="text-text-secondary hover:text-text-primary text-[11px] cursor-pointer"
                     >
-                      لغو انتخاب
-                    </button>
-                  </>
-                ) : (
-                  <span className="text-text-secondary">
-                    برای تغییر وضعیت گروهی یا انتقال به استودیو، پیلار یا کلاسترها را تیک بزنید.
-                  </span>
-                )}
-              </div>
-
-              {selectedCount > 0 && (
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="inline-flex items-center gap-1 rounded-xl bg-canvas border border-border p-1 text-[11.5px]">
-                    <span className="px-2 text-text-secondary font-medium">تغییر وضعیت:</span>
-                    <button
-                      type="button"
-                      onClick={() => bulkUpdateTopicStatus(state.selectedTopicIds, 'approved')}
-                      className="px-2.5 py-1 rounded-lg bg-primary-soft text-primary hover:bg-primary hover:text-on-primary font-bold transition-colors cursor-pointer"
-                    >
-                      تأییدشده
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => bulkUpdateTopicStatus(state.selectedTopicIds, 'ready')}
-                      className="px-2.5 py-1 rounded-lg bg-primary-tint text-on-primary-soft hover:bg-primary hover:text-on-primary font-bold transition-colors cursor-pointer"
-                    >
-                      آماده
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => bulkUpdateTopicStatus(state.selectedTopicIds, 'review')}
-                      className="px-2.5 py-1 rounded-lg bg-warning-soft text-on-warning-soft hover:bg-warning hover:text-on-primary font-bold transition-colors cursor-pointer"
-                    >
-                      نیاز به بازبینی
+                      بستن
                     </button>
                   </div>
+                  <div className="flex flex-col gap-1.5">
+                    {(clusterSuggestions[activeFolderEntry.folder.id] ?? []).map((title) => (
+                      <div
+                        key={title}
+                        className="rounded-lg bg-surface border border-border px-2.5 py-2 flex items-center justify-between gap-2 text-[12px]"
+                      >
+                        <span className="text-text-primary font-medium leading-snug break-words">
+                          {title}
+                        </span>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleAcceptClusterSuggestion(activeFolderEntry.folder.id, title)
+                            }
+                            className="px-2 py-1 rounded-md bg-primary text-on-primary text-[11px] font-bold cursor-pointer"
+                          >
+                            افزودن
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleDismissClusterSuggestion(activeFolderEntry.folder.id, title)
+                            }
+                            aria-label="رد پیشنهاد"
+                            className="p-1 rounded-md text-text-secondary hover:text-error cursor-pointer"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
-                  <button
-                    type="button"
-                    onClick={() => handleTransferToStudio(state.selectedTopicIds)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[12px] font-bold transition-colors cursor-pointer"
+              {/* Level 1: Pillar Reference Page Row */}
+              {activeFolderEntry.pillarItem && (() => {
+                const pItem = activeFolderEntry.pillarItem;
+                const pBadge = getStatusBadge(pItem);
+                const isEditing = activeEditorTarget?.itemId === pItem.id;
+                return (
+                  <div
+                    onClick={() =>
+                      selectItemForEditor(activeFolderEntry.folder, pItem, true)
+                    }
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        selectItemForEditor(activeFolderEntry.folder, pItem, true);
+                      }
+                    }}
+                    className={`rounded-xl p-3 border transition-colors cursor-pointer flex items-center justify-between gap-2 ${
+                      isEditing
+                        ? 'bg-primary-soft/80 border-primary'
+                        : 'bg-primary-soft/35 border-primary/25 hover:border-primary/60'
+                    }`}
                   >
-                    <Send className="w-3.5 h-3.5" />
-                    <span>انتقال به استودیو ({formatNumber(selectedCount)})</span>
-                  </button>
+                    <div className="flex items-start gap-2.5 min-w-0">
+                      <div onClick={(e) => e.stopPropagation()} className="pt-0.5 shrink-0">
+                        <input
+                          type="checkbox"
+                          checked={selectedSet.has(pItem.id)}
+                          onChange={() => toggleTopicSelection(pItem.id)}
+                          aria-label={`انتخاب صفحه پیلار ${pItem.title}`}
+                          className="w-4 h-4 accent-primary cursor-pointer"
+                        />
+                      </div>
+                      <div className="min-w-0">
+                        <span className="text-[10.5px] font-bold text-primary">
+                          سطح ۱ · صفحه اصلی پیلار
+                        </span>
+                        <p className="font-bold text-[13px] text-text-primary leading-snug break-words">
+                          {pItem.title}
+                        </p>
+                      </div>
+                    </div>
+                    <span
+                      className={`px-2 py-0.5 rounded-md border text-[10px] font-bold shrink-0 ${pBadge.className}`}
+                    >
+                      {pBadge.label}
+                    </span>
+                  </div>
+                );
+              })()}
+
+              {/* Level 2 (Indented Clusters) + Level 3 (Subtopics) */}
+              {activeFolderEntry.clusterItems.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-border-strong bg-canvas p-6 text-center text-[12.5px] text-text-secondary">
+                  هنوز کلاستری زیر این پیلار ثبت نشده است. از «پیشنهاد کلاسترهای هوشمند» یا «کلاستر جدید» استفاده کنید.
+                </div>
+              ) : (
+                <div className="relative pr-4 border-r-2 border-primary/30 flex flex-col gap-2.5">
+                  {activeFolderEntry.clusterItems.map((cluster) => {
+                    const isChecked = selectedSet.has(cluster.id);
+                    const isEditing = activeEditorTarget?.itemId === cluster.id;
+                    const badge = getStatusBadge(cluster);
+                    const menuOpen = openMenuClusterId === cluster.id;
+
+                    return (
+                      <div key={cluster.id} className="relative">
+                        {/* RTL Tree Horizontal Connector Tick */}
+                        <span
+                          aria-hidden="true"
+                          className="absolute -right-4 top-5 w-4 h-0.5 bg-primary/30"
+                        />
+
+                        <div
+                          onClick={() =>
+                            selectItemForEditor(activeFolderEntry.folder, cluster, true)
+                          }
+                          role="button"
+                          tabIndex={0}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              selectItemForEditor(activeFolderEntry.folder, cluster, true);
+                            }
+                          }}
+                          className={`rounded-xl p-3 border transition-all cursor-pointer ${
+                            isEditing
+                              ? 'bg-primary-soft/65 border-primary shadow-xs'
+                              : isChecked
+                                ? 'bg-primary-soft/30 border-primary/60'
+                                : 'bg-canvas/75 border-border hover:border-primary/50 hover:bg-surface'
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex items-start gap-2.5 min-w-0">
+                              <div onClick={(e) => e.stopPropagation()} className="pt-0.5 shrink-0">
+                                <input
+                                  type="checkbox"
+                                  checked={isChecked}
+                                  onChange={() => toggleTopicSelection(cluster.id)}
+                                  aria-label={`انتخاب کلاستر ${cluster.title}`}
+                                  className="w-4 h-4 accent-primary cursor-pointer"
+                                />
+                              </div>
+                              <div className="min-w-0">
+                                <p className="font-bold text-[13px] text-text-primary leading-snug break-words">
+                                  {cluster.title}
+                                </p>
+                                <div className="flex flex-wrap items-center gap-2 mt-1.5 text-[10.5px]">
+                                  <span
+                                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border font-bold ${badge.className}`}
+                                  >
+                                    {badge.category === 'ready' ? (
+                                      <CheckCircle2 className="w-3 h-3" />
+                                    ) : badge.category === 'approved' ? (
+                                      <Sparkles className="w-3 h-3" />
+                                    ) : (
+                                      <Clock3 className="w-3 h-3" />
+                                    )}
+                                    {badge.label}
+                                  </span>
+                                  <span className="inline-flex items-center gap-1 text-geo-teal font-semibold">
+                                    <Link2 className="w-3 h-3" />
+                                    لینک ← پیلار
+                                  </span>
+                                </div>
+                              </div>
+                            </div>
+
+                            {/* Three-Dot Context Menu (Promote to Pillar, Add Level-3 Subtopic, Edit, Delete) */}
+                            <div
+                              className="relative shrink-0"
+                              ref={menuOpen ? menuWrapperRef : undefined}
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <button
+                                type="button"
+                                aria-label={`منوی عملیات ${cluster.title}`}
+                                aria-expanded={menuOpen}
+                                onClick={() =>
+                                  setOpenMenuClusterId((prev) =>
+                                    prev === cluster.id ? null : cluster.id
+                                  )
+                                }
+                                className="p-1.5 rounded-lg text-text-secondary hover:text-text-primary hover:bg-surface cursor-pointer"
+                              >
+                                <MoreVertical className="w-4 h-4" />
+                              </button>
+
+                              {menuOpen && (
+                                <div
+                                  role="menu"
+                                  className="absolute left-0 top-9 z-30 w-52 rounded-xl bg-surface border border-border card-elevated-lg p-1.5 flex flex-col gap-0.5 text-[12px]"
+                                >
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => {
+                                      setOpenMenuClusterId(null);
+                                      selectItemForEditor(
+                                        activeFolderEntry.folder,
+                                        cluster,
+                                        true
+                                      );
+                                    }}
+                                    className="w-full text-right px-2.5 py-2 rounded-lg hover:bg-surface-subtle text-text-primary flex items-center gap-2 cursor-pointer"
+                                  >
+                                    <SlidersHorizontal className="w-3.5 h-3.5 text-primary" />
+                                    <span>ویرایش پرامپت و سئو</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() =>
+                                      openPromoteModal(activeFolderEntry.folder.id, cluster)
+                                    }
+                                    className="w-full text-right px-2.5 py-2 rounded-lg hover:bg-primary-soft text-primary font-bold flex items-center gap-2 cursor-pointer"
+                                  >
+                                    <ArrowUpRight className="w-3.5 h-3.5" />
+                                    <span>ارتقا به پیلار جدید</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() =>
+                                      openSubtopicModal(activeFolderEntry.folder.id, cluster)
+                                    }
+                                    className="w-full text-right px-2.5 py-2 rounded-lg hover:bg-surface-subtle text-text-primary flex items-center gap-2 cursor-pointer"
+                                  >
+                                    <CornerDownLeft className="w-3.5 h-3.5 text-geo-teal" />
+                                    <span>افزودن زیرموضوع (سطح ۳)</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() =>
+                                      openEditItem(activeFolderEntry.folder.id, cluster)
+                                    }
+                                    className="w-full text-right px-2.5 py-2 rounded-lg hover:bg-surface-subtle text-text-primary flex items-center gap-2 cursor-pointer"
+                                  >
+                                    <Pencil className="w-3.5 h-3.5 text-text-secondary" />
+                                    <span>ویرایش عنوان</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => {
+                                      setOpenMenuClusterId(null);
+                                      setDeletingItem({
+                                        folderId: activeFolderEntry.folder.id,
+                                        item: cluster,
+                                      });
+                                    }}
+                                    className="w-full text-right px-2.5 py-2 rounded-lg hover:bg-error-soft text-error flex items-center gap-2 cursor-pointer"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                    <span>حذف کلاستر</span>
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Level 3: Indented Subtopics (Strictly Max Depth = 3) */}
+                          {cluster.subtopics && cluster.subtopics.length > 0 && (
+                            <div
+                              onClick={(e) => e.stopPropagation()}
+                              className="mt-2.5 mr-6 pr-3 border-r border-border-strong flex flex-col gap-1.5"
+                            >
+                              {cluster.subtopics.map((sub, sIdx) => (
+                                <div
+                                  key={`${cluster.id}-sub-${sIdx}`}
+                                  className="flex items-center justify-between gap-2 text-[11.5px] text-text-secondary bg-surface/85 border border-border/80 rounded-lg px-2.5 py-1.5"
+                                >
+                                  <span className="inline-flex items-center gap-1.5 min-w-0">
+                                    <CornerDownLeft className="w-3 h-3 text-geo-teal shrink-0" />
+                                    <span className="truncate">{sub}</span>
+                                  </span>
+                                  <button
+                                    type="button"
+                                    aria-label={`حذف زیرموضوع ${sub}`}
+                                    onClick={() =>
+                                      handleRemoveSubtopic(
+                                        activeFolderEntry.folder.id,
+                                        cluster,
+                                        sIdx
+                                      )
+                                    }
+                                    className="text-text-muted hover:text-error cursor-pointer shrink-0"
+                                  >
+                                    <X className="w-3 h-3" />
+                                  </button>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </div>
-          </div>
-
-          {/* Matrix Rows */}
-          {filteredFolders.length === 0 ? (
-            <div className="bg-surface border border-dashed border-border-strong rounded-2xl p-10 text-center text-[13px] text-text-secondary">
-              {state.folders.length === 0
-                ? 'هنوز پیلاری ایجاد نشده است. از دکمه «پیلار جدید» یا «پیشنهاد پیلار هوشمند» استفاده کنید.'
-                : 'موردی با جست‌وجو یا فیلتر فعلی پیدا نشد. فیلترها را تغییر دهید.'}
-            </div>
-          ) : (
-            filteredFolders.map(({ folder, pillarItem, clusterItems }) => {
-              const folderItemIds = folder.items.map((it) => it.id);
-              const selectedInFolder = folderItemIds.filter((id) => selectedSet.has(id)).length;
-              const allFolderSelected =
-                folderItemIds.length > 0 && selectedInFolder === folderItemIds.length;
-              const someFolderSelected = selectedInFolder > 0 && !allFolderSelected;
-              const pillarBadge = getStatusBadge(pillarItem);
-
-              return (
-                <div
-                  key={folder.id}
-                  className="bg-surface border border-border rounded-2xl p-4 sm:p-5 card-elevated grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch"
-                >
-                  {/* Right Column (RTL Start): Pillar Card */}
-                  <div
-                    className={`md:col-span-4 rounded-xl border p-4 flex flex-col justify-between gap-3 min-w-0 transition-colors ${
-                      allFolderSelected || someFolderSelected
-                        ? 'bg-primary-soft/80 border-primary'
-                        : 'bg-primary-soft/45 border-primary/25'
-                    }`}
-                  >
-                    <div className="flex flex-col gap-2.5">
-                      <div className="flex items-center justify-between gap-2 text-[11px]">
-                        <button
-                          type="button"
-                          onClick={() => toggleFolderTopicsSelection(folder.id)}
-                          aria-label={`انتخاب پیلار ${folder.title} و تمام کلاسترهایش`}
-                          className="inline-flex items-center gap-1.5 font-bold text-primary cursor-pointer"
-                        >
-                          {allFolderSelected ? (
-                            <CheckSquare className="w-4 h-4 text-primary shrink-0" />
-                          ) : someFolderSelected ? (
-                            <MinusSquare className="w-4 h-4 text-primary shrink-0" />
-                          ) : (
-                            <Square className="w-4 h-4 text-primary/70 shrink-0" />
-                          )}
-                          <span>پیلار اصلی</span>
-                        </button>
-
-                        <div className="flex items-center gap-1">
-                          <span
-                            className={`px-2 py-0.5 rounded-md border text-[10px] font-bold ${pillarBadge.className}`}
-                          >
-                            {pillarBadge.label}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => openEditFolder(folder)}
-                            aria-label={`ویرایش پیلار ${folder.title}`}
-                            className="p-1 rounded-lg text-text-secondary hover:text-primary hover:bg-surface cursor-pointer"
-                          >
-                            <Pencil className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setDeletingFolder(folder)}
-                            aria-label={`حذف پیلار ${folder.title}`}
-                            className="p-1 rounded-lg text-error hover:bg-error-soft cursor-pointer"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </div>
-
-                      <h2 className="font-bold text-[15.5px] text-text-primary leading-snug break-words">
-                        {folder.title}
-                      </h2>
-
-                      {pillarItem && (
-                        <div className="flex items-start gap-2 rounded-lg bg-surface/85 border border-border px-2.5 py-2">
-                          <input
-                            type="checkbox"
-                            checked={selectedSet.has(pillarItem.id)}
-                            onChange={() => toggleTopicSelection(pillarItem.id)}
-                            aria-label={`انتخاب صفحه پیلار ${pillarItem.title}`}
-                            className="mt-0.5 w-4 h-4 accent-primary cursor-pointer shrink-0"
-                          />
-                          <p className="text-[12px] text-text-secondary leading-relaxed break-words">
-                            صفحه مرجع:{' '}
-                            <strong className="text-text-primary">{pillarItem.title}</strong>
-                          </p>
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-primary/15">
-                      <span className="text-[11.5px] text-text-secondary tabular-nums">
-                        {formatNumber(clusterItems.length)} کلاستر
-                        {selectedInFolder > 0 && (
-                          <strong className="text-primary mr-1">
-                            ({formatNumber(selectedInFolder)} انتخاب‌شده)
-                          </strong>
-                        )}
-                      </span>
-                      {pillarItem && (
-                        <button
-                          type="button"
-                          onClick={() => openPromptDrawer(folder, pillarItem)}
-                          className="inline-flex items-center gap-1 text-[12px] font-bold text-primary hover:underline cursor-pointer"
-                        >
-                          <SlidersHorizontal className="w-3.5 h-3.5" />
-                          <span>پرامپت و سئو پیلار</span>
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Left Column (Directly Opposite): Cluster Cards Grid */}
-                  <div className="md:col-span-8 flex flex-col justify-between gap-3 min-w-0">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[12px] font-bold text-text-secondary">
-                        کلاسترهای زیرمجموعه (تیک بزنید یا برای ویرایش پرامپت کلیک کنید)
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => openAddCluster(folder.id)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border bg-canvas hover:border-primary text-[11.5px] font-bold text-primary cursor-pointer whitespace-nowrap shrink-0"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                        <span>افزودن کلاستر</span>
-                      </button>
-                    </div>
-
-                    {clusterItems.length === 0 ? (
-                      <div className="flex-1 rounded-xl border border-dashed border-border-strong bg-canvas p-5 flex items-center justify-center text-[12.5px] text-text-secondary">
-                        {statusFilter === 'all' && !searchQuery
-                          ? 'هنوز کلاستری مقابل این پیلار اضافه نشده است.'
-                          : 'کلاستری با فیلتر فعلی در این پیلار وجود ندارد.'}
-                      </div>
-                    ) : (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        {clusterItems.map((cluster) => {
-                          const isChecked = selectedSet.has(cluster.id);
-                          const badge = getStatusBadge(cluster);
-                          return (
-                            <div
-                              key={cluster.id}
-                              onClick={() => openPromptDrawer(folder, cluster)}
-                              role="button"
-                              tabIndex={0}
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter' || e.key === ' ') {
-                                  e.preventDefault();
-                                  openPromptDrawer(folder, cluster);
-                                }
-                              }}
-                              className={`rounded-xl p-3.5 border transition-all flex flex-col justify-between gap-2.5 cursor-pointer text-right ${
-                                isChecked
-                                  ? 'bg-primary-soft/50 border-primary shadow-xs'
-                                  : 'bg-canvas/70 border-border hover:border-primary/60 hover:bg-surface'
-                              }`}
-                            >
-                              <div className="flex items-start justify-between gap-2">
-                                <div className="flex items-start gap-2.5 min-w-0">
-                                  <div
-                                    className="pt-0.5 shrink-0"
-                                    onClick={(e) => e.stopPropagation()}
-                                  >
-                                    <input
-                                      type="checkbox"
-                                      checked={isChecked}
-                                      onChange={() => toggleTopicSelection(cluster.id)}
-                                      aria-label={`انتخاب کلاستر ${cluster.title}`}
-                                      className="w-4 h-4 accent-primary cursor-pointer"
-                                    />
-                                  </div>
-                                  <h3 className="font-bold text-[13.5px] text-text-primary leading-snug break-words">
-                                    {cluster.title}
-                                  </h3>
-                                </div>
-
-                                <div
-                                  className="flex items-center gap-0.5 shrink-0"
-                                  onClick={(e) => e.stopPropagation()}
-                                >
-                                  <button
-                                    type="button"
-                                    onClick={() => openEditItem(folder.id, cluster)}
-                                    aria-label={`ویرایش عنوان ${cluster.title}`}
-                                    className="p-1 rounded-md text-text-secondary hover:text-primary hover:bg-surface cursor-pointer"
-                                  >
-                                    <Pencil className="w-3.5 h-3.5" />
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      setDeletingItem({ folderId: folder.id, item: cluster })
-                                    }
-                                    aria-label={`حذف ${cluster.title}`}
-                                    className="p-1 rounded-md text-error hover:bg-error-soft cursor-pointer"
-                                  >
-                                    <Trash2 className="w-3.5 h-3.5" />
-                                  </button>
-                                </div>
-                              </div>
-
-                              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/70 text-[11px]">
-                                <span
-                                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border font-bold ${badge.className}`}
-                                >
-                                  {badge.category === 'ready' ? (
-                                    <CheckCircle2 className="w-3 h-3" />
-                                  ) : badge.category === 'approved' ? (
-                                    <Sparkles className="w-3 h-3" />
-                                  ) : (
-                                    <Clock3 className="w-3 h-3" />
-                                  )}
-                                  {badge.label}
-                                </span>
-
-                                <span className="inline-flex items-center gap-1 text-geo-teal font-semibold">
-                                  <Link2 className="w-3 h-3" />
-                                  <span>لینک ← پیلار</span>
-                                </span>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              );
-            })
           )}
-        </section>
-      )}
 
-      {/* TAB 2: Native HTML RTL Cards + Dynamic SVG Visual Tree Graph */}
-      {viewMode === 'graph' && (
-        <section>
-          <ClusterTreeGraph
-            projectName={activeProject.name}
-            projectDomain={activeProject.domain}
-            folders={state.folders}
-            onSelectNode={openPromptDrawer}
-            onNotify={notify}
-          />
+          {/* COLUMN 3 (Left in RTL — Desktop Only): Inline Prompt & SEO Panel */}
+          <aside className="hidden lg:flex lg:col-span-4 bg-surface border border-border rounded-2xl p-4 card-elevated flex-col min-w-0 sticky top-20 max-h-[calc(100dvh-6.5rem)] overflow-y-auto">
+            {renderPromptEditorBody()}
+          </aside>
         </section>
       )}
 
@@ -936,91 +1654,115 @@ export default function ClustersPage() {
         }
       />
 
-      {/* Slide-Over Drawer: Edit & Approve Prompts + SEO */}
-      <Drawer
-        open={Boolean(activeDrawerInfo && promptDraft)}
-        onClose={() => setDrawerTarget(null)}
-        title={activeDrawerInfo?.item.title || 'تنظیمات پرامپت و سئو'}
-        subtitle={
-          activeDrawerInfo
-            ? `${activeDrawerInfo.item.type === 'pillar' ? 'پیلار' : 'کلاستر'} · ${activeDrawerInfo.folder.title}`
-            : undefined
-        }
-        footer={
-          <>
-            <button
-              type="button"
-              onClick={() => handleSavePromptDrawer(true)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[12.5px] font-bold cursor-pointer"
-            >
-              <CheckCircle2 className="w-4 h-4" />
-              <span>تأیید و ذخیره پرامپت</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleSavePromptDrawer(false)}
-              className="px-4 py-2 rounded-xl border border-border bg-surface hover:bg-surface-subtle text-[12.5px] font-medium text-text-primary cursor-pointer"
-            >
-              ذخیره پیش‌نویس
-            </button>
-          </>
-        }
+      {/* Mobile Drawer for Prompt & SEO Panel (< lg) */}
+      <div className="lg:hidden">
+        <Drawer
+          open={mobileDrawerOpen && Boolean(activeEditorInfo && promptDraft)}
+          onClose={() => setMobileDrawerOpen(false)}
+          title="ویرایش پرامپت و تنظیمات سئو"
+          subtitle={activeEditorInfo?.folder.title}
+        >
+          {renderPromptEditorBody()}
+        </Drawer>
+      </div>
+
+      {/* Full-Screen Zoomable Map Overlay Modal */}
+      {mapModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="نقشه بزرگ درخت موضوعی"
+          onClick={() => setMapModalOpen(false)}
+          className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs p-2 sm:p-5 flex items-center justify-center"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-[1400px] max-h-[92dvh] bg-surface border border-border rounded-2xl card-elevated-lg flex flex-col overflow-hidden"
+          >
+            <div className="flex items-center justify-between gap-3 px-4 sm:px-5 py-3.5 border-b border-border bg-surface">
+              <div>
+                <h2 className="font-bold text-[15.5px] text-text-primary">
+                  نقشه بزرگ درخت موضوعی و لینک‌سازی داخلی
+                </h2>
+                <p className="text-[11.5px] text-text-secondary">
+                  از دکمه‌های بزرگ‌نمایی (+ / -) یا دانلود PNG/SVG استفاده کنید. کلیک روی هر کارت،
+                  پرامپت آن را باز می‌کند.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMapModalOpen(false)}
+                aria-label="بستن نقشه بزرگ"
+                className="p-2 rounded-xl border border-border bg-canvas hover:bg-surface-subtle text-text-primary cursor-pointer shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-auto p-3 sm:p-4 bg-canvas">
+              <ClusterTreeGraph
+                projectName={activeProject.name}
+                projectDomain={activeProject.domain}
+                folders={state.folders}
+                onSelectNode={(folder, item) => {
+                  setMapModalOpen(false);
+                  selectItemForEditor(folder, item, true);
+                }}
+                onNotify={notify}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Promote Cluster to New Pillar Preview Modal (with 2-3 Editable Starter Clusters) */}
+      <Modal
+        open={Boolean(promoteTarget)}
+        onClose={() => setPromoteTarget(null)}
+        title="ارتقا کلاستر به پیلار جدید"
       >
-        {promptDraft && (
-          <div className="flex flex-col gap-4">
-            <label className="flex flex-col gap-1.5">
-              <span className="text-[12.5px] font-bold text-text-primary">پرامپت متن مقاله</span>
-              <textarea
-                rows={4}
-                value={promptDraft.articlePrompt}
-                onChange={(e) =>
-                  setPromptDraft({ ...promptDraft, articlePrompt: e.target.value })
-                }
-                className="px-3.5 py-2.5 rounded-xl border border-border bg-canvas text-[12.5px] leading-relaxed text-text-primary focus:border-primary focus:outline-none"
+        {promoteTarget && (
+          <form onSubmit={handleConfirmPromote} className="flex flex-col gap-3.5">
+            <p className="text-[12.5px] text-text-secondary leading-relaxed">
+              کلاستر «<strong className="text-text-primary">{promoteTarget.item.title}</strong>» به
+              یک پیلار مستقل تبدیل می‌شود و کلاسترهای پیشنهادی زیر (قابل ویرایش) زیر آن ساخته
+              می‌شوند:
+            </p>
+
+            <label className="flex flex-col gap-1">
+              <span className="text-[12px] font-bold text-text-primary">عنوان پیلار جدید</span>
+              <input
+                type="text"
+                required
+                value={promotePillarTitle}
+                onChange={(e) => setPromotePillarTitle(e.target.value)}
+                className="px-3.5 py-2 rounded-xl border border-border bg-canvas text-[13px] font-bold text-text-primary focus:border-primary focus:outline-none"
               />
             </label>
 
-            <label className="flex flex-col gap-1.5">
-              <span className="text-[12.5px] font-bold text-text-primary">پرامپت تصویر شاخص</span>
-              <textarea
-                rows={2}
-                value={promptDraft.featuredImagePrompt}
-                onChange={(e) =>
-                  setPromptDraft({ ...promptDraft, featuredImagePrompt: e.target.value })
-                }
-                className="px-3.5 py-2.5 rounded-xl border border-border bg-canvas text-[12.5px] leading-relaxed text-text-primary focus:border-primary focus:outline-none"
-              />
-            </label>
-
-            {/* Inline Image Prompts */}
             <div className="flex flex-col gap-2">
-              <span className="text-[12.5px] font-bold text-text-primary">
-                پرامپت تصاویر داخل متن ({formatNumber(promptDraft.inlineImagePrompts.length)})
+              <span className="text-[12px] font-bold text-text-primary">
+                پیش‌نمایش کلاسترهای اولیه پیشنهادی ({formatNumber(promoteStarters.length)})
               </span>
-              {promptDraft.inlineImagePrompts.map((p, idx) => (
+              {promoteStarters.map((st, idx) => (
                 <div key={idx} className="flex items-center gap-2">
                   <input
                     type="text"
-                    value={p}
+                    value={st}
                     onChange={(e) => {
-                      const next = [...promptDraft.inlineImagePrompts];
+                      const next = [...promoteStarters];
                       next[idx] = e.target.value;
-                      setPromptDraft({ ...promptDraft, inlineImagePrompts: next });
+                      setPromoteStarters(next);
                     }}
-                    className="flex-1 px-3 py-2 rounded-xl border border-border bg-canvas text-[12px] text-text-primary focus:border-primary focus:outline-none"
+                    className="flex-1 min-w-0 px-3 py-2 rounded-xl border border-border bg-canvas text-[12px] text-text-primary focus:border-primary focus:outline-none"
                   />
                   <button
                     type="button"
-                    aria-label="حذف پرامپت تصویر داخلی"
+                    aria-label="حذف کلاستر پیشنهادی"
                     onClick={() =>
-                      setPromptDraft({
-                        ...promptDraft,
-                        inlineImagePrompts: promptDraft.inlineImagePrompts.filter(
-                          (_, i) => i !== idx
-                        ),
-                      })
+                      setPromoteStarters((prev) => prev.filter((_, i) => i !== idx))
                     }
-                    className="p-2 rounded-lg border border-border text-error hover:bg-error-soft cursor-pointer"
+                    className="p-2 rounded-lg border border-border text-error hover:bg-error-soft cursor-pointer shrink-0"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -1029,85 +1771,89 @@ export default function ClustersPage() {
               <div className="flex items-center gap-2">
                 <input
                   type="text"
-                  value={newInlinePrompt}
-                  onChange={(e) => setNewInlinePrompt(e.target.value)}
-                  placeholder="افزودن پرامپت تصویر داخلی جدید..."
-                  className="flex-1 px-3 py-2 rounded-xl border border-border bg-surface text-[12px] text-text-primary focus:border-primary focus:outline-none"
+                  value={newStarterDraft}
+                  onChange={(e) => setNewStarterDraft(e.target.value)}
+                  placeholder="افزودن کلاستر اولیه دیگر (اختیاری)..."
+                  className="flex-1 min-w-0 px-3 py-2 rounded-xl border border-border bg-canvas text-[12px] text-text-primary focus:border-primary focus:outline-none"
                 />
                 <button
                   type="button"
                   onClick={() => {
-                    if (!newInlinePrompt.trim()) return;
-                    setPromptDraft({
-                      ...promptDraft,
-                      inlineImagePrompts: [
-                        ...promptDraft.inlineImagePrompts,
-                        newInlinePrompt.trim(),
-                      ],
-                    });
-                    setNewInlinePrompt('');
+                    if (!newStarterDraft.trim()) return;
+                    setPromoteStarters((prev) => [...prev, newStarterDraft.trim()]);
+                    setNewStarterDraft('');
                   }}
-                  className="px-3 py-2 rounded-xl bg-primary-soft text-primary text-[12px] font-bold cursor-pointer whitespace-nowrap"
+                  className="px-3 py-2 rounded-xl bg-primary-soft text-primary text-[12px] font-bold cursor-pointer shrink-0"
                 >
                   افزودن
                 </button>
               </div>
             </div>
 
-            {/* SEO & GEO Settings */}
-            <div className="pt-3 border-t border-border flex flex-col gap-3">
-              <h3 className="font-bold text-[13px] text-text-primary">تنظیمات سئو و GEO</h3>
-              <label className="flex flex-col gap-1">
-                <span className="text-[12px] font-bold text-text-secondary">
-                  عنوان سئو (Meta Title)
-                </span>
-                <input
-                  type="text"
-                  value={promptDraft.metaTitle}
-                  onChange={(e) => setPromptDraft({ ...promptDraft, metaTitle: e.target.value })}
-                  className="px-3 py-2 rounded-xl border border-border bg-canvas text-[12.5px] text-text-primary focus:border-primary focus:outline-none"
-                />
-              </label>
-              <label className="flex flex-col gap-1">
-                <span className="text-[12px] font-bold text-text-secondary">
-                  توضیحات سئو (Meta Description)
-                </span>
-                <textarea
-                  rows={2}
-                  value={promptDraft.metaDescription}
-                  onChange={(e) =>
-                    setPromptDraft({ ...promptDraft, metaDescription: e.target.value })
-                  }
-                  className="px-3 py-2 rounded-xl border border-border bg-canvas text-[12.5px] text-text-primary focus:border-primary focus:outline-none"
-                />
-              </label>
-              <label className="flex flex-col gap-1">
-                <span className="text-[12px] font-bold text-text-secondary">نشانی صفحه (Slug)</span>
-                <input
-                  type="text"
-                  dir="ltr"
-                  value={promptDraft.slug}
-                  onChange={(e) => setPromptDraft({ ...promptDraft, slug: e.target.value })}
-                  className="px-3 py-2 rounded-xl border border-border bg-canvas text-[12.5px] text-text-primary focus:border-primary focus:outline-none"
-                />
-              </label>
-              <label className="flex items-center gap-2 text-[12.5px] text-text-primary cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={promptDraft.schemaEnabled}
-                  onChange={(e) =>
-                    setPromptDraft({ ...promptDraft, schemaEnabled: e.target.checked })
-                  }
-                  className="accent-primary w-4 h-4"
-                />
-                <span>تولید خودکار داده ساختاریافته (Schema + FAQ)</span>
-              </label>
+            <div className="flex justify-end gap-2 pt-3 border-t border-border">
+              <button
+                type="button"
+                onClick={() => setPromoteTarget(null)}
+                className="px-4 py-2 rounded-xl border border-border bg-canvas text-[12.5px] text-text-secondary cursor-pointer"
+              >
+                انصراف
+              </button>
+              <button
+                type="submit"
+                className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[12.5px] font-bold cursor-pointer"
+              >
+                <ArrowUpRight className="w-4 h-4" />
+                <span>تأیید و ارتقا به پیلار جدید</span>
+              </button>
             </div>
-          </div>
+          </form>
         )}
-      </Drawer>
+      </Modal>
 
-      {/* Pillar Add/Edit Modal */}
+      {/* Add Level-3 Subtopic Modal */}
+      <Modal
+        open={Boolean(subtopicTarget)}
+        onClose={() => setSubtopicTarget(null)}
+        title="افزودن زیرموضوع (سطح ۳)"
+      >
+        {subtopicTarget && (
+          <form onSubmit={handleAddSubtopic} className="flex flex-col gap-3.5">
+            <p className="text-[12px] text-text-secondary">
+              زیر کلاستر «<strong className="text-text-primary">{subtopicTarget.item.title}</strong>
+              » (حداکثر عمق درخت ۳ سطح است: پیلار ← کلاستر ← زیرموضوع).
+            </p>
+            <label className="flex flex-col gap-1">
+              <span className="text-[12px] font-bold text-text-primary">عنوان زیرموضوع</span>
+              <input
+                type="text"
+                required
+                autoFocus
+                value={subtopicInput}
+                onChange={(e) => setSubtopicInput(e.target.value)}
+                placeholder="مثلاً: مقایسه سرعت شارژ و ظرفیت باتری"
+                className="px-3.5 py-2.5 rounded-xl border border-border bg-canvas text-[13px] text-text-primary focus:border-primary focus:outline-none"
+              />
+            </label>
+            <div className="flex justify-end gap-2 pt-2 border-t border-border">
+              <button
+                type="button"
+                onClick={() => setSubtopicTarget(null)}
+                className="px-4 py-2 rounded-xl border border-border bg-canvas text-[12.5px] text-text-secondary cursor-pointer"
+              >
+                انصراف
+              </button>
+              <button
+                type="submit"
+                className="px-5 py-2 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[12.5px] font-bold cursor-pointer"
+              >
+                افزودن زیرموضوع
+              </button>
+            </div>
+          </form>
+        )}
+      </Modal>
+
+      {/* Folder (Pillar) Create/Edit Modal */}
       <Modal
         open={folderModalOpen}
         onClose={() => setFolderModalOpen(false)}
@@ -1119,24 +1865,41 @@ export default function ClustersPage() {
             <input
               type="text"
               required
-              autoFocus
               value={folderForm.title}
               onChange={(e) => setFolderForm({ ...folderForm, title: e.target.value })}
               placeholder="مثلاً: راهنمای خرید لپ‌تاپ مهندسی"
               className="px-3.5 py-2.5 rounded-xl border border-border bg-canvas text-[13px] text-text-primary focus:border-primary focus:outline-none"
             />
           </label>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label className="flex flex-col gap-1">
+              <span className="text-[12px] font-bold text-text-primary">دسته والد</span>
+              <input
+                type="text"
+                value={folderForm.parentCategory}
+                onChange={(e) => setFolderForm({ ...folderForm, parentCategory: e.target.value })}
+                className="px-3.5 py-2.5 rounded-xl border border-border bg-canvas text-[13px] text-text-primary focus:border-primary focus:outline-none"
+              />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-[12px] font-bold text-text-primary">حوزه موضوعی</span>
+              <select
+                value={folderForm.categoryTag}
+                onChange={(e) =>
+                  setFolderForm({
+                    ...folderForm,
+                    categoryTag: e.target.value as 'seo' | 'iot',
+                  })
+                }
+                className="px-3.5 py-2.5 rounded-xl border border-border bg-canvas text-[13px] text-text-primary focus:border-primary focus:outline-none"
+              >
+                <option value="seo">سئو و محتوای تخصصی (اصلی)</option>
+                <option value="iot">سخت‌افزار و اینترنت اشیا (IoT)</option>
+              </select>
+            </label>
+          </div>
           <label className="flex flex-col gap-1">
-            <span className="text-[12px] font-bold text-text-primary">دسته‌بندی والد</span>
-            <input
-              type="text"
-              value={folderForm.parentCategory}
-              onChange={(e) => setFolderForm({ ...folderForm, parentCategory: e.target.value })}
-              className="px-3.5 py-2.5 rounded-xl border border-border bg-canvas text-[13px] text-text-primary focus:border-primary focus:outline-none"
-            />
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="text-[12px] font-bold text-text-primary">خلاصه هدف پیلار</span>
+            <span className="text-[12px] font-bold text-text-primary">توضیح کوتاه</span>
             <textarea
               rows={2}
               value={folderForm.summary}
@@ -1144,17 +1907,17 @@ export default function ClustersPage() {
               className="px-3.5 py-2.5 rounded-xl border border-border bg-canvas text-[13px] text-text-primary focus:border-primary focus:outline-none"
             />
           </label>
-          <div className="flex justify-end gap-2 pt-3 border-t border-border">
+          <div className="flex justify-end gap-2 pt-2 border-t border-border">
             <button
               type="button"
               onClick={() => setFolderModalOpen(false)}
-              className="px-4 py-2 rounded-xl border border-border bg-canvas text-[13px] text-text-secondary cursor-pointer"
+              className="px-4 py-2 rounded-xl border border-border bg-canvas text-[12.5px] text-text-secondary cursor-pointer"
             >
               انصراف
             </button>
             <button
               type="submit"
-              className="px-5 py-2 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[13px] font-bold cursor-pointer"
+              className="px-5 py-2 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[12.5px] font-bold cursor-pointer"
             >
               ذخیره پیلار
             </button>
@@ -1162,69 +1925,96 @@ export default function ClustersPage() {
         </form>
       </Modal>
 
-      {/* Cluster Item Add/Edit Modal */}
+      {/* Cluster Item Create/Edit Modal */}
       <Modal
         open={itemModalOpen}
         onClose={() => setItemModalOpen(false)}
-        title={editingItem ? 'ویرایش عنوان خوشه' : 'افزودن کلاستر جدید'}
+        title={editingItem ? 'ویرایش کلاستر' : 'افزودن کلاستر جدید'}
       >
         <form onSubmit={handleSaveItem} className="flex flex-col gap-3.5">
           <label className="flex flex-col gap-1">
-            <span className="text-[12px] font-bold text-text-primary">عنوان مقاله / کلاستر</span>
+            <span className="text-[12px] font-bold text-text-primary">عنوان کلاستر یا مقاله</span>
             <input
               type="text"
               required
-              autoFocus
               value={itemForm.title}
               onChange={(e) => setItemForm({ ...itemForm, title: e.target.value })}
+              placeholder="مثلاً: مقایسه لپ‌تاپ ایسوس و لنوو برای برنامه‌نویسی"
               className="px-3.5 py-2.5 rounded-xl border border-border bg-canvas text-[13px] text-text-primary focus:border-primary focus:outline-none"
             />
           </label>
-          <label className="flex flex-col gap-1">
-            <span className="text-[12px] font-bold text-text-primary">نشانی هدف (اختیاری)</span>
-            <input
-              type="text"
-              dir="ltr"
-              value={itemForm.targetUrl}
-              onChange={(e) => setItemForm({ ...itemForm, targetUrl: e.target.value })}
-              placeholder="/blog/my-cluster"
-              className="px-3.5 py-2.5 rounded-xl border border-border bg-canvas text-[13px] text-text-primary focus:border-primary focus:outline-none"
-            />
-          </label>
-          <div className="flex justify-end gap-2 pt-3 border-t border-border">
+          <div className="grid grid-cols-2 gap-3">
+            <label className="flex flex-col gap-1">
+              <span className="text-[12px] font-bold text-text-primary">نوع صفحه</span>
+              <select
+                value={itemForm.type}
+                onChange={(e) =>
+                  setItemForm({ ...itemForm, type: e.target.value as TopicItemType })
+                }
+                className="px-3 py-2.5 rounded-xl border border-border bg-canvas text-[13px] text-text-primary focus:border-primary focus:outline-none"
+              >
+                <option value="cluster">کلاستر</option>
+                <option value="pillar">صفحه پیلار</option>
+              </select>
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-[12px] font-bold text-text-primary">وضعیت</span>
+              <select
+                value={itemForm.status}
+                onChange={(e) =>
+                  setItemForm({ ...itemForm, status: e.target.value as TopicItemStatus })
+                }
+                className="px-3 py-2.5 rounded-xl border border-border bg-canvas text-[13px] text-text-primary focus:border-primary focus:outline-none"
+              >
+                <option value="needs-content">نیاز به بازبینی</option>
+                <option value="draft">پیش‌نویس</option>
+                <option value="published">آماده</option>
+              </select>
+            </label>
+          </div>
+          <div className="flex justify-end gap-2 pt-2 border-t border-border">
             <button
               type="button"
               onClick={() => setItemModalOpen(false)}
-              className="px-4 py-2 rounded-xl border border-border bg-canvas text-[13px] text-text-secondary cursor-pointer"
+              className="px-4 py-2 rounded-xl border border-border bg-canvas text-[12.5px] text-text-secondary cursor-pointer"
             >
               انصراف
             </button>
             <button
               type="submit"
-              className="px-5 py-2 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[13px] font-bold cursor-pointer"
+              className="px-5 py-2 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[12.5px] font-bold cursor-pointer"
             >
-              ذخیره کلاستر
+              ذخیره
             </button>
           </div>
         </form>
       </Modal>
 
+      {/* Delete Confirm Modals */}
       <ConfirmDeleteModal
         open={Boolean(deletingFolder)}
         onClose={() => setDeletingFolder(null)}
-        onConfirm={() => deletingFolder && deleteFolder(deletingFolder.id)}
-        title="تأیید حذف پیلار"
-        itemLabel={deletingFolder?.title ?? ''}
+        onConfirm={() => {
+          if (deletingFolder) {
+            deleteFolder(deletingFolder.id);
+            setDeletingFolder(null);
+          }
+        }}
+        title="حذف پیلار و تمام کلاسترهای آن"
+        itemLabel={deletingFolder?.title || ''}
       />
 
       <ConfirmDeleteModal
         open={Boolean(deletingItem)}
         onClose={() => setDeletingItem(null)}
-        onConfirm={() =>
-          deletingItem && deleteTopicItem(deletingItem.folderId, deletingItem.item.id)
-        }
-        title="تأیید حذف کلاستر"
-        itemLabel={deletingItem?.item.title ?? ''}
+        onConfirm={() => {
+          if (deletingItem) {
+            deleteTopicItem(deletingItem.folderId, deletingItem.item.id);
+            setDeletingItem(null);
+          }
+        }}
+        title="حذف کلاستر"
+        itemLabel={deletingItem?.item.title || ''}
       />
     </AppShell>
   );

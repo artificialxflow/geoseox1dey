@@ -19,6 +19,15 @@ import { formatJalaliKey, getTodayJalaliTehran } from '@/utils/jalali';
 
 const TIMELINES = ['فوری (۲ هفته)', 'استاندارد (۴ هفته)', 'منعطف (۶ تا ۸ هفته)'];
 
+const IOT_PROJECT_TYPES = ['وب/اپ', 'IoT', 'ادغام داده', 'ترکیبی'];
+const IOT_CONNECTION_METHODS = [
+  'پورت سریال / ترازو',
+  'شبکه (LAN / Wi-Fi)',
+  'API / وب‌سرویس',
+  'MQTT',
+];
+const IOT_TARGET_SYSTEMS = ['نرم‌افزار حسابداری', 'وب‌سایت', 'اپلیکیشن', 'ERP'];
+
 interface ServiceQuoteModalProps {
   open: boolean;
   onClose: () => void;
@@ -48,10 +57,15 @@ export function ServiceQuoteModal({
   const [brandName, setBrandName] = useState(activeProject.name);
   const [phone, setPhone] = useState('09123456789');
   const [email, setEmail] = useState(state.authUser?.email || 'ali@laptopmarket.ir');
+  const [iotProjectType, setIotProjectType] = useState<string>('IoT');
+  const [iotDeviceType, setIotDeviceType] = useState<string>('ترازو دیجیتال / باسکول فروشگاهی');
+  const [iotConnectionMethod, setIotConnectionMethod] = useState<string>('پورت سریال / ترازو');
+  const [iotTargetSystem, setIotTargetSystem] = useState<string>('نرم‌افزار حسابداری');
   const [submittedOrder, setSubmittedOrder] = useState<ServiceOrder | null>(null);
 
   const selectedService: ServiceCatalogItem =
     SERVICE_CATALOG.find((s) => s.id === selectedId) ?? SERVICE_CATALOG[0];
+  const isIotService = selectedService.id === 'svc-iot';
 
   useEffect(() => {
     if (!open) return;
@@ -90,6 +104,14 @@ export function ServiceQuoteModal({
       email: email.trim(),
       notes: notes.trim() || `درخواست بررسی و قیمت‌گذاری برای «${selectedService.name}»`,
       fileName: fileName || undefined,
+      iotDetails: isIotService
+        ? {
+            projectType: iotProjectType,
+            deviceType: iotDeviceType.trim() || 'تجهیزات فروشگاهی / صنعتی',
+            connectionMethod: iotConnectionMethod,
+            targetSystem: iotTargetSystem,
+          }
+        : undefined,
     });
     setSubmittedOrder(created);
   };
@@ -233,9 +255,88 @@ export function ServiceQuoteModal({
             </div>
           )}
 
-          {/* Step 2: Project Description, Site URL, Timeline */}
+          {/* Step 2: Project Description, IoT Specs (if svc-iot), Site URL, Timeline */}
           {step === 2 && (
             <div className="flex flex-col gap-3.5">
+              {isIotService && (
+                <div className="rounded-2xl bg-geo-teal-soft/40 border border-geo-teal/25 p-4 flex flex-col gap-3">
+                  <p className="text-[12.5px] font-bold text-on-geo-teal-soft">
+                    مشخصات اتصال سخت‌افزار و اینترنت اشیا (IoT)
+                  </p>
+
+                  <div className="flex flex-col gap-1.5">
+                    <span className="text-[12px] font-bold text-text-primary">۱. نوع پروژه</span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {IOT_PROJECT_TYPES.map((item) => (
+                        <button
+                          key={item}
+                          type="button"
+                          onClick={() => setIotProjectType(item)}
+                          className={`px-3 py-1.5 rounded-xl text-[12px] border cursor-pointer transition-colors ${
+                            iotProjectType === item
+                              ? 'bg-geo-teal text-on-geo-teal border-geo-teal font-bold'
+                              : 'bg-surface border-border text-text-secondary hover:border-border-strong'
+                          }`}
+                        >
+                          {item}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <label className="flex flex-col gap-1">
+                    <span className="text-[12px] font-bold text-text-primary">۲. نوع دستگاه</span>
+                    <input
+                      type="text"
+                      value={iotDeviceType}
+                      onChange={(e) => setIotDeviceType(e.target.value)}
+                      placeholder="مثلاً: ترازو دیجیتال، باسکول، بارکدخوان یا سنسور صنعتی"
+                      className="px-3.5 py-2 rounded-xl border border-border bg-surface text-[12.5px] text-text-primary focus:border-primary focus:outline-none"
+                    />
+                  </label>
+
+                  <div className="flex flex-col gap-1.5">
+                    <span className="text-[12px] font-bold text-text-primary">۳. نحوه اتصال</span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {IOT_CONNECTION_METHODS.map((item) => (
+                        <button
+                          key={item}
+                          type="button"
+                          onClick={() => setIotConnectionMethod(item)}
+                          className={`px-3 py-1.5 rounded-xl text-[12px] border cursor-pointer transition-colors ${
+                            iotConnectionMethod === item
+                              ? 'bg-primary-soft text-on-primary-soft border-primary font-bold'
+                              : 'bg-surface border-border text-text-secondary hover:border-border-strong'
+                          }`}
+                        >
+                          {item}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col gap-1.5">
+                    <span className="text-[12px] font-bold text-text-primary">۴. سیستم مقصد</span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {IOT_TARGET_SYSTEMS.map((item) => (
+                        <button
+                          key={item}
+                          type="button"
+                          onClick={() => setIotTargetSystem(item)}
+                          className={`px-3 py-1.5 rounded-xl text-[12px] border cursor-pointer transition-colors ${
+                            iotTargetSystem === item
+                              ? 'bg-primary-soft text-on-primary-soft border-primary font-bold'
+                              : 'bg-surface border-border text-text-secondary hover:border-border-strong'
+                          }`}
+                        >
+                          {item}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+
               <label className="flex flex-col gap-1.5">
                 <span className="text-[12px] font-bold text-text-primary">
                   نشانی سایت یا فروشگاه فعلی (اختیاری)
@@ -353,6 +454,22 @@ export function ServiceQuoteModal({
                   <span className="text-text-secondary">خدمت:</span>
                   <span className="font-bold text-text-primary">{selectedService.name}</span>
                 </div>
+                {isIotService && (
+                  <>
+                    <div className="flex justify-between gap-2">
+                      <span className="text-text-secondary">پروژه و دستگاه:</span>
+                      <span className="font-medium text-text-primary">
+                        {iotProjectType} · {iotDeviceType || 'تجهیزات صنعتی'}
+                      </span>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <span className="text-text-secondary">اتصال و مقصد:</span>
+                      <span className="font-medium text-text-primary">
+                        {iotConnectionMethod} ← {iotTargetSystem}
+                      </span>
+                    </div>
+                  </>
+                )}
                 <div className="flex justify-between gap-2">
                   <span className="text-text-secondary">بازه تخمینی:</span>
                   <span className="font-bold text-primary tabular-nums">

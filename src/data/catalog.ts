@@ -85,7 +85,7 @@ export interface ServiceCatalogItem {
   basePriceToman: number;
   maxPriceToman: number;
   timeline: string;
-  iconKey: 'globe' | 'crm' | 'automation' | 'design' | 'video' | 'api';
+  iconKey: 'globe' | 'crm' | 'automation' | 'design' | 'video' | 'api' | 'iot';
   requirements: string[];
 }
 
@@ -184,6 +184,22 @@ export const SERVICE_CATALOG: ServiceCatalogItem[] = [
       'آپلود خودکار تصویر شاخص و تصاویر داخلی',
       'تست انتشار واقعی و مستندسازی فنی',
       'پشتیبانی ۳۰ روزه پس از راه‌اندازی',
+    ],
+  },
+  {
+    id: 'svc-iot',
+    name: 'اتصال سخت‌افزار و اینترنت اشیا (IoT)',
+    shortDesc: 'اتصال مستقیم ترازو، باسکول و تجهیزات صنعتی به سیستم حسابداری، سایت، اپلیکیشن یا ERP.',
+    expectedOutcome: 'ارسال خودکار داده‌های سخت‌افزاری، ثبت لحظه‌ای موجودی و گزارش‌گیری دقیق بدون خطای انسانی.',
+    basePriceToman: 42000000,
+    maxPriceToman: 98000000,
+    timeline: 'استاندارد (۳ تا ۴ هفته)',
+    iconKey: 'iot',
+    requirements: [
+      'خوانش مستقیم وزن از پورت ترازو و باسکول به حسابداری و وب',
+      'ثبت خودکار تراکنش و موجودی در سایت یا اپلیکیشن',
+      'مانیتورینگ آنلاین وضعیت دستگاه‌ها و گزارش‌گیری لحظه‌ای',
+      'اتصال امن از طریق پورت سریال، شبکه، API یا MQTT',
     ],
   },
 ];

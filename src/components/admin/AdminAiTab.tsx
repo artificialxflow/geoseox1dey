@@ -15,6 +15,7 @@ import {
   ChevronUp,
   SlidersHorizontal,
   Sparkles,
+  Image as ImageIcon,
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import type { AiProviderConfig, WebSearchEngineId } from '@/types';
@@ -33,6 +34,9 @@ export function AdminAiTab() {
   );
   const [perplexityModel, setPerplexityModel] = useState(
     state.aiSettings.perplexityModel || 'perplexity/sonar-pro'
+  );
+  const [imageModel, setImageModel] = useState(
+    state.aiSettings.imageModel || 'gpt-image-1'
   );
   const [googleSearchNote, setGoogleSearchNote] = useState(state.aiSettings.googleSearchNote);
 
@@ -114,6 +118,7 @@ export function AdminAiTab() {
       // Unified GapGPT key serves Perplexity research too; no separate Perplexity API key needed
       perplexityApiKey: '',
       perplexityModel: perplexityModel.trim() || 'perplexity/sonar-pro',
+      imageModel: imageModel.trim() || 'gpt-image-1',
       googleSearchNote,
     });
   };
@@ -148,14 +153,14 @@ export function AdminAiTab() {
           </div>
         </div>
 
-        {/* Unified GapGPT API Key + Base URL */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {/* Single Masked GapGPT API Key + Exact Clear Explanation (Base URL moved to Advanced) */}
+        <div className="flex flex-col gap-2">
           <label className="flex flex-col gap-1.5">
-            <span className="text-[12px] font-bold text-text-primary flex items-center gap-1.5">
+            <span className="text-[12.5px] font-bold text-text-primary flex items-center gap-1.5">
               <KeyRound className="w-3.5 h-3.5 text-primary" />
-              کلید API واحد GapGPT (تولید متن، تصویر و تحقیق وب)
+              کلید API واحد GapGPT
             </span>
-            <div className="relative">
+            <div className="relative max-w-xl">
               <input
                 type={showGapKey ? 'text' : 'password'}
                 dir="ltr"
@@ -174,51 +179,83 @@ export function AdminAiTab() {
               </button>
             </div>
           </label>
-
-          <label className="flex flex-col gap-1.5">
-            <span className="text-[12px] font-bold text-text-primary">آدرس سرویس (Base URL)</span>
-            <input
-              type="url"
-              dir="ltr"
-              value={gapProvider.baseUrl || 'https://api.gapgpt.app/v1'}
-              onChange={(e) => updateProviderField('gapgpt', 'baseUrl', e.target.value)}
-              placeholder="https://api.gapgpt.app/v1"
-              className="px-3.5 py-2.5 rounded-xl border border-border bg-canvas text-[12.5px] text-text-primary focus:border-primary focus:outline-none"
-            />
-          </label>
+          <p className="text-[12px] text-text-secondary leading-relaxed">
+            این کلید فقط برای اتصال GapGPT استفاده می‌شود؛ درخواست‌های Perplexity و تولید محتوا نیز
+            از همین درگاه ارسال می‌شوند، مگر اینکه در گزینه‌های پیشرفته ارائه‌دهندهٔ جایگزین انتخاب
+            کنید.
+          </p>
         </div>
 
-        {/* Unified Models under GapGPT */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <label className="flex flex-col gap-1.5">
-            <span className="text-[12px] font-bold text-text-primary flex items-center gap-1.5">
-              <Bot className="w-3.5 h-3.5 text-primary" />
-              مدل پیش‌فرض تولید متن و تصویر در GapGPT
-            </span>
-            <input
-              type="text"
-              dir="ltr"
-              value={gapProvider.model}
-              onChange={(e) => updateProviderField('gapgpt', 'model', e.target.value)}
-              placeholder="gpt-4o-mini"
-              className="px-3.5 py-2.5 rounded-xl border border-border bg-canvas text-[12.5px] text-text-primary focus:border-primary focus:outline-none"
-            />
-          </label>
+        {/* Scannable Capability-to-Model Table */}
+        <div className="rounded-xl border border-border overflow-hidden bg-canvas">
+          <div className="px-3.5 py-2.5 bg-surface-subtle/70 border-b border-border flex items-center justify-between gap-2 text-[12px]">
+            <span className="font-bold text-text-primary">جدول نگاشت قابلیت‌ها به مدل‌های GapGPT</span>
+            <span className="text-[11px] text-text-secondary">قابل ویرایش مستقیم</span>
+          </div>
+          <div className="divide-y divide-border">
+            <div className="p-3 grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center">
+              <div className="sm:col-span-4 flex items-center gap-2 text-[12.5px] font-bold text-text-primary">
+                <Bot className="w-4 h-4 text-primary shrink-0" />
+                <span>تولید متن</span>
+              </div>
+              <div className="sm:col-span-5">
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={gapProvider.model}
+                  onChange={(e) => updateProviderField('gapgpt', 'model', e.target.value)}
+                  placeholder="gpt-4o-mini"
+                  aria-label="مدل تولید متن"
+                  className="w-full px-3 py-1.5 rounded-lg border border-border bg-surface text-[12px] text-text-primary focus:border-primary focus:outline-none"
+                />
+              </div>
+              <div className="sm:col-span-3 text-[11px] text-text-secondary sm:text-left">
+                از طریق GapGPT
+              </div>
+            </div>
 
-          <label className="flex flex-col gap-1.5">
-            <span className="text-[12px] font-bold text-text-primary flex items-center gap-1.5">
-              <Search className="w-3.5 h-3.5 text-geo-teal" />
-              مدل تحقیق وب (Perplexity از طریق GapGPT)
-            </span>
-            <input
-              type="text"
-              dir="ltr"
-              value={perplexityModel}
-              onChange={(e) => setPerplexityModel(e.target.value)}
-              placeholder="perplexity/sonar-pro"
-              className="px-3.5 py-2.5 rounded-xl border border-border bg-canvas text-[12.5px] text-text-primary focus:border-primary focus:outline-none"
-            />
-          </label>
+            <div className="p-3 grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center">
+              <div className="sm:col-span-4 flex items-center gap-2 text-[12.5px] font-bold text-text-primary">
+                <ImageIcon className="w-4 h-4 text-primary shrink-0" />
+                <span>تولید تصویر</span>
+              </div>
+              <div className="sm:col-span-5">
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={imageModel}
+                  onChange={(e) => setImageModel(e.target.value)}
+                  placeholder="gpt-image-1"
+                  aria-label="مدل تولید تصویر"
+                  className="w-full px-3 py-1.5 rounded-lg border border-border bg-surface text-[12px] text-text-primary focus:border-primary focus:outline-none"
+                />
+              </div>
+              <div className="sm:col-span-3 text-[11px] text-text-secondary sm:text-left">
+                مدل تصویر GapGPT
+              </div>
+            </div>
+
+            <div className="p-3 grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center">
+              <div className="sm:col-span-4 flex items-center gap-2 text-[12.5px] font-bold text-text-primary">
+                <Search className="w-4 h-4 text-geo-teal shrink-0" />
+                <span>تحقیق موضوعی</span>
+              </div>
+              <div className="sm:col-span-5">
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={perplexityModel}
+                  onChange={(e) => setPerplexityModel(e.target.value)}
+                  placeholder="perplexity/sonar-pro"
+                  aria-label="مدل تحقیق موضوعی"
+                  className="w-full px-3 py-1.5 rounded-lg border border-border bg-surface text-[12px] text-text-primary focus:border-primary focus:outline-none"
+                />
+              </div>
+              <div className="sm:col-span-3 text-[11px] text-geo-teal font-bold sm:text-left">
+                از طریق GapGPT
+              </div>
+            </div>
+          </div>
         </div>
 
         {/* Web Research Source Selector */}
@@ -303,6 +340,20 @@ export function AdminAiTab() {
 
         {advancedOpen && (
           <div className="px-4 sm:px-5 pb-5 pt-3 border-t border-border flex flex-col gap-4">
+            <label className="flex flex-col gap-1">
+              <span className="text-[12px] font-bold text-text-primary">
+                آدرس درگاه پیش‌فرض GapGPT (Base URL)
+              </span>
+              <input
+                type="url"
+                dir="ltr"
+                value={gapProvider.baseUrl || 'https://api.gapgpt.app/v1'}
+                onChange={(e) => updateProviderField('gapgpt', 'baseUrl', e.target.value)}
+                placeholder="https://api.gapgpt.app/v1"
+                className="px-3.5 py-2 rounded-xl border border-border bg-surface text-[12.5px] text-text-primary focus:border-primary focus:outline-none"
+              />
+            </label>
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <label className="flex flex-col gap-1">
                 <span className="text-[12px] font-bold text-text-primary">

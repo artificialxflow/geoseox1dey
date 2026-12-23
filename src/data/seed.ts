@@ -838,6 +838,7 @@ export const INITIAL_SEED_STATE: AppState = {
     defaultSearchEngine: 'perplexity',
     perplexityApiKey: '',
     perplexityModel: 'perplexity/sonar-pro',
+    imageModel: 'gpt-image-1',
     googleSearchNote: 'دریافت داده از خروجی CSV سرچ کنسول گوگل یا لیست کلیدواژه‌های دستی',
   },
   cart: {

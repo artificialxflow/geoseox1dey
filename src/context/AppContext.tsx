@@ -1,6 +1,14 @@
 'use client';
 
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { DEMO_ADMIN_USER, INITIAL_SEED_STATE } from '@/data/seed';
 import type {
   AccountingInvoice,
@@ -75,8 +83,19 @@ export interface AppContextValue {
   updateFolder: (id: string, patch: Partial<Omit<TopicFolder, 'id' | 'items'>>) => void;
   deleteFolder: (id: string) => void;
   addTopicItem: (folderId: string, item: Omit<TopicItem, 'id'>) => void;
-  updateTopicItem: (folderId: string, itemId: string, patch: Partial<Omit<TopicItem, 'id'>>) => void;
+  updateTopicItem: (
+    folderId: string,
+    itemId: string,
+    patch: Partial<Omit<TopicItem, 'id'>>,
+    silent?: boolean
+  ) => void;
   deleteTopicItem: (folderId: string, itemId: string) => void;
+  promoteClusterToPillar: (
+    sourceFolderId: string,
+    itemId: string,
+    newPillarTitle: string,
+    starterClusterTitles: string[]
+  ) => string | null;
   addSuggestedFolders: (folders: TopicFolder[]) => void;
   setSelectedTopicIds: (ids: string[]) => void;
   toggleTopicSelection: (topicId: string) => void;
@@ -232,16 +251,29 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, [state, hydrated]);
 
+  const toastTimerRef = useRef<number | null>(null);
+
   const dismissToast = useCallback((id: string) => {
+    if (toastTimerRef.current) {
+      window.clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = null;
+    }
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
   const notify = useCallback((text: string, tone: ToastMessage['tone'] = 'success') => {
     const id = makeId('toast');
-    setToasts((prev) => [...prev.slice(-2), { id, text, tone }]);
-    window.setTimeout(() => {
+    if (toastTimerRef.current) {
+      window.clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = null;
+    }
+    // Single-slot calm Toast policy: replace previous toast instead of stacking
+    setToasts([{ id, text, tone }]);
+    const durationMs = tone === 'error' || tone === 'warning' ? 7000 : 3500;
+    toastTimerRef.current = window.setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 3400);
+      toastTimerRef.current = null;
+    }, durationMs);
   }, []);
 
   const pushActivity = useCallback((prev: AppState, text: string) => {
@@ -505,7 +537,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const updateTopicItem = useCallback(
-    (folderId: string, itemId: string, patch: Partial<Omit<TopicItem, 'id'>>) => {
+    (
+      folderId: string,
+      itemId: string,
+      patch: Partial<Omit<TopicItem, 'id'>>,
+      silent = false
+    ) => {
       setState((prev) => ({
         ...prev,
         folders: prev.folders.map((f) =>
@@ -517,9 +554,82 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             : f
         ),
       }));
-      notify('عنوان خوشه به‌روزرسانی شد.');
+      if (!silent) {
+        notify('عنوان خوشه به‌روزرسانی شد.');
+      }
     },
     [notify]
+  );
+
+  const promoteClusterToPillar = useCallback(
+    (
+      sourceFolderId: string,
+      itemId: string,
+      newPillarTitle: string,
+      starterClusterTitles: string[]
+    ): string | null => {
+      const trimmedTitle = newPillarTitle.trim();
+      if (!trimmedTitle) return null;
+      const newFolderId = makeId('fld-prom');
+      const cleanedStarters = starterClusterTitles.map((t) => t.trim()).filter(Boolean);
+
+      setState((prev) => {
+        const sourceFolder = prev.folders.find((f) => f.id === sourceFolderId);
+        const targetItem = sourceFolder?.items.find((it) => it.id === itemId);
+        if (!sourceFolder || !targetItem) return prev;
+
+        const promotedPillarItem: TopicItem = {
+          ...targetItem,
+          type: 'pillar',
+          title: trimmedTitle,
+        };
+
+        const starterItems: TopicItem[] = cleanedStarters.map((title) => ({
+          id: makeId('top'),
+          type: 'cluster',
+          title,
+          status: 'needs-content',
+          researchSource: targetItem.researchSource ?? sourceFolder.researchSource ?? 'perplexity',
+        }));
+
+        const newFolder: TopicFolder = {
+          id: newFolderId,
+          title: trimmedTitle,
+          parentCategory: sourceFolder.parentCategory,
+          coverageLabel: 'ارتقایافته از کلاستر',
+          coverageLevel: 'medium',
+          keywordsCount: Math.max(3, starterItems.length + 2),
+          pagesCount: 1 + starterItems.length,
+          summary: `پیلار مستقل ارتقایافته از کلاستر «${targetItem.title}» با زیرمجموعه‌های تخصصی.`,
+          researchSource: targetItem.researchSource ?? sourceFolder.researchSource ?? 'perplexity',
+          categoryTag: sourceFolder.categoryTag,
+          items: [promotedPillarItem, ...starterItems],
+        };
+
+        const updatedFolders = prev.folders.map((f) =>
+          f.id === sourceFolderId
+            ? {
+                ...f,
+                pagesCount: Math.max(0, f.pagesCount - 1),
+                items: f.items.filter((it) => it.id !== itemId),
+              }
+            : f
+        );
+
+        return {
+          ...prev,
+          folders: [newFolder, ...updatedFolders],
+          activities: pushActivity(
+            prev,
+            `ارتقای کلاستر «${targetItem.title}» به پیلار مستقل «${trimmedTitle}».`
+          ),
+        };
+      });
+
+      notify(`«${trimmedTitle}» با موفقیت به پیلار مستقل ارتقا یافت.`);
+      return newFolderId;
+    },
+    [notify, pushActivity]
   );
 
   const deleteTopicItem = useCallback(
@@ -1447,6 +1557,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       addTopicItem,
       updateTopicItem,
       deleteTopicItem,
+      promoteClusterToPillar,
       addSuggestedFolders,
       setSelectedTopicIds,
       toggleTopicSelection,
@@ -1516,6 +1627,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       addTopicItem,
       updateTopicItem,
       deleteTopicItem,
+      promoteClusterToPillar,
       addSuggestedFolders,
       setSelectedTopicIds,
       toggleTopicSelection,
