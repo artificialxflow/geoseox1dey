@@ -1,0 +1,718 @@
+<!DOCTYPE html><html lang="fa" dir="rtl"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>میز کار و مسیر هوشمند — جئوسئو‌ایکس (GeoSEOx)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="50a2bf2fe78c8efe===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'background': '#E9EEF6',
+        'background-mist': '#EEF1FA',
+        'canvas': '#EEF2F9',
+        'surface': '#FAFBFD',
+        'surface-subtle': '#E2E8F4',
+        'border': '#D5DCE8',
+        'border-strong': '#BCC7D8',
+        'text-primary': '#0F172A',
+        'text-secondary': '#475569',
+        'text-muted': '#64748B',
+        'primary': '#4F46E5',
+        'primary-end': '#6366F1',
+        'on-primary': '#FFFFFF',
+        'primary-hover': '#4338CA',
+        'primary-soft': '#EEF2FF',
+        'on-primary-soft': '#3730A3',
+        'violet': '#7C3AED',
+        'on-violet': '#FFFFFF',
+        'violet-soft': '#F3E8FF',
+        'on-violet-soft': '#5B21B6',
+        'geo-teal': '#0D9488',
+        'on-geo-teal': '#1D1D1D',
+        'geo-teal-soft': '#CCFBF1',
+        'on-geo-teal-soft': '#115E59',
+        'warning': '#D97706',
+        'on-warning': '#2A2A2A',
+        'warning-soft': '#FEF3C7',
+        'on-warning-soft': '#92400E',
+        'error': '#E11D48',
+        'on-error': '#FFFFFF',
+        'error-soft': '#FFE4E6',
+        'on-error-soft': '#9F1239',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '10px',
+        'lg': '12px',
+        'xl': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '64px',
+        'page-margin': '32px',
+      },
+      fontFamily: {
+        'display': ['"Vazirmatn"', 'sans-serif'],
+        'headline': ['"Vazirmatn"', 'sans-serif'],
+        'title': ['"Vazirmatn"', 'sans-serif'],
+        'body': ['"Vazirmatn"', 'sans-serif'],
+        'label': ['"Vazirmatn"', 'sans-serif'],
+        'tech': ['"Inter"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '60px', fontWeight: '800' }],
+        'display-lg-mobile': ['30px', { lineHeight: '42px', fontWeight: '800' }],
+        'headline-lg': ['28px', { lineHeight: '40px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '32px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '28px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '24px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '28px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '24px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '20px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+        'tech-sm': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '18px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+    .card-elevated { box-shadow: 0 8px 24px -6px rgba(15, 23, 42, 0.06); }
+  </style>
+</head>
+<body class="bg-canvas text-text-primary font-body min-h-screen antialiased overflow-x-hidden">
+
+  <!-- Mobile/Tablet Drawer Backdrop -->
+  <div id="sidebar-backdrop" onclick="toggleSidebar(false)" class="fixed inset-0 z-40 bg-text-primary/30 backdrop-blur-xs hidden lg:hidden"></div>
+
+  <div class="flex min-h-screen overflow-x-hidden">
+    <!-- Slim Collapsible RTL Right Sidebar -->
+    <aside id="app-sidebar" class="fixed inset-y-0 right-0 z-50 w-[248px] shrink-0 bg-surface border-l border-border min-h-screen flex flex-col justify-between p-4 transform translate-x-full lg:translate-x-0 lg:static transition-transform duration-200">
+      <div class="flex flex-col gap-5">
+        <div class="flex items-center justify-between px-1 pt-1">
+          <a href="../landing/GeoSEOxLanding.html" class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-xl bg-primary flex items-center justify-center shadow-sm">
+              <span class="font-tech font-bold text-title-md text-on-primary">X</span>
+            </div>
+            <div class="flex flex-col">
+              <span class="font-headline font-bold text-title-md text-text-primary leading-tight">جئوسئو‌ایکس</span>
+              <span class="font-tech text-tech-sm text-text-secondary" dir="ltr">GeoSEO<span class="text-primary">x</span></span>
+            </div>
+          </a>
+          <button type="button" onclick="toggleSidebar(false)" aria-label="بستن منو" class="lg:hidden p-1.5 rounded-lg text-text-secondary hover:bg-surface-subtle">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
+          </button>
+        </div>
+
+        <!-- Project Switcher -->
+        <div class="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-canvas border border-border">
+          <div class="flex items-center gap-2.5 text-right min-w-0">
+            <div class="w-8 h-8 rounded-lg bg-geo-teal-soft text-on-geo-teal-soft flex items-center justify-center font-headline text-label-md font-bold shrink-0">لپ</div>
+            <div class="flex flex-col min-w-0">
+              <span class="font-label text-label-md text-text-primary truncate">لپ‌تاپ‌مارکت</span>
+              <span class="font-body text-[11px] text-text-secondary truncate">فروشگاه اینترنتی</span>
+            </div>
+          </div>
+          <span class="material-symbols-outlined text-[18px] text-text-secondary shrink-0" aria-hidden="true">unfold_more</span>
+        </div>
+
+        <!-- Clean Navigation -->
+        <nav class="flex flex-col gap-1" aria-label="منوی اصلی">
+          <button type="button" onclick="goStep(1)" class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-primary-soft text-on-primary-soft font-label text-label-lg text-right">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">route</span>
+            <span>مسیر هوشمند تولید</span>
+          </button>
+          <button type="button" onclick="goStep(4)" class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-text-secondary hover:bg-surface-subtle hover:text-text-primary font-label text-label-lg text-right transition-colors">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">folder_open</span>
+            <span>درخت موضوعی و پوشه‌ها</span>
+          </button>
+          <button type="button" onclick="goStep(5)" class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-text-secondary hover:bg-surface-subtle hover:text-text-primary font-label text-label-lg text-right transition-colors">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">edit_note</span>
+            <span>تولید محتوا و سئو</span>
+          </button>
+          <button type="button" onclick="goStep(6)" class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-text-secondary hover:bg-surface-subtle hover:text-text-primary font-label text-label-lg text-right transition-colors">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">schedule_send</span>
+            <span>اتصال، انتشار و بازخورد</span>
+          </button>
+          <a href="../services/CustomServicesOrder.html" class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-text-secondary hover:bg-surface-subtle hover:text-text-primary font-label text-label-lg transition-colors">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">design_services</span>
+            <span>خدمات اختصاصی</span>
+          </a>
+          <a href="../admin/AdminPanel.html" class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-text-secondary hover:bg-surface-subtle hover:text-text-primary font-label text-label-lg transition-colors">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">admin_panel_settings</span>
+            <span>پنل مدیریت</span>
+          </a>
+        </nav>
+      </div>
+
+      <!-- Site Memory Status -->
+      <div class="p-3 rounded-xl bg-geo-teal-soft/80 border border-border flex items-center gap-2.5">
+        <span class="w-2.5 h-2.5 rounded-full bg-geo-teal shrink-0"></span>
+        <div class="flex flex-col min-w-0">
+          <span class="font-label text-label-sm text-on-geo-teal-soft truncate">حافظه هوشمند سایت فعال</span>
+          <span class="font-body text-body-sm text-text-secondary tabular-nums">۱۸۴ صفحه بررسی‌شده</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- Top Bar -->
+      <header class="h-16 bg-surface/95 backdrop-blur-md border-b border-border px-4 sm:px-6 flex items-center justify-between gap-3 sticky top-0 z-20">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <button type="button" onclick="toggleSidebar(true)" aria-label="باز کردن منو" class="lg:hidden p-2 rounded-lg border border-border bg-surface hover:bg-surface-subtle text-text-primary">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">menu</span>
+          </button>
+          <h1 class="font-headline text-title-md sm:text-title-lg text-text-primary truncate">میز کار جئوسئو‌ایکس</h1>
+          <span id="site-type-badge" class="hidden sm:inline-flex px-2.5 py-0.5 rounded-full bg-primary-soft text-on-primary-soft font-label text-label-sm shrink-0">فروشگاه اینترنتی</span>
+        </div>
+        <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+          <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-primary-soft text-on-primary-soft font-label text-label-sm tabular-nums">۱۴ از ۵۰ محتوا</span>
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrB5RJDWPhTUNJoJX7JgRtiGKBahQjY3NJgpS9k2uCt7D71kbHHkezcoV1xuW7jI86VXkhkr21jQS70BND33qVQa2zkHaA6MO0UVlQG7F1-jXp0z_V0Ccs05RN2ZPMt9_WexVpive-oNYlPuHzNpupYtUiXNYJvvSpdASqXzb5LoxNou2ujEfUVRLn3y-NYRM8lAyVuZO2GjFqKMZ7OOQBOrUnUQ_5avma5xeaAAJOrdSgz8WVI" alt="علی محمدی" class="w-9 h-9 rounded-full object-cover border border-border" data-stitch-original-src="eb0385014781893b===../../images/avatar_ali.jpg">
+        </div>
+      </header>
+
+      <!-- Main Single-Direction Wizard Content -->
+      <main class="p-4 sm:p-6 pb-24 lg:pb-8 flex flex-col gap-5 min-w-0 max-w-6xl w-full mx-auto">
+
+        <!-- Clickable Non-Locking 6-Step Horizontal Stepper -->
+        <section class="bg-surface border border-border rounded-2xl p-4 sm:p-5 card-elevated flex flex-col gap-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="font-title text-title-md sm:text-title-lg text-text-primary">مسیر ۶ مرحله‌ای تولید و انتشار</h2>
+              <p class="font-body text-body-sm text-text-secondary">هر زمان خواستید روی هر گام کلیک کنید تا بدون محدودیت ویرایش یا بررسی کنید.</p>
+            </div>
+            <span id="active-step-label" class="px-3 py-1 rounded-full bg-geo-teal-soft text-on-geo-teal-soft font-label text-label-sm">گام ۴ از ۶ فعال</span>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+            <button type="button" onclick="goStep(1)" data-step="1" class="wiz-btn text-right p-2.5 rounded-xl border border-border bg-canvas hover:border-primary flex items-center gap-2 transition-all">
+              <span class="w-6 h-6 rounded-full bg-geo-teal-soft text-on-geo-teal-soft font-bold flex items-center justify-center font-label text-[11px] shrink-0">۱</span>
+              <span class="font-label text-label-sm text-text-primary truncate">نوع سایت</span>
+            </button>
+            <button type="button" onclick="goStep(2)" data-step="2" class="wiz-btn text-right p-2.5 rounded-xl border border-border bg-canvas hover:border-primary flex items-center gap-2 transition-all">
+              <span class="w-6 h-6 rounded-full bg-geo-teal-soft text-on-geo-teal-soft font-bold flex items-center justify-center font-label text-[11px] shrink-0">۲</span>
+              <span class="font-label text-label-sm text-text-primary truncate">کتابچه برند</span>
+            </button>
+            <button type="button" onclick="goStep(3)" data-step="3" class="wiz-btn text-right p-2.5 rounded-xl border border-border bg-canvas hover:border-primary flex items-center gap-2 transition-all">
+              <span class="w-6 h-6 rounded-full bg-geo-teal-soft text-on-geo-teal-soft font-bold flex items-center justify-center font-label text-[11px] shrink-0">۳</span>
+              <span class="font-label text-label-sm text-text-primary truncate">کلیدواژه‌ها</span>
+            </button>
+            <button type="button" onclick="goStep(4)" data-step="4" class="wiz-btn text-right p-2.5 rounded-xl border-2 border-primary bg-primary-soft/70 flex items-center gap-2 transition-all">
+              <span class="w-6 h-6 rounded-full bg-primary text-on-primary flex items-center justify-center font-label text-[11px] shrink-0">۴</span>
+              <span class="font-label text-label-sm text-on-primary-soft truncate">درخت موضوعی</span>
+            </button>
+            <button type="button" onclick="goStep(5)" data-step="5" class="wiz-btn text-right p-2.5 rounded-xl border border-border bg-canvas hover:border-primary flex items-center gap-2 transition-all">
+              <span class="w-6 h-6 rounded-full bg-surface text-text-secondary border border-border flex items-center justify-center font-label text-[11px] shrink-0">۵</span>
+              <span class="font-label text-label-sm text-text-primary truncate">تولید و سئو</span>
+            </button>
+            <button type="button" onclick="goStep(6)" data-step="6" class="wiz-btn text-right p-2.5 rounded-xl border border-border bg-canvas hover:border-primary flex items-center gap-2 transition-all">
+              <span class="w-6 h-6 rounded-full bg-surface text-text-secondary border border-border flex items-center justify-center font-label text-[11px] shrink-0">۶</span>
+              <span class="font-label text-label-sm text-text-primary truncate">اتصال و انتشار</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- STEP 1: Site Type -->
+        <section id="step-panel-1" hidden class="bg-surface border border-border rounded-2xl p-5 sm:p-6 card-elevated flex flex-col gap-5">
+          <div>
+            <h3 class="font-headline text-title-lg text-text-primary">گام ۱: نوع سایت خود را انتخاب کنید</h3>
+            <p class="font-body text-body-sm text-text-secondary">ابزارها و پیشنهادها دقیقاً متناسب با نوع کسب‌وکار شما نمایش داده می‌شوند.</p>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <button type="button" onclick="pickSiteType(&#39;فروشگاه اینترنتی&#39;, this)" class="site-card text-right p-5 rounded-2xl border-2 border-primary bg-primary-soft/50 flex flex-col gap-3">
+              <span class="w-11 h-11 rounded-xl bg-primary text-on-primary flex items-center justify-center">
+                <span class="material-symbols-outlined text-[24px]" aria-hidden="true">shopping_bag</span>
+              </span>
+              <span class="font-title text-title-lg text-text-primary">فروشگاه اینترنتی</span>
+              <span class="font-body text-body-sm text-text-secondary">مناسب فروشگاه‌ها مثل «لپ‌تاپ‌مارکت»؛ تمرکز روی دسته‌بندی محصول، مقایسه و راهنمای خرید.</span>
+            </button>
+            <button type="button" onclick="pickSiteType(&#39;وبلاگ و سایت محتوایی&#39;, this)" class="site-card text-right p-5 rounded-2xl border border-border bg-canvas hover:border-primary flex flex-col gap-3">
+              <span class="w-11 h-11 rounded-xl bg-geo-teal-soft text-on-geo-teal-soft flex items-center justify-center">
+                <span class="material-symbols-outlined text-[24px]" aria-hidden="true">article</span>
+              </span>
+              <span class="font-title text-title-lg text-text-primary">وبلاگ و سایت محتوایی</span>
+              <span class="font-body text-body-sm text-text-secondary">مناسب مجله‌های راهنمای خرید و فناوری؛ تمرکز روی مقالات ستونی و پاسخ مستقیم.</span>
+            </button>
+            <button type="button" onclick="pickSiteType(&#39;سایت شرکتی و خدماتی&#39;, this)" class="site-card text-right p-5 rounded-2xl border border-border bg-canvas hover:border-primary flex flex-col gap-3">
+              <span class="w-11 h-11 rounded-xl bg-violet-soft text-violet flex items-center justify-center">
+                <span class="material-symbols-outlined text-[24px]" aria-hidden="true">business</span>
+              </span>
+              <span class="font-title text-title-lg text-text-primary">سایت شرکتی و خدماتی</span>
+              <span class="font-body text-body-sm text-text-secondary">مناسب معرفی خدمات، نمونه‌کار و جذب مشتریان سازمانی از جست‌وجو.</span>
+            </button>
+          </div>
+          <div class="flex justify-end">
+            <button type="button" onclick="goStep(2)" class="px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-on-primary font-label text-label-lg">ادامه به کتابچه برند</button>
+          </div>
+        </section>
+
+        <!-- STEP 2: Business Intro & Brand Book -->
+        <section id="step-panel-2" hidden class="bg-surface border border-border rounded-2xl p-5 sm:p-6 card-elevated flex flex-col gap-5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 class="font-headline text-title-lg text-text-primary">گام ۲: معرفی کسب‌وکار و کتابچه برند (Brand Book)</h3>
+              <p class="font-body text-body-sm text-text-secondary">اطلاعات پایه سایت را وارد کنید تا هوش مصنوعی لحن و استاندارد نگارش برندتان را بسازد.</p>
+            </div>
+            <button type="button" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-on-primary font-label text-label-md">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">auto_awesome</span>
+              <span>ساخت خودکار کتابچه برند با هوش مصنوعی</span>
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <div class="lg:col-span-5 flex flex-col gap-3">
+              <label class="flex flex-col gap-1">
+                <span class="font-label text-label-md text-text-primary">نام و آدرس سایت</span>
+                <input type="text" value="فروشگاه اینترنتی لپ‌تاپ‌مارکت (laptopmarket.ir)" class="rounded-xl border border-border bg-canvas px-3 py-2 text-body-sm text-text-primary">
+              </label>
+              <label class="flex flex-col gap-1">
+                <span class="font-label text-label-md text-text-primary">توضیح کوتاه یا آپلود فایل معرفی</span>
+                <textarea rows="4" class="rounded-xl border border-border bg-canvas px-3 py-2 text-body-sm text-text-primary">فروش تخصصی لپ‌تاپ‌های دانشجویی، گیمینگ و مهندسی با گارانتی ۱۸ ماهه و ارسال فوری به سراسر ایران.</textarea>
+              </label>
+            </div>
+
+            <!-- Editable Brand Book Card -->
+            <div class="lg:col-span-7 bg-canvas border border-border rounded-2xl p-4 sm:p-5 flex flex-col gap-3">
+              <div class="flex items-center justify-between">
+                <span class="font-title text-title-md text-text-primary">کتابچه برند (Brand Book) — قابل ویرایش</span>
+                <span class="px-2.5 py-0.5 rounded-full bg-geo-teal-soft text-on-geo-teal-soft font-label text-label-sm">آماده و فعال</span>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-body-sm">
+                <div class="bg-surface border border-border rounded-xl p-3">
+                  <span class="font-label text-label-sm text-text-secondary block mb-1">لحن برند</span>
+                  <span class="text-text-primary font-medium">صمیمی، راهنما، دقیق و بدون اغراق تبلیغاتی</span>
+                </div>
+                <div class="bg-surface border border-border rounded-xl p-3">
+                  <span class="font-label text-label-sm text-text-secondary block mb-1">مخاطب هدف</span>
+                  <span class="text-text-primary font-medium">دانشجویان، برنامه‌نویسان و گیمرهای با بودجه ۳۰ تا ۸۰ میلیون</span>
+                </div>
+                <div class="bg-surface border border-border rounded-xl p-3">
+                  <span class="font-label text-label-sm text-text-secondary block mb-1">مزایای رقابتی</span>
+                  <span class="text-text-primary font-medium">گارانتی معتبر ۱۸ ماهه، مشاوره پیش از خرید، مقایسه شفاف</span>
+                </div>
+                <div class="bg-surface border border-border rounded-xl p-3">
+                  <span class="font-label text-label-sm text-text-secondary block mb-1">خط قرمزها</span>
+                  <span class="text-text-primary font-medium">پرهیز از ادعای «ارزان‌ترین در ایران» یا مشخصات فنی نامطمئن</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="flex justify-end">
+            <button type="button" onclick="goStep(3)" class="px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-on-primary font-label text-label-lg">ادامه به کلیدواژه‌ها</button>
+          </div>
+        </section>
+
+        <!-- STEP 3: Keywords (Single clean menu with 3 tabs) -->
+        <section id="step-panel-3" hidden class="bg-surface border border-border rounded-2xl p-5 sm:p-6 card-elevated flex flex-col gap-5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 class="font-headline text-title-lg text-text-primary">گام ۳: انتخاب و مدیریت کلیدواژه‌ها</h3>
+              <p class="font-body text-body-sm text-text-secondary">منبع کلیدواژه‌ها را انتخاب کنید تا برای ساختار درختی دسته‌بندی شوند.</p>
+            </div>
+            <div class="flex flex-wrap p-1 rounded-xl bg-canvas border border-border gap-1">
+              <button type="button" onclick="switchKwTab(&#39;google&#39;)" id="kw-tab-google" class="px-3 py-1.5 rounded-lg bg-surface text-primary border border-border font-label text-label-md">پیشنهاد هوشمند بر اساس گوگل</button>
+              <button type="button" onclick="switchKwTab(&#39;manual&#39;)" id="kw-tab-manual" class="px-3 py-1.5 rounded-lg text-text-secondary font-label text-label-md">وارد کردن دستی یا اکسل</button>
+              <button type="button" onclick="switchKwTab(&#39;gsc&#39;)" id="kw-tab-gsc" class="px-3 py-1.5 rounded-lg text-text-secondary font-label text-label-md">دریافت از سرچ کنسول گوگل (Google Search Console)</button>
+            </div>
+          </div>
+
+          <!-- Clean Table (Desktop) + Cards (Mobile) -->
+          <div class="hidden md:block overflow-x-auto border border-border rounded-xl">
+            <table class="w-full text-right border-collapse">
+              <thead class="bg-canvas border-b border-border">
+                <tr>
+                  <th class="px-4 py-3 font-label text-label-md text-text-secondary">کلیدواژه هدف</th>
+                  <th class="px-4 py-3 font-label text-label-md text-text-secondary">جست‌وجوی ماهانه</th>
+                  <th class="px-4 py-3 font-label text-label-md text-text-secondary">پوشه پیشنهادی</th>
+                  <th class="px-4 py-3 font-label text-label-md text-text-secondary">وضعیت</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-border">
+                <tr class="hover:bg-canvas/60">
+                  <td class="px-4 py-3 font-body text-body-md font-medium text-text-primary">خرید لپ‌تاپ دانشجویی</td>
+                  <td class="px-4 py-3 text-body-sm tabular-nums text-text-primary">۸,۴۰۰</td>
+                  <td class="px-4 py-3 text-body-sm text-text-secondary">لپ‌تاپ &gt; لپ‌تاپ دانشجویی</td>
+                  <td class="px-4 py-3"><span class="px-2.5 py-0.5 rounded-full bg-geo-teal-soft text-on-geo-teal-soft font-label text-label-sm">در درخت موضوعی قرار گرفت</span></td>
+                </tr>
+                <tr class="hover:bg-canvas/60">
+                  <td class="px-4 py-3 font-body text-body-md font-medium text-text-primary">مقایسه لپ‌تاپ ایسوس و لنوو</td>
+                  <td class="px-4 py-3 text-body-sm tabular-nums text-text-primary">۵,۲۰۰</td>
+                  <td class="px-4 py-3 text-body-sm text-text-secondary">لپ‌تاپ &gt; راهنمای مقایسه</td>
+                  <td class="px-4 py-3"><span class="px-2.5 py-0.5 rounded-full bg-geo-teal-soft text-on-geo-teal-soft font-label text-label-sm">در درخت موضوعی قرار گرفت</span></td>
+                </tr>
+                <tr class="hover:bg-canvas/60">
+                  <td class="px-4 py-3 font-body text-body-md font-medium text-text-primary">لپ‌تاپ گیمینگ تا ۵۰ میلیون</td>
+                  <td class="px-4 py-3 text-body-sm tabular-nums text-text-primary">۶,۹۰۰</td>
+                  <td class="px-4 py-3 text-body-sm text-text-secondary">لپ‌تاپ &gt; لپ‌تاپ گیمینگ</td>
+                  <td class="px-4 py-3"><span class="px-2.5 py-0.5 rounded-full bg-warning-soft text-on-warning-soft font-label text-label-sm">نیاز به تولید محتوا</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="flex flex-col gap-3 md:hidden">
+            <div class="p-3.5 rounded-xl bg-canvas border border-border flex flex-col gap-1.5">
+              <div class="flex items-center justify-between"><span class="font-title text-body-md font-semibold">خرید لپ‌تاپ دانشجویی</span><span class="px-2 py-0.5 rounded-full bg-geo-teal-soft text-on-geo-teal-soft text-[11px]">قرار گرفت</span></div>
+              <span class="text-body-sm text-text-secondary">۸,۴۰۰ جست‌وجو · لپ‌تاپ &gt; لپ‌تاپ دانشجویی</span>
+            </div>
+            <div class="p-3.5 rounded-xl bg-canvas border border-border flex flex-col gap-1.5">
+              <div class="flex items-center justify-between"><span class="font-title text-body-md font-semibold">لپ‌تاپ گیمینگ تا ۵۰ میلیون</span><span class="px-2 py-0.5 rounded-full bg-warning-soft text-on-warning-soft text-[11px]">نیاز به تولید</span></div>
+              <span class="text-body-sm text-text-secondary">۶,۹۰۰ جست‌وجو · لپ‌تاپ &gt; لپ‌تاپ گیمینگ</span>
+            </div>
+          </div>
+
+          <div class="flex justify-end">
+            <button type="button" onclick="goStep(4)" class="px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-on-primary font-label text-label-lg">مشاهده درخت موضوعی و پوشه‌ها</button>
+          </div>
+        </section>
+
+        <!-- STEP 4: Pillar & Cluster Tree (Default active step) -->
+        <section id="step-panel-4" class="bg-surface border border-border rounded-2xl p-5 sm:p-6 card-elevated flex flex-col gap-5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 class="font-headline text-title-lg text-text-primary">گام ۴: درخت موضوعی و فولدر‌بندی (Pillar &amp; Cluster Tree)</h3>
+              <p class="font-body text-body-sm text-text-secondary">نتایج گوگل به‌صورت خودکار در پوشه‌ها و زیرمجموعه‌ها چیده شده‌اند. می‌توانید پوشه یا محتوای ستونی (Pillar) جدید اضافه کنید.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-border bg-canvas hover:bg-surface-subtle font-label text-label-md text-text-primary">
+                <span class="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">create_new_folder</span>
+                <span>افزودن پوشه جدید</span>
+              </button>
+              <button type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary hover:bg-primary-hover text-on-primary font-label text-label-md">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+                <span>افزودن محتوای ستونی (Pillar)</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            <!-- Expandable Folder Tree (7 cols) -->
+            <div class="lg:col-span-7 flex flex-col gap-3">
+              <!-- Top Folder 1 -->
+              <div class="border border-border rounded-2xl p-4 bg-canvas flex flex-col gap-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex items-center gap-2">
+                    <span class="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">folder_open</span>
+                    <span class="font-title text-title-md text-text-primary">پوشه اصلی: لپ‌تاپ و تجهیزات دیجیتال</span>
+                  </div>
+                  <span class="px-2.5 py-0.5 rounded-full bg-geo-teal-soft text-on-geo-teal-soft font-label text-label-sm">پوشش قوی</span>
+                </div>
+
+                <!-- Subfolder 1.1 -->
+                <div class="pr-4 border-r-2 border-primary/30 flex flex-col gap-2.5">
+                  <div class="bg-surface border border-border rounded-xl p-3.5 flex flex-col gap-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      <div class="flex items-center gap-1.5">
+                        <span class="material-symbols-outlined text-[18px] text-geo-teal" aria-hidden="true">folder</span>
+                        <span class="font-title text-body-md font-semibold text-text-primary">زیرمجموعه: لپ‌تاپ دانشجویی</span>
+                      </div>
+                      <span class="px-2.5 py-0.5 rounded-full bg-geo-teal-soft text-on-geo-teal-soft font-label text-label-sm">تکمیل‌شده</span>
+                    </div>
+                    <div class="flex flex-col gap-1.5 pr-4 text-body-sm">
+                      <div class="flex flex-wrap items-center justify-between gap-2 py-1 border-b border-border/60">
+                        <span class="font-medium text-text-primary">📌 محتوای ستونی (Pillar): راهنمای خرید لپ‌تاپ دانشجویی ۱۴۰۵</span>
+                        <button type="button" onclick="goStep(5)" class="text-primary font-label text-label-sm hover:underline">ویرایش</button>
+                      </div>
+                      <div class="flex flex-wrap items-center justify-between gap-2 py-0.5 text-text-secondary">
+                        <span>↳ خوشه موضوعی (Cluster): مقایسه لپ‌تاپ ایسوس و لنوو برای دانشجویان</span>
+                        <span class="text-on-geo-teal-soft font-label text-label-sm">منتشرشده</span>
+                      </div>
+                      <div class="flex flex-wrap items-center justify-between gap-2 py-0.5 text-text-secondary">
+                        <span>↳ خوشه موضوعی (Cluster): بهترین لپ‌تاپ برای رشته‌های مهندسی و برنامه‌نویسی</span>
+                        <button type="button" onclick="goStep(5)" class="text-primary font-label text-label-sm hover:underline">تولید محتوا</button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Subfolder 1.2 -->
+                  <div class="bg-surface border border-warning rounded-xl p-3.5 flex flex-col gap-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      <div class="flex items-center gap-1.5">
+                        <span class="material-symbols-outlined text-[18px] text-warning" aria-hidden="true">folder</span>
+                        <span class="font-title text-body-md font-semibold text-text-primary">زیرمجموعه: لپ‌تاپ گیمینگ تا ۵۰ میلیون</span>
+                      </div>
+                      <span class="px-2.5 py-0.5 rounded-full bg-warning-soft text-on-warning-soft font-label text-label-sm">نیاز به تولید محتوا</span>
+                    </div>
+                    <div class="flex flex-wrap items-center justify-between gap-2 pr-4 text-body-sm">
+                      <span class="text-text-secondary">📌 صفحه ستونی پیشنهادی: راهنمای انتخاب لپ‌تاپ گیمینگ اقتصادی</span>
+                      <button type="button" onclick="goStep(5)" class="px-3 py-1 rounded-lg bg-primary text-on-primary font-label text-label-sm">تولید محتوا</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Folder Inspector & Google Cluster Summary (5 cols) -->
+            <div class="lg:col-span-5 bg-canvas border border-border rounded-2xl p-5 flex flex-col gap-4">
+              <div class="flex items-center justify-between pb-3 border-b border-border">
+                <h4 class="font-title text-title-md text-text-primary">جزئیات پوشه انتخاب‌شده</h4>
+                <span class="px-2.5 py-0.5 rounded-full bg-violet-soft text-on-violet-soft font-label text-label-sm">خوشه‌بندی گوگل</span>
+              </div>
+              <div class="flex flex-col gap-2 text-body-sm text-text-secondary">
+                <div class="flex justify-between"><span>مسیر پوشه:</span><span class="font-semibold text-text-primary">لپ‌تاپ &gt; لپ‌تاپ دانشجویی</span></div>
+                <div class="flex justify-between"><span>تعداد کلیدواژه‌های هم‌گروه:</span><span class="font-semibold text-text-primary tabular-nums">۱۲ عبارت مرتبط</span></div>
+                <div class="flex justify-between"><span>لینک داخلی بین مقالات پوشه:</span><span class="font-semibold text-on-geo-teal-soft">متصل و بدون تداخل</span></div>
+              </div>
+              <p class="font-body text-body-sm text-text-secondary bg-surface border border-border rounded-xl p-3">
+                نتایج سرچ گوگل نشان می‌دهد کاربران در این پوشه بیشتر دنبال «مقایسه عمر باتری» و «رم ۱۶ گیگابایت» هستند. هر دو مورد در ساختار مقاله گنجانده شده است.
+              </p>
+              <button type="button" onclick="goStep(5)" class="w-full py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-on-primary font-label text-label-lg">ورود به ویرایشگر محتوا (گام ۵)</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- STEP 5: Content Production & SEO Settings -->
+        <section id="step-panel-5" hidden class="bg-surface border border-border rounded-2xl p-5 sm:p-6 card-elevated flex flex-col gap-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-border">
+            <div class="flex flex-col gap-1">
+              <span class="font-label text-label-sm text-primary">مسیر پوشه: لپ‌تاپ &gt; لپ‌تاپ دانشجویی &gt; راهنمای خرید ۱۴۰۵</span>
+              <h3 class="font-headline text-title-lg text-text-primary">گام ۵: تولید محتوا و تنظیمات سئو</h3>
+            </div>
+            <button type="button" onclick="goStep(6)" class="px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-on-primary font-label text-label-md">ذخیره و ادامه به انتشار</button>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <!-- Editor & Images (7 cols) -->
+            <div class="lg:col-span-7 flex flex-col gap-4">
+              <div class="border border-border rounded-2xl overflow-hidden bg-canvas">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrCsVS9tJlYqpdBYOYRNqM4XVnCJ0ZGDyj1S9dcJVPPOxSU3hsLGSb9hWijBfLptaD93FVpWFtFbLphs27xboz2iMSkXhcQw38dUP_N0FtpOIPJeDCYURWAzfazwbhy9FvS7k1m2kBh1VLa3NqpwYx4O5XvTyeD_wE4gzvGEExynF3Qfg08Favtz2VuNTAGVwoERpc05SQ85YEG8ZeVXum3nlb2UJ_-ZUqHHXdS5gLr03aTv4Sa5-qQXNMWg" alt="تصویر شاخص راهنمای خرید لپ‌تاپ دانشجویی" class="w-full h-44 object-cover" data-stitch-original-src="98f45875d21b0b0c===../../images/studio_cover_rag.jpg">
+                <div class="px-4 py-2.5 bg-surface border-t border-border flex flex-wrap items-center justify-between gap-2">
+                  <span class="font-body text-body-sm text-text-secondary">تصویر شاخص مقاله (آماده برای انتشار)</span>
+                  <button type="button" class="px-3 py-1 rounded-lg border border-border bg-canvas font-label text-label-sm text-text-primary">ساخت تصویر جدید با هوش مصنوعی</button>
+                </div>
+              </div>
+
+              <div class="border border-border rounded-2xl p-4 sm:p-5 bg-canvas flex flex-col gap-3">
+                <h4 class="font-headline text-title-lg text-text-primary">راهنمای خرید بهترین لپ‌تاپ دانشجویی در سال ۱۴۰۵</h4>
+                <div class="p-3.5 rounded-xl bg-geo-teal-soft/80 border border-border flex flex-col gap-1">
+                  <span class="font-label text-label-sm text-on-geo-teal-soft">پاسخ مستقیم کوتاه (برای دیده‌شدن در هوش مصنوعی)</span>
+                  <p class="font-body text-body-sm text-text-primary">برای کارهای دانشجویی، مدل‌های سری IdeaPad لنوو و VivoBook ایسوس با پردازنده Core i5 یا Ryzen 5 و رم ۱۶ گیگابایت بهترین تعادل قیمت و شارژدهی را دارند.</p>
+                </div>
+                <p class="font-body text-body-md text-text-secondary leading-relaxed">
+                  هنگام خرید لپ‌تاپ دانشجویی، وزن سبک (زیر ۱.۷ کیلوگرم) و باتری با شارژدهی بالای ۸ ساعت اهمیت زیادی دارد. همچنین می‌توانید <a href="#link" class="text-primary underline">مقایسه لپ‌تاپ ایسوس و لنوو</a> را برای انتخاب دقیق‌تر ببینید.
+                </p>
+              </div>
+            </div>
+
+            <!-- SEO Settings & Simple GEO Checklist (5 cols) -->
+            <div class="lg:col-span-5 flex flex-col gap-4">
+              <div class="bg-canvas border border-border rounded-2xl p-4 flex flex-col gap-3">
+                <h4 class="font-title text-title-md text-text-primary">تنظیمات سئو</h4>
+                <label class="flex flex-col gap-1">
+                  <span class="font-label text-label-sm text-text-secondary">عنوان سئو</span>
+                  <input type="text" value="راهنمای خرید لپ‌تاپ دانشجویی ۱۴۰۵ | مقایسه بهترین مدل‌ها" class="rounded-lg border border-border bg-surface px-3 py-1.5 text-body-sm text-text-primary">
+                </label>
+                <label class="flex flex-col gap-1">
+                  <span class="font-label text-label-sm text-text-secondary">آدرس کوتاه (Slug)</span>
+                  <input type="text" value="student-laptop-buying-guide" dir="ltr" class="rounded-lg border border-border bg-surface px-3 py-1.5 text-body-sm text-text-primary font-tech">
+                </label>
+                <label class="flex flex-col gap-1">
+                  <span class="font-label text-label-sm text-text-secondary">توضیحات متا</span>
+                  <textarea rows="2" class="rounded-lg border border-border bg-surface px-3 py-1.5 text-body-sm text-text-primary">معرفی و مقایسه بهترین لپ‌تاپ‌های دانشجویی اقتصادی و مهندسی با گارانتی معتبر در لپ‌تاپ‌مارکت.</textarea>
+                </label>
+              </div>
+
+              <div class="bg-canvas border border-border rounded-2xl p-4 flex flex-col gap-2.5">
+                <div class="flex items-center justify-between">
+                  <h4 class="font-title text-title-md text-text-primary">چک‌لیست دیده‌شدن در هوش مصنوعی</h4>
+                  <span class="px-2.5 py-0.5 rounded-full bg-geo-teal-soft text-on-geo-teal-soft font-label text-label-sm">۹۳ از ۱۰۰</span>
+                </div>
+                <div class="flex items-center gap-2 text-body-sm text-text-primary"><span class="material-symbols-outlined text-[18px] text-geo-teal" aria-hidden="true">check_circle</span><span>پاسخ مستقیم کوتاه</span></div>
+                <div class="flex items-center gap-2 text-body-sm text-text-primary"><span class="material-symbols-outlined text-[18px] text-geo-teal" aria-hidden="true">check_circle</span><span>سؤالات متداول</span></div>
+                <div class="flex items-center gap-2 text-body-sm text-text-primary"><span class="material-symbols-outlined text-[18px] text-geo-teal" aria-hidden="true">check_circle</span><span>لینک داخلی به پوشهٔ هم‌خانواده</span></div>
+                <div class="flex items-center gap-2 text-body-sm text-text-primary"><span class="material-symbols-outlined text-[18px] text-geo-teal" aria-hidden="true">check_circle</span><span>ساختار استاندارد</span></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- STEP 6: Site Connection, Scheduling & Performance Feedback -->
+        <section id="step-panel-6" hidden class="flex flex-col gap-5">
+          <div class="bg-surface border border-border rounded-2xl p-5 sm:p-6 card-elevated flex flex-col gap-5">
+            <div>
+              <h3 class="font-headline text-title-lg text-text-primary">گام ۶: اتصال سایت، انتشار و بازخورد</h3>
+              <p class="font-body text-body-sm text-text-secondary">روش اتصال به سایت خود را مشخص کنید و برنامه زمان‌بندی و ارسال را تنظیم نمایید.</p>
+            </div>
+
+            <!-- 3 Connection Modes -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div class="p-4 rounded-2xl border-2 border-primary bg-primary-soft/40 flex flex-col gap-3">
+                <div class="flex items-center justify-between">
+                  <span class="font-title text-title-md text-text-primary">وردپرس / ووکامرس</span>
+                  <span class="px-2 py-0.5 rounded-full bg-geo-teal-soft text-on-geo-teal-soft font-label text-label-sm">متصل</span>
+                </div>
+                <input type="text" value="https://laptopmarket.ir" dir="ltr" aria-label="آدرس سایت" class="rounded-lg border border-border bg-surface px-3 py-1.5 text-body-sm font-tech text-text-primary">
+                <input type="text" value="admin_market" dir="ltr" aria-label="نام کاربری" class="rounded-lg border border-border bg-surface px-3 py-1.5 text-body-sm font-tech text-text-primary">
+                <input type="password" value="••••••••••••" aria-label="رمز برنامه" class="rounded-lg border border-border bg-surface px-3 py-1.5 text-body-sm text-text-primary">
+              </div>
+
+              <div class="p-4 rounded-2xl border border-border bg-canvas flex flex-col gap-3">
+                <span class="font-title text-title-md text-text-primary">سایت اختصاصی (رابط API)</span>
+                <input type="text" placeholder="آدرس ارسال (Endpoint)" dir="ltr" class="rounded-lg border border-border bg-surface px-3 py-1.5 text-body-sm font-tech text-text-primary">
+                <input type="text" placeholder="کلید امنیتی" dir="ltr" class="rounded-lg border border-border bg-surface px-3 py-1.5 text-body-sm font-tech text-text-primary">
+                <span class="font-body text-[12px] text-text-secondary">ارسال خودکار متن، تصویر شاخص و تنظیمات سئو در یک بستهٔ استاندارد.</span>
+              </div>
+
+              <div class="p-4 rounded-2xl border border-border bg-canvas flex flex-col justify-between gap-3">
+                <div class="flex flex-col gap-1.5">
+                  <span class="font-title text-title-md text-text-primary">ساختار آماده برای هوش مصنوعی</span>
+                  <p class="font-body text-body-sm text-text-secondary">هنوز سایتتان را نساخته‌اید؟ راهنما و قالب استاندارد ما را برای راه‌اندازی سریع دریافت کنید.</p>
+                </div>
+                <a href="../services/CustomServicesOrder.html" class="text-center py-2 rounded-xl border border-border bg-surface hover:bg-surface-subtle font-label text-label-md text-primary">دریافت راهنما و سفارش سایت</a>
+              </div>
+            </div>
+
+            <!-- Simple Schedule Strip -->
+            <div class="bg-canvas border border-border rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+              <div class="flex flex-wrap items-center gap-3">
+                <span class="font-title text-body-md font-semibold text-text-primary">برنامه زمان‌بندی و ارسال:</span>
+                <span class="px-3 py-1 rounded-lg bg-surface border border-border font-body text-body-sm text-text-primary tabular-nums">روزانه ساعت ۰۹:۰۰</span>
+                <span class="px-3 py-1 rounded-lg bg-surface border border-border font-body text-body-sm text-text-primary tabular-nums">ساعت ۱۴:۰۰</span>
+                <span class="px-3 py-1 rounded-lg bg-surface border border-border font-body text-body-sm text-text-primary tabular-nums">ساعت ۲۰:۰۰</span>
+              </div>
+              <button type="button" class="px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-on-primary font-label text-label-md">فعال‌سازی ارسال خودکار</button>
+            </div>
+          </div>
+
+          <!-- Performance Feedback Card (GSC) -->
+          <div class="bg-surface border border-border rounded-2xl p-5 sm:p-6 card-elevated flex flex-col gap-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="font-title text-title-lg text-text-primary">بازخورد و عملکرد پوشه‌های منتشرشده</h3>
+                <p class="font-body text-body-sm text-text-secondary">متصل به سرچ کنسول گوگل (Google Search Console) — آمار ۳۰ روز اخیر</p>
+              </div>
+              <span class="px-3 py-1 rounded-full bg-geo-teal-soft text-on-geo-teal-soft font-label text-label-sm">رشد مثبت +۲۴٪</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div class="p-4 rounded-xl bg-canvas border border-border flex flex-col gap-1">
+                <span class="font-label text-label-md text-text-secondary">تعداد نمایش در گوگل</span>
+                <span class="font-headline text-headline-md text-text-primary tabular-nums">۴۲,۸۰۰</span>
+                <span class="font-body text-body-sm text-on-geo-teal-soft">پوشه لپ‌تاپ دانشجویی: ۱۸,۴۰۰</span>
+              </div>
+              <div class="p-4 rounded-xl bg-canvas border border-border flex flex-col gap-1">
+                <span class="font-label text-label-md text-text-secondary">کلیک واقعی کاربران</span>
+                <span class="font-headline text-headline-md text-text-primary tabular-nums">۳,۱۴۰</span>
+                <span class="font-body text-body-sm text-on-geo-teal-soft">نرخ کلیک: ۷.۳٪</span>
+              </div>
+              <div class="p-4 rounded-xl bg-canvas border border-border flex flex-col gap-1">
+                <span class="font-label text-label-md text-text-secondary">میانگین رتبه در نتایج</span>
+                <span class="font-headline text-headline-md text-primary tabular-nums">۴.۲</span>
+                <span class="font-body text-body-sm text-text-secondary">بهبود ۳ پله‌ای نسبت به ماه قبل</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- Mobile Bottom Tab Navigation Bar (<lg) -->
+  <nav class="fixed bottom-0 inset-x-0 z-30 bg-surface/95 backdrop-blur-md border-t border-border lg:hidden" aria-label="ناوبری موبایل">
+    <div class="grid grid-cols-5 h-16">
+      <button type="button" onclick="goStep(1)" class="flex flex-col items-center justify-center gap-0.5 text-primary">
+        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">route</span>
+        <span class="font-label text-[11px]">مسیر</span>
+      </button>
+      <button type="button" onclick="goStep(4)" class="flex flex-col items-center justify-center gap-0.5 text-text-secondary">
+        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">folder_open</span>
+        <span class="font-label text-[11px]">پوشه‌ها</span>
+      </button>
+      <button type="button" onclick="goStep(5)" class="flex flex-col items-center justify-center gap-0.5 text-text-secondary">
+        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">edit_note</span>
+        <span class="font-label text-[11px]">تولید</span>
+      </button>
+      <button type="button" onclick="goStep(6)" class="flex flex-col items-center justify-center gap-0.5 text-text-secondary">
+        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">schedule_send</span>
+        <span class="font-label text-[11px]">انتشار</span>
+      </button>
+      <button type="button" onclick="toggleSidebar(true)" class="flex flex-col items-center justify-center gap-0.5 text-text-secondary">
+        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">menu</span>
+        <span class="font-label text-[11px]">بیشتر</span>
+      </button>
+    </div>
+  </nav>
+
+  <script>
+    function toggleSidebar(open) {
+      const sidebar = document.getElementById('app-sidebar');
+      const backdrop = document.getElementById('sidebar-backdrop');
+      if (open) {
+        sidebar.classList.remove('translate-x-full');
+        backdrop.classList.remove('hidden');
+      } else {
+        sidebar.classList.add('translate-x-full');
+        backdrop.classList.add('hidden');
+      }
+    }
+    function goStep(stepNum) {
+      for (let i = 1; i <= 6; i++) {
+        const panel = document.getElementById('step-panel-' + i);
+        if (i === stepNum) panel.removeAttribute('hidden');
+        else panel.setAttribute('hidden', '');
+      }
+      document.querySelectorAll('.wiz-btn').forEach(btn => {
+        const active = Number(btn.dataset.step) === stepNum;
+        btn.classList.toggle('border-2', active);
+        btn.classList.toggle('border-primary', active);
+        btn.classList.toggle('bg-primary-soft/70', active);
+        btn.classList.toggle('border-border', !active);
+        btn.classList.toggle('bg-canvas', !active);
+      });
+      document.getElementById('active-step-label').textContent = 'گام ' + ['۱','۲','۳','۴','۵','۶'][stepNum-1] + ' از ۶ فعال';
+    }
+    function pickSiteType(label, el) {
+      document.getElementById('site-type-badge').textContent = label;
+      document.querySelectorAll('.site-card').forEach(c => {
+        c.classList.remove('border-2', 'border-primary', 'bg-primary-soft/50');
+        c.classList.add('border', 'border-border', 'bg-canvas');
+      });
+      el.classList.remove('border', 'border-border', 'bg-canvas');
+      el.classList.add('border-2', 'border-primary', 'bg-primary-soft/50');
+    }
+    function switchKwTab(tab) {
+      ['google', 'manual', 'gsc'].forEach(t => {
+        const btn = document.getElementById('kw-tab-' + t);
+        if (t === tab) {
+          btn.className = 'px-3 py-1.5 rounded-lg bg-surface text-primary border border-border font-label text-label-md';
+        } else {
+          btn.className = 'px-3 py-1.5 rounded-lg text-text-secondary font-label text-label-md';
+        }
+      });
+    }
+  </script>
+
+
+</body></html>

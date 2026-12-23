@@ -1,0 +1,483 @@
+<!DOCTYPE html><html lang="fa" dir="rtl"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>خدمات اختصاصی و ثبت سفارش — جئوسئو‌ایکس (GeoSEOx)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="50a2bf2fe78c8efe===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'background': '#E9EEF6',
+        'background-mist': '#EEF1FA',
+        'canvas': '#EEF2F9',
+        'surface': '#FAFBFD',
+        'surface-subtle': '#E2E8F4',
+        'border': '#D5DCE8',
+        'border-strong': '#BCC7D8',
+        'text-primary': '#0F172A',
+        'text-secondary': '#475569',
+        'text-muted': '#64748B',
+        'primary': '#4F46E5',
+        'primary-end': '#6366F1',
+        'on-primary': '#FFFFFF',
+        'primary-hover': '#4338CA',
+        'primary-soft': '#EEF2FF',
+        'on-primary-soft': '#3730A3',
+        'violet': '#7C3AED',
+        'on-violet': '#FFFFFF',
+        'violet-soft': '#F3E8FF',
+        'on-violet-soft': '#5B21B6',
+        'geo-teal': '#0D9488',
+        'on-geo-teal': '#1D1D1D',
+        'geo-teal-soft': '#CCFBF1',
+        'on-geo-teal-soft': '#115E59',
+        'warning': '#D97706',
+        'on-warning': '#2A2A2A',
+        'warning-soft': '#FEF3C7',
+        'on-warning-soft': '#92400E',
+        'error': '#E11D48',
+        'on-error': '#FFFFFF',
+        'error-soft': '#FFE4E6',
+        'on-error-soft': '#9F1239',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '10px',
+        'lg': '12px',
+        'xl': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '64px',
+        'page-margin': '32px',
+      },
+      fontFamily: {
+        'display': ['"Vazirmatn"', 'sans-serif'],
+        'headline': ['"Vazirmatn"', 'sans-serif'],
+        'title': ['"Vazirmatn"', 'sans-serif'],
+        'body': ['"Vazirmatn"', 'sans-serif'],
+        'label': ['"Vazirmatn"', 'sans-serif'],
+        'tech': ['"Inter"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '60px', fontWeight: '800' }],
+        'display-lg-mobile': ['30px', { lineHeight: '42px', fontWeight: '800' }],
+        'headline-lg': ['28px', { lineHeight: '40px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '32px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '28px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '24px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '28px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '24px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '20px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+        'tech-sm': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '18px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+    .card-elevated { box-shadow: 0 8px 24px -6px rgba(15, 23, 42, 0.06); }
+  </style>
+</head>
+<body class="bg-canvas text-text-primary font-body min-h-screen antialiased overflow-x-hidden">
+
+  <!-- Mobile/Tablet Drawer Backdrop -->
+  <div id="sidebar-backdrop" onclick="toggleSidebar(false)" class="fixed inset-0 z-40 bg-text-primary/30 backdrop-blur-xs hidden lg:hidden"></div>
+
+  <div class="flex min-h-screen overflow-x-hidden">
+    <!-- Slim Collapsible RTL Right Sidebar -->
+    <aside id="app-sidebar" class="fixed inset-y-0 right-0 z-50 w-[248px] shrink-0 bg-surface border-l border-border min-h-screen flex flex-col justify-between p-4 transform translate-x-full lg:translate-x-0 lg:static transition-transform duration-200">
+      <div class="flex flex-col gap-5">
+        <div class="flex items-center justify-between px-1 pt-1">
+          <a href="../landing/GeoSEOxLanding.html" class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-xl bg-primary flex items-center justify-center shadow-sm">
+              <span class="font-tech font-bold text-title-md text-on-primary">X</span>
+            </div>
+            <div class="flex flex-col">
+              <span class="font-headline font-bold text-title-md text-text-primary leading-tight">جئوسئو‌ایکس</span>
+              <span class="font-tech text-tech-sm text-text-secondary" dir="ltr">GeoSEO<span class="text-primary">x</span></span>
+            </div>
+          </a>
+          <button type="button" onclick="toggleSidebar(false)" aria-label="بستن منو" class="lg:hidden p-1.5 rounded-lg text-text-secondary hover:bg-surface-subtle">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
+          </button>
+        </div>
+
+        <!-- Project Switcher -->
+        <div class="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-canvas border border-border">
+          <div class="flex items-center gap-2.5 text-right min-w-0">
+            <div class="w-8 h-8 rounded-lg bg-geo-teal-soft text-on-geo-teal-soft flex items-center justify-center font-headline text-label-md font-bold shrink-0">لپ</div>
+            <div class="flex flex-col min-w-0">
+              <span class="font-label text-label-md text-text-primary truncate">لپ‌تاپ‌مارکت</span>
+              <span class="font-body text-[11px] text-text-secondary truncate">فروشگاه اینترنتی</span>
+            </div>
+          </div>
+          <span class="material-symbols-outlined text-[18px] text-text-secondary shrink-0" aria-hidden="true">unfold_more</span>
+        </div>
+
+        <!-- Clean Navigation -->
+        <nav class="flex flex-col gap-1" aria-label="منوی اصلی">
+          <a href="../dashboard/UnifiedDashboard.html" class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-text-secondary hover:bg-surface-subtle hover:text-text-primary font-label text-label-lg transition-colors">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">route</span>
+            <span>مسیر هوشمند تولید</span>
+          </a>
+          <a href="../dashboard/UnifiedDashboard.html" class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-text-secondary hover:bg-surface-subtle hover:text-text-primary font-label text-label-lg transition-colors">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">folder_open</span>
+            <span>درخت موضوعی و پوشه‌ها</span>
+          </a>
+          <a href="../services/CustomServicesOrder.html" class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-primary-soft text-on-primary-soft font-label text-label-lg transition-colors">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">design_services</span>
+            <span>خدمات اختصاصی</span>
+          </a>
+          <a href="../admin/AdminPanel.html" class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-text-secondary hover:bg-surface-subtle hover:text-text-primary font-label text-label-lg transition-colors">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">admin_panel_settings</span>
+            <span>پنل مدیریت</span>
+          </a>
+        </nav>
+      </div>
+
+      <!-- Consultation Note -->
+      <div class="p-3 rounded-xl bg-violet-soft/80 border border-border flex items-center gap-2.5">
+        <span class="material-symbols-outlined text-[20px] text-on-violet-soft shrink-0" aria-hidden="true">support_agent</span>
+        <div class="flex flex-col min-w-0">
+          <span class="font-label text-label-sm text-on-violet-soft truncate">پاسخ‌گویی تیم فنی</span>
+          <span class="font-body text-body-sm text-text-secondary">کمتر از ۲ ساعت کاری</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- Top Bar -->
+      <header class="h-16 bg-surface/95 backdrop-blur-md border-b border-border px-4 sm:px-6 flex items-center justify-between gap-3 sticky top-0 z-20">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <button type="button" onclick="toggleSidebar(true)" aria-label="باز کردن منو" class="lg:hidden p-2 rounded-lg border border-border bg-surface hover:bg-surface-subtle text-text-primary">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">menu</span>
+          </button>
+          <h1 class="font-headline text-title-md sm:text-title-lg text-text-primary truncate">خدمات اختصاصی و ثبت سفارش</h1>
+          <span class="hidden sm:inline-flex px-2.5 py-0.5 rounded-full bg-violet-soft text-on-violet-soft font-label text-label-sm shrink-0">طراحی و پیاده‌سازی سفارشی</span>
+        </div>
+        <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+          <a href="../admin/AdminPanel.html" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border bg-surface hover:bg-surface-subtle text-text-primary font-label text-label-md transition-colors">
+            <span>مشاهده سفارش‌ها</span>
+          </a>
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrB5RJDWPhTUNJoJX7JgRtiGKBahQjY3NJgpS9k2uCt7D71kbHHkezcoV1xuW7jI86VXkhkr21jQS70BND33qVQa2zkHaA6MO0UVlQG7F1-jXp0z_V0Ccs05RN2ZPMt9_WexVpive-oNYlPuHzNpupYtUiXNYJvvSpdASqXzb5LoxNou2ujEfUVRLn3y-NYRM8lAyVuZO2GjFqKMZ7OOQBOrUnUQ_5avma5xeaAAJOrdSgz8WVI" alt="علی محمدی" class="w-9 h-9 rounded-full object-cover border border-border" data-stitch-original-src="eb0385014781893b===../../images/avatar_ali.jpg">
+        </div>
+      </header>
+
+      <!-- Main Order Content -->
+      <main class="p-4 sm:p-6 pb-24 lg:pb-8 flex flex-col gap-5 min-w-0 max-w-6xl w-full mx-auto">
+
+        <!-- Success Confirmation Banner (Hidden until submit) -->
+        <div id="order-success-banner" hidden class="p-4 sm:p-5 rounded-2xl bg-geo-teal-soft border border-geo-teal/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex items-start gap-3">
+            <span class="material-symbols-outlined text-[24px] text-on-geo-teal-soft shrink-0" aria-hidden="true">check_circle</span>
+            <div class="flex flex-col gap-1">
+              <h2 class="font-title text-title-md text-on-geo-teal-soft">سفارش شما با کد <span class="font-tech" dir="ltr">GSX-1405-89</span> با موفقیت ثبت شد!</h2>
+              <p class="font-body text-body-sm text-text-primary">درخواست شما به بخش سفارش‌های پنل مدیریت ارسال شد و کارشناس فنی ظرف ۲ ساعت با شما تماس می‌گیرد.</p>
+            </div>
+          </div>
+          <a href="../admin/AdminPanel.html" class="px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-on-primary font-label text-label-md shrink-0 text-center transition-colors">مشاهده در پنل مدیریت</a>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+          <!-- Left/Main Form Column (7 cols) -->
+          <form onsubmit="submitOrder(event)" class="lg:col-span-7 flex flex-col gap-5 min-w-0">
+
+            <!-- Step 1: Select Service -->
+            <section class="bg-surface border border-border rounded-2xl p-4 sm:p-6 card-elevated flex flex-col gap-4">
+              <div>
+                <h2 class="font-title text-title-lg text-text-primary">۱. نوع خدمت مورد نیاز خود را انتخاب کنید</h2>
+                <p class="font-body text-body-sm text-text-secondary">تمام خدمات با ساختار استاندارد سئو، سرعت بالا و اتصال کامل به پلتفرم جئوسئو‌ایکس تحویل می‌شوند.</p>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button type="button" onclick="selectService(&#39;طراحی سایت اختصاصی + سئو کامل&#39;, &#39;۹۵ میلیون تومان&#39;, &#39;۴ تا ۶ هفته&#39;, this)" class="svc-card text-right p-4 rounded-xl border-2 border-primary bg-primary-soft/60 flex flex-col gap-2 transition-all">
+                  <div class="flex items-center justify-between">
+                    <span class="w-9 h-9 rounded-lg bg-primary text-on-primary flex items-center justify-center">
+                      <span class="material-symbols-outlined text-[20px]" aria-hidden="true">web</span>
+                    </span>
+                    <span class="font-label text-label-sm text-on-primary-soft">پیشنهادی</span>
+                  </div>
+                  <div class="font-title text-title-md text-text-primary">طراحی سایت اختصاصی + سئو کامل</div>
+                  <p class="font-body text-body-sm text-text-secondary">طراحی از پایه با ساختار درختی آماده برای گوگل و هوش مصنوعی</p>
+                  <span class="font-label text-label-md text-primary pt-1">شروع از ۹۵ میلیون تومان</span>
+                </button>
+
+                <button type="button" onclick="selectService(&#39;راه‌اندازی وبلاگ و مجله تخصصی سئو‌شده&#39;, &#39;۴۵ میلیون تومان&#39;, &#39;۲ تا ۳ هفته&#39;, this)" class="svc-card text-right p-4 rounded-xl border border-border bg-canvas hover:border-primary flex flex-col gap-2 transition-all">
+                  <div class="flex items-center justify-between">
+                    <span class="w-9 h-9 rounded-lg bg-geo-teal-soft text-on-geo-teal-soft flex items-center justify-center">
+                      <span class="material-symbols-outlined text-[20px]" aria-hidden="true">article</span>
+                    </span>
+                  </div>
+                  <div class="font-title text-title-md text-text-primary">راه‌اندازی وبلاگ و مجله سئو‌شده</div>
+                  <p class="font-body text-body-sm text-text-secondary">پوشه‌بندی موضوعی، سرعت لود زیر ۱ ثانیه و انتشار خودکار</p>
+                  <span class="font-label text-label-md text-primary pt-1">شروع از ۴۵ میلیون تومان</span>
+                </button>
+
+                <button type="button" onclick="selectService(&#39;اتصال رابط برنامه‌نویسی (API) و کانال‌های فروش&#39;, &#39;۶۰ میلیون تومان&#39;, &#39;۲ تا ۴ هفته&#39;, this)" class="svc-card text-right p-4 rounded-xl border border-border bg-canvas hover:border-primary flex flex-col gap-2 transition-all">
+                  <div class="flex items-center justify-between">
+                    <span class="w-9 h-9 rounded-lg bg-violet-soft text-on-violet-soft flex items-center justify-center">
+                      <span class="material-symbols-outlined text-[20px]" aria-hidden="true">hub</span>
+                    </span>
+                  </div>
+                  <div class="font-title text-title-md text-text-primary">اتصال رابط برنامه‌نویسی (API) و کانال‌ها</div>
+                  <p class="font-body text-body-sm text-text-secondary">یکپارچه‌سازی ترب، باسلام، دیجی‌کالا، ووکامرس و پیام‌رسان‌ها</p>
+                  <span class="font-label text-label-md text-primary pt-1">شروع از ۶۰ میلیون تومان</span>
+                </button>
+
+                <button type="button" onclick="selectService(&#39;ممیزی جامع سئو و انتقال ساختار محتوا&#39;, &#39;۳۵ میلیون تومان&#39;, &#39;۲ هفته&#39;, this)" class="svc-card text-right p-4 rounded-xl border border-border bg-canvas hover:border-primary flex flex-col gap-2 transition-all">
+                  <div class="flex items-center justify-between">
+                    <span class="w-9 h-9 rounded-lg bg-warning-soft text-on-warning-soft flex items-center justify-center">
+                      <span class="material-symbols-outlined text-[20px]" aria-hidden="true">fact_check</span>
+                    </span>
+                  </div>
+                  <div class="font-title text-title-md text-text-primary">ممیزی جامع سئو و اصلاح ساختار</div>
+                  <p class="font-body text-body-sm text-text-secondary">رفع خطاهای فنی، اصلاح لینک‌سازی داخلی و آماده‌سازی کامل سایت</p>
+                  <span class="font-label text-label-md text-primary pt-1">شروع از ۳۵ میلیون تومان</span>
+                </button>
+              </div>
+            </section>
+
+            <!-- Step 2: Timeline & Budget -->
+            <section class="bg-surface border border-border rounded-2xl p-4 sm:p-6 card-elevated flex flex-col gap-4">
+              <h2 class="font-title text-title-lg text-text-primary">۲. زمان‌بندی و محدوده بودجه</h2>
+
+              <div class="flex flex-col gap-2">
+                <label class="font-label text-label-md text-text-primary">زمان تحویل مدنظر</label>
+                <div class="flex flex-wrap gap-2">
+                  <button type="button" onclick="selectTimeline(&#39;فوری (۲ هفته)&#39;, this)" class="tl-btn px-3.5 py-2 rounded-xl border border-border bg-canvas text-text-secondary font-label text-label-md transition-colors">فوری (۲ هفته)</button>
+                  <button type="button" onclick="selectTimeline(&#39;استاندارد (۴ هفته)&#39;, this)" class="tl-btn px-3.5 py-2 rounded-xl border-2 border-primary bg-primary-soft text-on-primary-soft font-label text-label-md transition-colors">استاندارد (۴ هفته)</button>
+                  <button type="button" onclick="selectTimeline(&#39;منعطف (۶ تا ۸ هفته)&#39;, this)" class="tl-btn px-3.5 py-2 rounded-xl border border-border bg-canvas text-text-secondary font-label text-label-md transition-colors">منعطف (۶ تا ۸ هفته)</button>
+                </div>
+              </div>
+
+              <div class="flex flex-col gap-2">
+                <label class="font-label text-label-md text-text-primary">محدوده بودجه پیش‌بینی‌شده (تومان)</label>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <button type="button" onclick="selectBudget(&#39;۳۵ تا ۶۰ میلیون&#39;, this)" class="bg-btn px-3 py-2 rounded-xl border border-border bg-canvas text-text-secondary font-label text-label-sm transition-colors">۳۵ تا ۶۰ میلیون</button>
+                  <button type="button" onclick="selectBudget(&#39;۶۰ تا ۱۰۰ میلیون&#39;, this)" class="bg-btn px-3 py-2 rounded-xl border border-border bg-canvas text-text-secondary font-label text-label-sm transition-colors">۶۰ تا ۱۰۰ میلیون</button>
+                  <button type="button" onclick="selectBudget(&#39;۱۰۰ تا ۱۸۰ میلیون&#39;, this)" class="bg-btn px-3 py-2 rounded-xl border-2 border-primary bg-primary-soft text-on-primary-soft font-label text-label-sm transition-colors">۱۰۰ تا ۱۸۰ میلیون</button>
+                  <button type="button" onclick="selectBudget(&#39;بالای ۱۸۰ میلیون&#39;, this)" class="bg-btn px-3 py-2 rounded-xl border border-border bg-canvas text-text-secondary font-label text-label-sm transition-colors">بالای ۱۸۰ میلیون</button>
+                </div>
+              </div>
+            </section>
+
+            <!-- Step 3: Brief & Contact -->
+            <section class="bg-surface border border-border rounded-2xl p-4 sm:p-6 card-elevated flex flex-col gap-4">
+              <h2 class="font-title text-title-lg text-text-primary">۳. اطلاعات پروژه و راه‌های ارتباطی</h2>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div class="flex flex-col gap-1.5">
+                  <label for="brand-name" class="font-label text-label-md text-text-primary">نام برند یا کسب‌وکار</label>
+                  <input id="brand-name" type="text" required value="فروشگاه لپ‌تاپ‌مارکت" class="px-3.5 py-2.5 rounded-xl border border-border bg-canvas text-body-md text-text-primary focus:border-primary focus:ring-0">
+                </div>
+                <div class="flex flex-col gap-1.5">
+                  <label for="site-url" class="font-label text-label-md text-text-primary">آدرس سایت فعلی (اختیاری)</label>
+                  <input id="site-url" type="url" dir="ltr" value="https://laptopmarket.ir" class="px-3.5 py-2.5 rounded-xl border border-border bg-canvas font-tech text-body-sm text-text-primary focus:border-primary focus:ring-0">
+                </div>
+                <div class="flex flex-col gap-1.5">
+                  <label for="contact-phone" class="font-label text-label-md text-text-primary">شماره تماس مستقیم</label>
+                  <input id="contact-phone" type="tel" dir="ltr" required value="09123456789" class="px-3.5 py-2.5 rounded-xl border border-border bg-canvas font-tech text-body-sm text-text-primary focus:border-primary focus:ring-0">
+                </div>
+                <div class="flex flex-col gap-1.5">
+                  <label for="contact-email" class="font-label text-label-md text-text-primary">ایمیل کاری</label>
+                  <input id="contact-email" type="email" dir="ltr" value="ali@laptopmarket.ir" class="px-3.5 py-2.5 rounded-xl border border-border bg-canvas font-tech text-body-sm text-text-primary focus:border-primary focus:ring-0">
+                </div>
+              </div>
+
+              <div class="flex flex-col gap-1.5">
+                <label for="project-notes" class="font-label text-label-md text-text-primary">توضیحات، اهداف و لینک نمونه‌های مدنظر</label>
+                <textarea id="project-notes" rows="3" class="px-3.5 py-2.5 rounded-xl border border-border bg-canvas text-body-sm text-text-primary focus:border-primary focus:ring-0">بازطراحی صفحه اصلی فروشگاه و راه‌اندازی بخش راهنمای خرید لپ‌تاپ با اتصال مستقیم به ووکامرس و ترب.</textarea>
+              </div>
+
+              <div class="p-4 rounded-xl border border-dashed border-border-strong bg-canvas flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5">
+                  <span class="material-symbols-outlined text-[22px] text-primary" aria-hidden="true">upload_file</span>
+                  <div class="flex flex-col">
+                    <span class="font-label text-label-md text-text-primary">آپلود فایل معرفی پروژه یا کتابچه برند (اختیاری)</span>
+                    <span class="font-body text-body-sm text-text-secondary">فرمت‌های مجاز: PDF، Word یا تصویر تا ۱۰ مگابایت</span>
+                  </div>
+                </div>
+                <label class="px-3.5 py-2 rounded-xl bg-surface border border-border hover:border-primary text-text-primary font-label text-label-sm cursor-pointer shrink-0 text-center">
+                  انتخاب فایل
+                  <input type="file" class="hidden" onchange="document.getElementById(&#39;file-name-preview&#39;).textContent = this.files[0] ? this.files[0].name : &#39;&#39;">
+                </label>
+              </div>
+              <span id="file-name-preview" class="font-body text-body-sm text-on-geo-teal-soft"></span>
+            </section>
+
+            <button type="submit" class="w-full py-3.5 px-6 rounded-xl bg-primary hover:bg-primary-hover text-on-primary font-label text-label-lg flex items-center justify-center gap-2 shadow-sm transition-colors">
+              <span>ثبت سفارش و ارسال به پنل مدیریت</span>
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
+            </button>
+          </form>
+
+          <!-- Right Summary & Trust Column (5 cols) -->
+          <aside class="lg:col-span-5 flex flex-col gap-4 lg:sticky lg:top-20 min-w-0">
+            <div class="bg-surface border border-border rounded-2xl p-5 card-elevated flex flex-col gap-4">
+              <div class="flex items-center justify-between border-b border-border pb-3">
+                <h2 class="font-title text-title-lg text-text-primary">خلاصه سفارش شما</h2>
+                <span class="px-2.5 py-0.5 rounded-full bg-geo-teal-soft text-on-geo-teal-soft font-label text-label-sm">مشاوره اولیه رایگان</span>
+              </div>
+
+              <div class="flex flex-col gap-3 text-body-sm">
+                <div class="flex items-start justify-between gap-2">
+                  <span class="text-text-secondary">خدمت انتخاب‌شده:</span>
+                  <span id="sum-service" class="font-label text-text-primary text-left">طراحی سایت اختصاصی + سئو کامل</span>
+                </div>
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-text-secondary">زمان‌بندی تحویل:</span>
+                  <span id="sum-timeline" class="font-label text-text-primary">استاندارد (۴ هفته)</span>
+                </div>
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-text-secondary">محدوده بودجه:</span>
+                  <span id="sum-budget" class="font-label text-primary">۱۰۰ تا ۱۸۰ میلیون</span>
+                </div>
+                <div class="flex items-center justify-between gap-2 pt-2 border-t border-border">
+                  <span class="text-text-secondary">برآورد پایه این خدمت:</span>
+                  <span id="sum-base" class="font-headline text-title-md text-text-primary">۹۵ میلیون تومان</span>
+                </div>
+              </div>
+
+              <div class="p-4 rounded-xl bg-canvas border border-border flex flex-col gap-2">
+                <span class="font-label text-label-md text-text-primary">موارد تضمین‌شده در تمام سفارش‌ها:</span>
+                <ul class="flex flex-col gap-1.5 text-body-sm text-text-secondary">
+                  <li class="flex items-center gap-2">
+                    <span class="material-symbols-outlined text-[18px] text-geo-teal" aria-hidden="true">check_circle</span>
+                    <span>تحلیل کامل ساختار سایت و پوشه‌بندی موضوعی</span>
+                  </li>
+                  <li class="flex items-center gap-2">
+                    <span class="material-symbols-outlined text-[18px] text-geo-teal" aria-hidden="true">check_circle</span>
+                    <span>تنظیم کتابچه برند (Brand Book) در داشبورد شما</span>
+                  </li>
+                  <li class="flex items-center gap-2">
+                    <span class="material-symbols-outlined text-[18px] text-geo-teal" aria-hidden="true">check_circle</span>
+                    <span>آموزش کامل تیم محتوا و ۳ ماه پشتیبانی فنی</span>
+                  </li>
+                </ul>
+              </div>
+            </div>
+
+            <!-- Deep Indigo Accent Trust Card -->
+            <div class="rounded-2xl p-5 bg-gradient-to-br from-[#1E1B4B] to-text-primary text-white flex flex-col gap-2.5 card-elevated">
+              <div class="flex items-center gap-2">
+                <span class="material-symbols-outlined text-[20px] text-[#5EEAD4]" aria-hidden="true">verified</span>
+                <span class="font-title text-title-md">ضمانت اتصال مستقیم به جئوسئو‌ایکس</span>
+              </div>
+              <p class="font-body text-body-sm text-slate-300 leading-relaxed">پس از تحویل پروژه، سایت جدید شما به‌صورت خودکار به میز کار جئوسئو‌ایکس متصل می‌شود تا تولید و انتشار محتوا بدون وقفه ادامه یابد.</p>
+            </div>
+          </aside>
+
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Mobile Bottom Tab Navigation Bar (<lg) -->
+  <nav class="fixed bottom-0 inset-x-0 z-30 bg-surface/95 backdrop-blur-md border-t border-border lg:hidden" aria-label="ناوبری موبایل">
+    <div class="grid grid-cols-5 h-16">
+      <a href="../dashboard/UnifiedDashboard.html" class="flex flex-col items-center justify-center gap-0.5 text-text-secondary">
+        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">route</span>
+        <span class="font-label text-[11px]">داشبورد</span>
+      </a>
+      <a href="../dashboard/UnifiedDashboard.html" class="flex flex-col items-center justify-center gap-0.5 text-text-secondary">
+        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">folder_open</span>
+        <span class="font-label text-[11px]">پوشه‌ها</span>
+      </a>
+      <a href="../services/CustomServicesOrder.html" class="flex flex-col items-center justify-center gap-0.5 text-primary">
+        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">design_services</span>
+        <span class="font-label text-[11px]">خدمات</span>
+      </a>
+      <a href="../admin/AdminPanel.html" class="flex flex-col items-center justify-center gap-0.5 text-text-secondary">
+        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">admin_panel_settings</span>
+        <span class="font-label text-[11px]">مدیریت</span>
+      </a>
+      <button type="button" onclick="toggleSidebar(true)" class="flex flex-col items-center justify-center gap-0.5 text-text-secondary">
+        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">menu</span>
+        <span class="font-label text-[11px]">منو</span>
+      </button>
+    </div>
+  </nav>
+
+  <script>
+    function toggleSidebar(open) {
+      const sidebar = document.getElementById('app-sidebar');
+      const backdrop = document.getElementById('sidebar-backdrop');
+      if (open) {
+        sidebar.classList.remove('translate-x-full');
+        backdrop.classList.remove('hidden');
+      } else {
+        sidebar.classList.add('translate-x-full');
+        backdrop.classList.add('hidden');
+      }
+    }
+
+    function selectService(name, basePrice, estTime, el) {
+      document.getElementById('sum-service').textContent = name;
+      document.getElementById('sum-base').textContent = basePrice;
+      document.querySelectorAll('.svc-card').forEach(c => {
+        c.className = 'svc-card text-right p-4 rounded-xl border border-border bg-canvas hover:border-primary flex flex-col gap-2 transition-all';
+      });
+      el.className = 'svc-card text-right p-4 rounded-xl border-2 border-primary bg-primary-soft/60 flex flex-col gap-2 transition-all';
+    }
+
+    function selectTimeline(label, el) {
+      document.getElementById('sum-timeline').textContent = label;
+      document.querySelectorAll('.tl-btn').forEach(b => {
+        b.className = 'tl-btn px-3.5 py-2 rounded-xl border border-border bg-canvas text-text-secondary font-label text-label-md transition-colors';
+      });
+      el.className = 'tl-btn px-3.5 py-2 rounded-xl border-2 border-primary bg-primary-soft text-on-primary-soft font-label text-label-md transition-colors';
+    }
+
+    function selectBudget(label, el) {
+      document.getElementById('sum-budget').textContent = label;
+      document.querySelectorAll('.budget-btn').forEach(b => {
+        b.className = 'budget-btn px-3 py-2 rounded-xl border border-border bg-canvas text-text-secondary font-label text-label-sm transition-colors';
+      });
+      el.className = 'budget-btn px-3 py-2 rounded-xl border-2 border-primary bg-primary-soft text-on-primary-soft font-label text-label-sm transition-colors';
+    }
+
+    function submitOrder(e) {
+      e.preventDefault();
+      const banner = document.getElementById('order-success-banner');
+      banner.removeAttribute('hidden');
+      banner.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  </script>
+
+
+</body></html>

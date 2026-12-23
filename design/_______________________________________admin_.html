@@ -1,0 +1,644 @@
+<!DOCTYPE html><html lang="fa" dir="rtl"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>پنل مدیریت و اشتراک‌ها — جئوسئو‌ایکس (GeoSEOx)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="50a2bf2fe78c8efe===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'background': '#E9EEF6',
+        'background-mist': '#EEF1FA',
+        'canvas': '#EEF2F9',
+        'surface': '#FAFBFD',
+        'surface-subtle': '#E2E8F4',
+        'border': '#D5DCE8',
+        'border-strong': '#BCC7D8',
+        'text-primary': '#0F172A',
+        'text-secondary': '#475569',
+        'text-muted': '#64748B',
+        'primary': '#4F46E5',
+        'primary-end': '#6366F1',
+        'on-primary': '#FFFFFF',
+        'primary-hover': '#4338CA',
+        'primary-soft': '#EEF2FF',
+        'on-primary-soft': '#3730A3',
+        'violet': '#7C3AED',
+        'on-violet': '#FFFFFF',
+        'violet-soft': '#F3E8FF',
+        'on-violet-soft': '#5B21B6',
+        'geo-teal': '#0D9488',
+        'on-geo-teal': '#1D1D1D',
+        'geo-teal-soft': '#CCFBF1',
+        'on-geo-teal-soft': '#115E59',
+        'warning': '#D97706',
+        'on-warning': '#2A2A2A',
+        'warning-soft': '#FEF3C7',
+        'on-warning-soft': '#92400E',
+        'error': '#E11D48',
+        'on-error': '#FFFFFF',
+        'error-soft': '#FFE4E6',
+        'on-error-soft': '#9F1239',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '10px',
+        'lg': '12px',
+        'xl': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '64px',
+        'page-margin': '32px',
+      },
+      fontFamily: {
+        'display': ['"Vazirmatn"', 'sans-serif'],
+        'headline': ['"Vazirmatn"', 'sans-serif'],
+        'title': ['"Vazirmatn"', 'sans-serif'],
+        'body': ['"Vazirmatn"', 'sans-serif'],
+        'label': ['"Vazirmatn"', 'sans-serif'],
+        'tech': ['"Inter"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '60px', fontWeight: '800' }],
+        'display-lg-mobile': ['30px', { lineHeight: '42px', fontWeight: '800' }],
+        'headline-lg': ['28px', { lineHeight: '40px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '32px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '28px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '24px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '28px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '24px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '20px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+        'tech-sm': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '18px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+    .card-elevated { box-shadow: 0 8px 24px -6px rgba(15, 23, 42, 0.06); }
+  </style>
+</head>
+<body class="bg-canvas text-text-primary font-body min-h-screen antialiased overflow-x-hidden">
+
+  <!-- Mobile/Tablet Drawer Backdrop -->
+  <div id="sidebar-backdrop" onclick="toggleSidebar(false)" class="fixed inset-0 z-40 bg-text-primary/30 backdrop-blur-xs hidden lg:hidden"></div>
+
+  <div class="flex min-h-screen overflow-x-hidden">
+    <!-- Slim Collapsible RTL Right Sidebar -->
+    <aside id="app-sidebar" class="fixed inset-y-0 right-0 z-50 w-[248px] shrink-0 bg-surface border-l border-border min-h-screen flex flex-col justify-between p-4 transform translate-x-full lg:translate-x-0 lg:static transition-transform duration-200">
+      <div class="flex flex-col gap-5">
+        <div class="flex items-center justify-between px-1 pt-1">
+          <a href="../landing/GeoSEOxLanding.html" class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-xl bg-primary flex items-center justify-center shadow-sm">
+              <span class="font-tech font-bold text-title-md text-on-primary">X</span>
+            </div>
+            <div class="flex flex-col">
+              <span class="font-headline font-bold text-title-md text-text-primary leading-tight">جئوسئو‌ایکس</span>
+              <span class="font-tech text-tech-sm text-text-secondary" dir="ltr">GeoSEO<span class="text-primary">x</span></span>
+            </div>
+          </a>
+          <button type="button" onclick="toggleSidebar(false)" aria-label="بستن منو" class="lg:hidden p-1.5 rounded-lg text-text-secondary hover:bg-surface-subtle">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
+          </button>
+        </div>
+
+        <!-- Workspace Badge -->
+        <div class="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-canvas border border-border">
+          <div class="flex items-center gap-2.5 text-right min-w-0">
+            <div class="w-8 h-8 rounded-lg bg-primary-soft text-on-primary-soft flex items-center justify-center font-headline text-label-md font-bold shrink-0">مد</div>
+            <div class="flex flex-col min-w-0">
+              <span class="font-label text-label-md text-text-primary truncate">مدیریت مرکزی</span>
+              <span class="font-body text-[11px] text-text-secondary truncate">سطح دسترسی: مدیر کل</span>
+            </div>
+          </div>
+          <span class="material-symbols-outlined text-[18px] text-text-secondary shrink-0" aria-hidden="true">verified_user</span>
+        </div>
+
+        <!-- Clean Navigation -->
+        <nav class="flex flex-col gap-1" aria-label="منوی اصلی">
+          <a href="../dashboard/UnifiedDashboard.html" class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-text-secondary hover:bg-surface-subtle hover:text-text-primary font-label text-label-lg transition-colors">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">route</span>
+            <span>مسیر هوشمند تولید</span>
+          </a>
+          <a href="../dashboard/UnifiedDashboard.html" class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-text-secondary hover:bg-surface-subtle hover:text-text-primary font-label text-label-lg transition-colors">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">folder_open</span>
+            <span>درخت موضوعی و پوشه‌ها</span>
+          </a>
+          <a href="../services/CustomServicesOrder.html" class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-text-secondary hover:bg-surface-subtle hover:text-text-primary font-label text-label-lg transition-colors">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">design_services</span>
+            <span>خدمات اختصاصی</span>
+          </a>
+          <button type="button" onclick="switchAdminTab(&#39;customers&#39;)" class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-primary-soft text-on-primary-soft font-label text-label-lg text-right">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">admin_panel_settings</span>
+            <span>پنل مدیریت</span>
+          </button>
+        </nav>
+      </div>
+
+      <!-- Platform Status -->
+      <div class="p-3 rounded-xl bg-geo-teal-soft/80 border border-border flex items-center gap-2.5">
+        <span class="w-2.5 h-2.5 rounded-full bg-geo-teal shrink-0"></span>
+        <div class="flex flex-col min-w-0">
+          <span class="font-label text-label-sm text-on-geo-teal-soft truncate">سرویس انتشار خودکار پایدار</span>
+          <span class="font-body text-body-sm text-text-secondary tabular-nums">۹۸.۴٪ موفقیت ارسال</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- Top Bar -->
+      <header class="h-16 bg-surface/95 backdrop-blur-md border-b border-border px-4 sm:px-6 flex items-center justify-between gap-3 sticky top-0 z-20">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <button type="button" onclick="toggleSidebar(true)" aria-label="باز کردن منو" class="lg:hidden p-2 rounded-lg border border-border bg-surface hover:bg-surface-subtle text-text-primary">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">menu</span>
+          </button>
+          <h1 class="font-headline text-title-md sm:text-title-lg text-text-primary truncate">پنل مدیریت و اشتراک‌ها</h1>
+          <span class="hidden sm:inline-flex px-2.5 py-0.5 rounded-full bg-geo-teal-soft text-on-geo-teal-soft font-label text-label-sm shrink-0">نمای یکپارچه مدیریت</span>
+        </div>
+        <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+          <a href="../services/CustomServicesOrder.html" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary hover:bg-primary-hover text-on-primary font-label text-label-md transition-colors">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+            <span>ثبت سفارش جدید</span>
+          </a>
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrB5RJDWPhTUNJoJX7JgRtiGKBahQjY3NJgpS9k2uCt7D71kbHHkezcoV1xuW7jI86VXkhkr21jQS70BND33qVQa2zkHaA6MO0UVlQG7F1-jXp0z_V0Ccs05RN2ZPMt9_WexVpive-oNYlPuHzNpupYtUiXNYJvvSpdASqXzb5LoxNou2ujEfUVRLn3y-NYRM8lAyVuZO2GjFqKMZ7OOQBOrUnUQ_5avma5xeaAAJOrdSgz8WVI" alt="علی محمدی" class="w-9 h-9 rounded-full object-cover border border-border" data-stitch-original-src="eb0385014781893b===../../images/avatar_ali.jpg">
+        </div>
+      </header>
+
+      <!-- Main Admin Content -->
+      <main class="p-4 sm:p-6 pb-24 lg:pb-8 flex flex-col gap-5 min-w-0 max-w-6xl w-full mx-auto">
+
+        <!-- KPI Summary Grid -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          <div class="bg-surface border border-border rounded-2xl p-4 card-elevated flex flex-col gap-1.5 min-w-0">
+            <div class="flex items-center justify-between">
+              <span class="font-label text-label-md text-text-secondary">مشتریان فعال</span>
+              <span class="w-8 h-8 rounded-lg bg-primary-soft text-on-primary-soft flex items-center justify-center">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">groups</span>
+              </span>
+            </div>
+            <span class="font-headline text-headline-md text-text-primary tabular-nums">۴۸۰</span>
+            <span class="font-body text-body-sm text-on-geo-teal-soft">+۲۸ کسب‌وکار جدید در این ماه</span>
+          </div>
+
+          <div class="bg-surface border border-border rounded-2xl p-4 card-elevated flex flex-col gap-1.5 min-w-0">
+            <div class="flex items-center justify-between">
+              <span class="font-label text-label-md text-text-secondary">اشتراک‌های فعال پولی</span>
+              <span class="w-8 h-8 rounded-lg bg-geo-teal-soft text-on-geo-teal-soft flex items-center justify-center">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">workspace_premium</span>
+              </span>
+            </div>
+            <span class="font-headline text-headline-md text-text-primary tabular-nums">۳۱۲</span>
+            <span class="font-body text-body-sm text-text-secondary">بیشترین سهم: پلن حرفه‌ای (۶۴٪)</span>
+          </div>
+
+          <div class="bg-surface border border-border rounded-2xl p-4 card-elevated flex flex-col gap-1.5 min-w-0">
+            <div class="flex items-center justify-between">
+              <span class="font-label text-label-md text-text-secondary">سفارش‌های خدمات اختصاصی</span>
+              <span class="w-8 h-8 rounded-lg bg-violet-soft text-on-violet-soft flex items-center justify-center">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">assignment</span>
+              </span>
+            </div>
+            <span class="font-headline text-headline-md text-text-primary tabular-nums">۱۲</span>
+            <span class="font-body text-body-sm text-on-warning-soft">۴ سفارش در انتظار بررسی اولیه</span>
+          </div>
+
+          <div class="bg-surface border border-border rounded-2xl p-4 card-elevated flex flex-col gap-1.5 min-w-0">
+            <div class="flex items-center justify-between">
+              <span class="font-label text-label-md text-text-secondary">محتوای منتشرشده ماه جاری</span>
+              <span class="w-8 h-8 rounded-lg bg-geo-teal-soft text-on-geo-teal-soft flex items-center justify-center">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">publish</span>
+              </span>
+            </div>
+            <span class="font-headline text-headline-md text-text-primary tabular-nums">۴,۸۶۰</span>
+            <span class="font-body text-body-sm text-on-geo-teal-soft">۹۸.۴٪ ارسال موفق به سایت‌ها</span>
+          </div>
+        </section>
+
+        <!-- Section Switcher Tabs -->
+        <section class="bg-surface border border-border rounded-2xl p-2 card-elevated flex flex-wrap gap-2" role="tablist" aria-label="بخش‌های پنل مدیریت">
+          <button type="button" role="tab" aria-selected="true" id="admin-tab-customers" onclick="switchAdminTab(&#39;customers&#39;)" class="admin-tab-btn px-4 py-2 rounded-xl bg-primary text-on-primary font-label text-label-md flex items-center gap-2 transition-colors">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">storefront</span>
+            <span>مشتریان و اشتراک‌ها</span>
+          </button>
+          <button type="button" role="tab" aria-selected="false" id="admin-tab-orders" onclick="switchAdminTab(&#39;orders&#39;)" class="admin-tab-btn px-4 py-2 rounded-xl bg-canvas text-text-secondary hover:text-text-primary font-label text-label-md flex items-center gap-2 transition-colors">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">receipt_long</span>
+            <span>سفارش‌ها و پرداخت‌ها</span>
+            <span class="px-2 py-0.5 rounded-full bg-warning-soft text-on-warning-soft font-label text-[11px] tabular-nums">۴ جدید</span>
+          </button>
+          <button type="button" role="tab" aria-selected="false" id="admin-tab-team" onclick="switchAdminTab(&#39;team&#39;)" class="admin-tab-btn px-4 py-2 rounded-xl bg-canvas text-text-secondary hover:text-text-primary font-label text-label-md flex items-center gap-2 transition-colors">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">manage_accounts</span>
+            <span>همکاران و سطوح دسترسی</span>
+          </button>
+          <button type="button" role="tab" aria-selected="false" id="admin-tab-reports" onclick="switchAdminTab(&#39;reports&#39;)" class="admin-tab-btn px-4 py-2 rounded-xl bg-canvas text-text-secondary hover:text-text-primary font-label text-label-md flex items-center gap-2 transition-colors">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">monitoring</span>
+            <span>گزارش مصرف و فعالیت‌ها</span>
+          </button>
+        </section>
+
+        <!-- TAB 1: Customers & Subscriptions -->
+        <section id="admin-panel-customers" class="bg-surface border border-border rounded-2xl p-4 sm:p-6 card-elevated flex flex-col gap-4 min-w-0">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="font-title text-title-lg text-text-primary">مدیریت مشتریان و پلن‌های اشتراک</h2>
+              <p class="font-body text-body-sm text-text-secondary">مشاهده وضعیت مصرف ماهانه، پلن فعال و دسترسی سریع به تنظیمات هر حساب</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="relative flex-1 sm:flex-initial">
+                <input type="search" id="customer-search" oninput="filterCustomers()" placeholder="جست‌وجوی نام برند یا دامنه..." class="w-full sm:w-56 pr-9 pl-3 py-2 rounded-xl border border-border bg-canvas text-body-sm text-text-primary focus:border-primary focus:ring-0">
+                <span class="material-symbols-outlined text-[18px] text-text-secondary absolute right-3 top-2.5" aria-hidden="true">search</span>
+              </div>
+              <select id="plan-filter" onchange="filterCustomers()" aria-label="فیلتر پلن" class="px-3 py-2 rounded-xl border border-border bg-canvas text-body-sm text-text-primary focus:border-primary focus:ring-0">
+                <option value="all">همه پلن‌ها</option>
+                <option value="سازمانی">سازمانی</option>
+                <option value="حرفه‌ای">حرفه‌ای</option>
+                <option value="شروع">شروع</option>
+                <option value="رایگان">رایگان</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Desktop Table -->
+          <div class="hidden md:block overflow-x-auto rounded-xl border border-border">
+            <table class="w-full text-right border-collapse">
+              <thead class="bg-canvas border-b border-border">
+                <tr>
+                  <th class="px-4 py-3 font-label text-label-md text-text-secondary">نام برند و دامنه</th>
+                  <th class="px-4 py-3 font-label text-label-md text-text-secondary">نوع سایت</th>
+                  <th class="px-4 py-3 font-label text-label-md text-text-secondary">پلن اشتراک</th>
+                  <th class="px-4 py-3 font-label text-label-md text-text-secondary">مصرف ماهانه</th>
+                  <th class="px-4 py-3 font-label text-label-md text-text-secondary">وضعیت</th>
+                  <th class="px-4 py-3 font-label text-label-md text-text-secondary">تاریخ تمدید</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-border bg-surface">
+                <tr class="customer-row" data-name="لپ‌تاپ‌مارکت laptopmarket.ir" data-plan="حرفه‌ای">
+                  <td class="px-4 py-3.5">
+                    <div class="font-label text-label-lg text-text-primary">فروشگاه لپ‌تاپ‌مارکت</div>
+                    <div class="font-tech text-tech-sm text-text-secondary" dir="ltr">laptopmarket.ir</div>
+                  </td>
+                  <td class="px-4 py-3.5 font-body text-body-sm text-text-secondary">فروشگاه اینترنتی</td>
+                  <td class="px-4 py-3.5"><span class="px-2.5 py-1 rounded-full bg-primary-soft text-on-primary-soft font-label text-label-sm">حرفه‌ای</span></td>
+                  <td class="px-4 py-3.5 font-body text-body-sm text-text-primary tabular-nums">۱۲۴ از ۲۵۰ محتوا</td>
+                  <td class="px-4 py-3.5"><span class="px-2.5 py-1 rounded-full bg-geo-teal-soft text-on-geo-teal-soft font-label text-label-sm">فعال</span></td>
+                  <td class="px-4 py-3.5 font-body text-body-sm text-text-secondary tabular-nums">۱۴۰۵/۱۱/۱۸</td>
+                </tr>
+                <tr class="customer-row" data-name="مجله راهنمای خرید و فناوری techguide.ir" data-plan="سازمانی">
+                  <td class="px-4 py-3.5">
+                    <div class="font-label text-label-lg text-text-primary">مجله راهنمای خرید و فناوری</div>
+                    <div class="font-tech text-tech-sm text-text-secondary" dir="ltr">techguide.ir</div>
+                  </td>
+                  <td class="px-4 py-3.5 font-body text-body-sm text-text-secondary">وبلاگ و رسانه</td>
+                  <td class="px-4 py-3.5"><span class="px-2.5 py-1 rounded-full bg-violet-soft text-on-violet-soft font-label text-label-sm">سازمانی</span></td>
+                  <td class="px-4 py-3.5 font-body text-body-sm text-text-primary tabular-nums">۴۱۰ از ۵۰۰ محتوا</td>
+                  <td class="px-4 py-3.5"><span class="px-2.5 py-1 rounded-full bg-geo-teal-soft text-on-geo-teal-soft font-label text-label-sm">فعال</span></td>
+                  <td class="px-4 py-3.5 font-body text-body-sm text-text-secondary tabular-nums">۱۴۰۵/۱۲/۰۲</td>
+                </tr>
+                <tr class="customer-row" data-name="فروشگاه آواکالا avakala.com" data-plan="رایگان">
+                  <td class="px-4 py-3.5">
+                    <div class="font-label text-label-lg text-text-primary">فروشگاه آواکالا</div>
+                    <div class="font-tech text-tech-sm text-text-secondary" dir="ltr">avakala.com</div>
+                  </td>
+                  <td class="px-4 py-3.5 font-body text-body-sm text-text-secondary">فروشگاه اینترنتی</td>
+                  <td class="px-4 py-3.5"><span class="px-2.5 py-1 rounded-full bg-canvas text-text-secondary font-label text-label-sm">رایگان</span></td>
+                  <td class="px-4 py-3.5 font-body text-body-sm text-text-primary tabular-nums">۸ از ۱۰ محتوا</td>
+                  <td class="px-4 py-3.5"><span class="px-2.5 py-1 rounded-full bg-warning-soft text-on-warning-soft font-label text-label-sm">آزمایشی</span></td>
+                  <td class="px-4 py-3.5 font-body text-body-sm text-text-secondary">—</td>
+                </tr>
+                <tr class="customer-row" data-name="کلینیک دندان‌پزشکی مهر mehrdental.ir" data-plan="شروع">
+                  <td class="px-4 py-3.5">
+                    <div class="font-label text-label-lg text-text-primary">کلینیک دندان‌پزشکی مهر</div>
+                    <div class="font-tech text-tech-sm text-text-secondary" dir="ltr">mehrdental.ir</div>
+                  </td>
+                  <td class="px-4 py-3.5 font-body text-body-sm text-text-secondary">خدمات و شرکتی</td>
+                  <td class="px-4 py-3.5"><span class="px-2.5 py-1 rounded-full bg-primary-soft text-on-primary-soft font-label text-label-sm">شروع</span></td>
+                  <td class="px-4 py-3.5 font-body text-body-sm text-text-primary tabular-nums">۲۹ از ۴۰ محتوا</td>
+                  <td class="px-4 py-3.5"><span class="px-2.5 py-1 rounded-full bg-warning-soft text-on-warning-soft font-label text-label-sm">نزدیک به تمدید</span></td>
+                  <td class="px-4 py-3.5 font-body text-body-sm text-text-secondary tabular-nums">۱۴۰۵/۱۰/۰۷</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Mobile / Tablet Card List -->
+          <div class="grid grid-cols-1 gap-3 md:hidden">
+            <div class="customer-card p-4 rounded-xl bg-canvas border border-border flex flex-col gap-2" data-name="لپ‌تاپ‌مارکت laptopmarket.ir" data-plan="حرفه‌ای">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <div class="font-label text-label-lg text-text-primary">فروشگاه لپ‌تاپ‌مارکت</div>
+                  <div class="font-tech text-tech-sm text-text-secondary" dir="ltr">laptopmarket.ir</div>
+                </div>
+                <span class="px-2.5 py-0.5 rounded-full bg-geo-teal-soft text-on-geo-teal-soft font-label text-label-sm">فعال</span>
+              </div>
+              <div class="flex items-center justify-between text-body-sm text-text-secondary pt-1 border-t border-border">
+                <span>پلن حرفه‌ای</span>
+                <span class="tabular-nums text-text-primary">۱۲۴ از ۲۵۰ محتوا</span>
+              </div>
+            </div>
+
+            <div class="customer-card p-4 rounded-xl bg-canvas border border-border flex flex-col gap-2" data-name="مجله راهنمای خرید و فناوری techguide.ir" data-plan="سازمانی">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <div class="font-label text-label-lg text-text-primary">مجله راهنمای خرید و فناوری</div>
+                  <div class="font-tech text-tech-sm text-text-secondary" dir="ltr">techguide.ir</div>
+                </div>
+                <span class="px-2.5 py-0.5 rounded-full bg-geo-teal-soft text-on-geo-teal-soft font-label text-label-sm">فعال</span>
+              </div>
+              <div class="flex items-center justify-between text-body-sm text-text-secondary pt-1 border-t border-border">
+                <span>پلن سازمانی</span>
+                <span class="tabular-nums text-text-primary">۴۱۰ از ۵۰۰ محتوا</span>
+              </div>
+            </div>
+
+            <div class="customer-card p-4 rounded-xl bg-canvas border border-border flex flex-col gap-2" data-name="فروشگاه آواکالا avakala.com" data-plan="رایگان">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <div class="font-label text-label-lg text-text-primary">فروشگاه آواکالا</div>
+                  <div class="font-tech text-tech-sm text-text-secondary" dir="ltr">avakala.com</div>
+                </div>
+                <span class="px-2.5 py-0.5 rounded-full bg-warning-soft text-on-warning-soft font-label text-label-sm">آزمایشی</span>
+              </div>
+              <div class="flex items-center justify-between text-body-sm text-text-secondary pt-1 border-t border-border">
+                <span>پلن رایگان</span>
+                <span class="tabular-nums text-text-primary">۸ از ۱۰ محتوا</span>
+              </div>
+            </div>
+
+            <div class="customer-card p-4 rounded-xl bg-canvas border border-border flex flex-col gap-2" data-name="کلینیک دندان‌پزشکی مهر mehrdental.ir" data-plan="شروع">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <div class="font-label text-label-lg text-text-primary">کلینیک دندان‌پزشکی مهر</div>
+                  <div class="font-tech text-tech-sm text-text-secondary" dir="ltr">mehrdental.ir</div>
+                </div>
+                <span class="px-2.5 py-0.5 rounded-full bg-warning-soft text-on-warning-soft font-label text-label-sm">نزدیک به تمدید</span>
+              </div>
+              <div class="flex items-center justify-between text-body-sm text-text-secondary pt-1 border-t border-border">
+                <span>پلن شروع</span>
+                <span class="tabular-nums text-text-primary">۲۹ از ۴۰ محتوا</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 2: Orders & Payments -->
+        <section id="admin-panel-orders" hidden class="bg-surface border border-border rounded-2xl p-4 sm:p-6 card-elevated flex flex-col gap-4 min-w-0">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="font-title text-title-lg text-text-primary">سفارش‌های خدمات اختصاصی و پرداخت‌ها</h2>
+              <p class="font-body text-body-sm text-text-secondary">درخواست‌های ثبت‌شده از صفحه خدمات اختصاصی به‌صورت خودکار در این فهرست قرار می‌گیرند.</p>
+            </div>
+            <a href="../services/CustomServicesOrder.html" class="px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-on-primary font-label text-label-md transition-colors">ثبت سفارش جدید</a>
+          </div>
+
+          <div class="grid grid-cols-1 gap-3">
+            <div class="p-4 rounded-xl bg-canvas border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="flex flex-col gap-1 min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="font-tech text-tech-sm text-primary font-semibold" dir="ltr">GSX-1405-88</span>
+                  <span class="font-label text-label-lg text-text-primary">طراحی سایت اختصاصی + سئو کامل</span>
+                  <span class="px-2.5 py-0.5 rounded-full bg-warning-soft text-on-warning-soft font-label text-label-sm">در انتظار بررسی</span>
+                </div>
+                <span class="font-body text-body-sm text-text-secondary">مشتری: فروشگاه لپ‌تاپ‌مارکت · زمان‌بندی: ۴ هفته · بودجه: ۱۰۰ تا ۱۸۰ میلیون تومان</span>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <button type="button" onclick="this.textContent=&#39;تایید شد&#39;; this.className=&#39;px-3 py-1.5 rounded-lg bg-geo-teal-soft text-on-geo-teal-soft font-label text-label-sm&#39;" class="px-3 py-1.5 rounded-lg bg-primary hover:bg-primary-hover text-on-primary font-label text-label-sm transition-colors">تایید و ارسال پیش‌فاکتور</button>
+              </div>
+            </div>
+
+            <div class="p-4 rounded-xl bg-canvas border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="flex flex-col gap-1 min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="font-tech text-tech-sm text-primary font-semibold" dir="ltr">GSX-1405-84</span>
+                  <span class="font-label text-label-lg text-text-primary">راه‌اندازی وبلاگ و مجله تخصصی سئو‌شده</span>
+                  <span class="px-2.5 py-0.5 rounded-full bg-geo-teal-soft text-on-geo-teal-soft font-label text-label-sm">تایید شده — در حال اجرا</span>
+                </div>
+                <span class="font-body text-body-sm text-text-secondary">مشتری: مجله راهنمای خرید و فناوری · زمان‌بندی: ۳ هفته · مبلغ: ۶۵ میلیون تومان (پرداخت مرحله اول انجام شد)</span>
+              </div>
+              <span class="px-3 py-1.5 rounded-lg bg-surface border border-border text-text-secondary font-label text-label-sm shrink-0">تحویل: ۱۰ بهمن</span>
+            </div>
+
+            <div class="p-4 rounded-xl bg-canvas border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="flex flex-col gap-1 min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="font-tech text-tech-sm text-primary font-semibold" dir="ltr">GSX-1405-79</span>
+                  <span class="font-label text-label-lg text-text-primary">اتصال رابط برنامه‌نویسی (API) و کانال‌های فروش</span>
+                  <span class="px-2.5 py-0.5 rounded-full bg-geo-teal-soft text-on-geo-teal-soft font-label text-label-sm">تکمیل و تحویل‌شده</span>
+                </div>
+                <span class="font-body text-body-sm text-text-secondary">مشتری: فروشگاه آواکالا · اتصال به ترب، باسلام و ووکامرس · مبلغ: ۷۲ میلیون تومان</span>
+              </div>
+              <span class="px-3 py-1.5 rounded-lg bg-geo-teal-soft text-on-geo-teal-soft font-label text-label-sm shrink-0">تسویه کامل</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 3: Team & Access Levels -->
+        <section id="admin-panel-team" hidden class="bg-surface border border-border rounded-2xl p-4 sm:p-6 card-elevated flex flex-col gap-4 min-w-0">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="font-title text-title-lg text-text-primary">همکاران و سطوح دسترسی</h2>
+              <p class="font-body text-body-sm text-text-secondary">تعیین نقش مدیران، کارشناسان سئو و پشتیبان‌ها در مدیریت مشتریان و تایید محتوا</p>
+            </div>
+            <button type="button" class="px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-on-primary font-label text-label-md flex items-center gap-1.5 transition-colors">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">person_add</span>
+              <span>افزودن همکار</span>
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div class="p-4 rounded-xl bg-canvas border border-border flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3 min-w-0">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrB5RJDWPhTUNJoJX7JgRtiGKBahQjY3NJgpS9k2uCt7D71kbHHkezcoV1xuW7jI86VXkhkr21jQS70BND33qVQa2zkHaA6MO0UVlQG7F1-jXp0z_V0Ccs05RN2ZPMt9_WexVpive-oNYlPuHzNpupYtUiXNYJvvSpdASqXzb5LoxNou2ujEfUVRLn3y-NYRM8lAyVuZO2GjFqKMZ7OOQBOrUnUQ_5avma5xeaAAJOrdSgz8WVI" alt="علی محمدی" class="w-10 h-10 rounded-full object-cover border border-border shrink-0" data-stitch-original-src="eb0385014781893b===../../images/avatar_ali.jpg">
+                <div class="min-w-0">
+                  <div class="font-label text-label-lg text-text-primary truncate">علی محمدی</div>
+                  <div class="font-body text-body-sm text-text-secondary truncate">مدیر کل پلتفرم · دسترسی کامل</div>
+                </div>
+              </div>
+              <span class="px-2.5 py-1 rounded-full bg-primary-soft text-on-primary-soft font-label text-label-sm shrink-0">مدیر کل</span>
+            </div>
+
+            <div class="p-4 rounded-xl bg-canvas border border-border flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-10 h-10 rounded-full bg-geo-teal-soft text-on-geo-teal-soft flex items-center justify-center font-headline font-bold shrink-0">س‌ر</div>
+                <div class="min-w-0">
+                  <div class="font-label text-label-lg text-text-primary truncate">سارا رضایی</div>
+                  <div class="font-body text-body-sm text-text-secondary truncate">کارشناس ارشد سئو · بررسی سفارش‌ها و پوشه‌ها</div>
+                </div>
+              </div>
+              <span class="px-2.5 py-1 rounded-full bg-geo-teal-soft text-on-geo-teal-soft font-label text-label-sm shrink-0">سئو و محتوا</span>
+            </div>
+
+            <div class="p-4 rounded-xl bg-canvas border border-border flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-10 h-10 rounded-full bg-violet-soft text-on-violet-soft flex items-center justify-center font-headline font-bold shrink-0">ا‌ک</div>
+                <div class="min-w-0">
+                  <div class="font-label text-label-lg text-text-primary truncate">امیرحسین کریمی</div>
+                  <div class="font-body text-body-sm text-text-secondary truncate">مدیر فنی · اتصال سایت‌ها و رابط برنامه‌نویسی (API)</div>
+                </div>
+              </div>
+              <span class="px-2.5 py-1 rounded-full bg-violet-soft text-on-violet-soft font-label text-label-sm shrink-0">فنی و اتصال</span>
+            </div>
+
+            <div class="p-4 rounded-xl bg-canvas border border-border flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-10 h-10 rounded-full bg-warning-soft text-on-warning-soft flex items-center justify-center font-headline font-bold shrink-0">ن‌ا</div>
+                <div class="min-w-0">
+                  <div class="font-label text-label-lg text-text-primary truncate">نگار احمدی</div>
+                  <div class="font-body text-body-sm text-text-secondary truncate">پشتیبان مشتریان · مدیریت تیکت‌ها و اشتراک‌ها</div>
+                </div>
+              </div>
+              <span class="px-2.5 py-1 rounded-full bg-warning-soft text-on-warning-soft font-label text-label-sm shrink-0">پشتیبانی</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 4: Usage Reports & Activity -->
+        <section id="admin-panel-reports" hidden class="bg-surface border border-border rounded-2xl p-4 sm:p-6 card-elevated flex flex-col gap-5 min-w-0">
+          <div>
+            <h2 class="font-title text-title-lg text-text-primary">گزارش مصرف و رخدادهای اخیر</h2>
+            <p class="font-body text-body-sm text-text-secondary">خلاصه عملکرد تولید محتوا، انتشار خودکار و رویدادهای مهم حساب‌ها</p>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="p-4 rounded-xl bg-canvas border border-border flex flex-col gap-1">
+              <span class="font-label text-label-md text-text-secondary">انتشار در وردپرس و ووکامرس</span>
+              <span class="font-headline text-headline-md text-text-primary tabular-nums">۳,۴۲۰ صفحه</span>
+              <span class="font-body text-body-sm text-on-geo-teal-soft">۷۰٪ از کل خروجی ماه</span>
+            </div>
+            <div class="p-4 rounded-xl bg-canvas border border-border flex flex-col gap-1">
+              <span class="font-label text-label-md text-text-secondary">ارسال به شبکه‌ها و پیام‌رسان‌ها</span>
+              <span class="font-headline text-headline-md text-text-primary tabular-nums">۱,۴۴۰ پست</span>
+              <span class="font-body text-body-sm text-text-secondary">اینستاگرام، بله، ایتا و روبیکا</span>
+            </div>
+            <div class="p-4 rounded-xl bg-canvas border border-border flex flex-col gap-1">
+              <span class="font-label text-label-md text-text-secondary">میانگین امتیاز کیفیت سئو</span>
+              <span class="font-headline text-headline-md text-primary tabular-nums">۹۱ از ۱۰۰</span>
+              <span class="font-body text-body-sm text-on-geo-teal-soft">افزایش ۶ امتیازی نسبت به ماه قبل</span>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-2.5">
+            <h3 class="font-label text-label-lg text-text-primary">آخرین فعالیت‌های ثبت‌شده</h3>
+            <div class="p-3.5 rounded-xl bg-canvas border border-border flex flex-wrap items-center justify-between gap-2">
+              <span class="font-body text-body-sm text-text-primary">همگام‌سازی سرچ کنسول گوگل (Google Search Console) برای فروشگاه لپ‌تاپ‌مارکت</span>
+              <span class="font-body text-body-sm text-text-secondary">۱۵ دقیقه پیش</span>
+            </div>
+            <div class="p-3.5 rounded-xl bg-canvas border border-border flex flex-wrap items-center justify-between gap-2">
+              <span class="font-body text-body-sm text-text-primary">انتشار خودکار ۱۴ مقاله خوشه «لپ‌تاپ دانشجویی» روی وردپرس با موفقیت انجام شد</span>
+              <span class="font-body text-body-sm text-text-secondary">۲ ساعت پیش</span>
+            </div>
+            <div class="p-3.5 rounded-xl bg-canvas border border-border flex flex-wrap items-center justify-between gap-2">
+              <span class="font-body text-body-sm text-text-primary">ثبت سفارش خدمات اختصاصی جدید (طراحی سایت + سئو کامل) توسط لپ‌تاپ‌مارکت</span>
+              <span class="font-body text-body-sm text-text-secondary">دیروز، ۱۶:۴۰</span>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- Mobile Bottom Tab Navigation Bar (<lg) -->
+  <nav class="fixed bottom-0 inset-x-0 z-30 bg-surface/95 backdrop-blur-md border-t border-border lg:hidden" aria-label="ناوبری موبایل">
+    <div class="grid grid-cols-5 h-16">
+      <button type="button" onclick="switchAdminTab(&#39;customers&#39;)" class="flex flex-col items-center justify-center gap-0.5 text-primary">
+        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">storefront</span>
+        <span class="font-label text-[11px]">مشتریان</span>
+      </button>
+      <button type="button" onclick="switchAdminTab(&#39;orders&#39;)" class="flex flex-col items-center justify-center gap-0.5 text-text-secondary">
+        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">receipt_long</span>
+        <span class="font-label text-[11px]">سفارش‌ها</span>
+      </button>
+      <button type="button" onclick="switchAdminTab(&#39;team&#39;)" class="flex flex-col items-center justify-center gap-0.5 text-text-secondary">
+        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">manage_accounts</span>
+        <span class="font-label text-[11px]">همکاران</span>
+      </button>
+      <button type="button" onclick="switchAdminTab(&#39;reports&#39;)" class="flex flex-col items-center justify-center gap-0.5 text-text-secondary">
+        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">monitoring</span>
+        <span class="font-label text-[11px]">گزارش‌ها</span>
+      </button>
+      <button type="button" onclick="toggleSidebar(true)" class="flex flex-col items-center justify-center gap-0.5 text-text-secondary">
+        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">menu</span>
+        <span class="font-label text-[11px]">منو</span>
+      </button>
+    </div>
+  </nav>
+
+  <script>
+    function toggleSidebar(open) {
+      const sidebar = document.getElementById('app-sidebar');
+      const backdrop = document.getElementById('sidebar-backdrop');
+      if (open) {
+        sidebar.classList.remove('translate-x-full');
+        backdrop.classList.remove('hidden');
+      } else {
+        sidebar.classList.add('translate-x-full');
+        backdrop.classList.add('hidden');
+      }
+    }
+
+    function switchAdminTab(tab) {
+      const tabs = ['customers', 'orders', 'team', 'reports'];
+      tabs.forEach(t => {
+        const panel = document.getElementById('admin-panel-' + t);
+        const btn = document.getElementById('admin-tab-' + t);
+        const active = t === tab;
+        if (active) {
+          panel.removeAttribute('hidden');
+          btn.setAttribute('aria-selected', 'true');
+          btn.className = 'admin-tab-btn px-4 py-2 rounded-xl bg-primary text-on-primary font-label text-label-md flex items-center gap-2 transition-colors';
+        } else {
+          panel.setAttribute('hidden', '');
+          btn.setAttribute('aria-selected', 'false');
+          btn.className = 'admin-tab-btn px-4 py-2 rounded-xl bg-[#EEF2F9] text-text-secondary hover:text-text-primary font-label text-label-md flex items-center gap-2 transition-colors';
+        }
+      });
+    }
+
+    function filterCustomers() {
+      const q = (document.getElementById('customer-search').value || '').trim().toLowerCase();
+      const plan = document.getElementById('plan-filter').value;
+      document.querySelectorAll('.customer-row, .customer-card').forEach(el => {
+        const name = (el.dataset.name || '').toLowerCase();
+        const itemPlan = el.dataset.plan || '';
+        const matchQ = !q || name.includes(q);
+        const matchPlan = plan === 'all' || itemPlan === plan;
+        el.style.display = (matchQ && matchPlan) ? '' : 'none';
+      });
+    }
+  </script>
+
+
+</body></html>

@@ -1,0 +1,1444 @@
+'use client';
+
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { DEMO_ADMIN_USER, INITIAL_SEED_STATE } from '@/data/seed';
+import type {
+  AccountingInvoice,
+  AdminCustomer,
+  AiSearchSettings,
+  AppState,
+  AuthUser,
+  BlogPost,
+  BrandBook,
+  CartPlanItem,
+  CartServiceItem,
+  CrmInteraction,
+  KeywordItem,
+  ProjectId,
+  PublishChannelId,
+  PublishSettings,
+  QueueItem,
+  ResearchSource,
+  ServiceOrder,
+  SiteType,
+  StudioDocument,
+  TeamMember,
+  ToastMessage,
+  TopicFolder,
+  TopicItem,
+  TopicPromptPack,
+} from '@/types';
+import { formatJalaliKey, getCurrentTehranTimeText, getTodayJalaliTehran } from '@/utils/jalali';
+
+const STORAGE_KEY = 'geoseox_nextjs_proto_v2';
+
+function makeId(prefix: string): string {
+  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+function makeInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'ک';
+  if (parts.length === 1) return parts[0].slice(0, 2);
+  return `${parts[0][0]}‌${parts[1][0]}`;
+}
+
+export interface AppContextValue {
+  state: AppState;
+  hydrated: boolean;
+  toasts: ToastMessage[];
+  notify: (text: string, tone?: ToastMessage['tone']) => void;
+  dismissToast: (id: string) => void;
+  resetDemoData: () => void;
+
+  // Auth simulation
+  login: (email: string, fullName?: string) => void;
+  register: (fullName: string, email: string) => void;
+  loginDemo: () => void;
+  logout: () => void;
+
+  // Project & Setup (Steps 1 & 2)
+  switchProject: (projectId: ProjectId) => void;
+  updateSiteType: (siteType: SiteType) => void;
+  updateBrandBook: (brandBook: BrandBook) => void;
+
+  // Keywords & GSC (Step 3)
+  addKeyword: (item: Omit<KeywordItem, 'id'>) => void;
+  addKeywordsBulk: (items: Array<Omit<KeywordItem, 'id'>>) => void;
+  updateKeyword: (id: string, patch: Partial<Omit<KeywordItem, 'id'>>) => void;
+  deleteKeyword: (id: string) => void;
+  toggleKeywordSelect: (id: string) => void;
+  syncSearchConsole: () => void;
+
+  // Folders & Clusters (Step 4)
+  addFolder: (folder: Omit<TopicFolder, 'id' | 'items'>) => void;
+  updateFolder: (id: string, patch: Partial<Omit<TopicFolder, 'id' | 'items'>>) => void;
+  deleteFolder: (id: string) => void;
+  addTopicItem: (folderId: string, item: Omit<TopicItem, 'id'>) => void;
+  updateTopicItem: (folderId: string, itemId: string, patch: Partial<Omit<TopicItem, 'id'>>) => void;
+  deleteTopicItem: (folderId: string, itemId: string) => void;
+  addSuggestedFolders: (folders: TopicFolder[]) => void;
+
+  // Studio (Step 5)
+  updateStudioDoc: (patch: Partial<StudioDocument>) => void;
+  loadTopicIntoStudio: (
+    title: string,
+    folderPath?: string,
+    promptPack?: TopicPromptPack,
+    researchSource?: ResearchSource
+  ) => void;
+  saveStudioToQueue: (scheduledDateJalali?: string, scheduledTime?: string) => void;
+  publishStudioNow: () => void;
+
+  // Publishing (Step 6)
+  updatePublishSettings: (patch: Partial<PublishSettings>) => void;
+  toggleChannelConnection: (channelId: PublishChannelId) => void;
+  addQueueItem: (item: Omit<QueueItem, 'id'>) => void;
+  enqueueBatchItems: (items: Array<Omit<QueueItem, 'id'>>) => void;
+  updateQueueItem: (id: string, patch: Partial<Omit<QueueItem, 'id'>>) => void;
+  deleteQueueItem: (id: string) => void;
+  runQueueNow: () => void;
+  retryQueueItem: (id: string) => void;
+  saveQueueFeedback: (id: string, feedbackNote: string) => void;
+
+  // Cart & Checkout (subscription plans only)
+  setCartPlan: (plan: CartPlanItem | null) => void;
+  addCartService: (service: CartServiceItem) => void;
+  removeCartService: (serviceId: string) => void;
+  clearCart: () => void;
+  checkoutCart: (contact: {
+    brandName: string;
+    siteUrl: string;
+    phone: string;
+    email: string;
+    notes: string;
+    dueDateJalali: string;
+  }) => ServiceOrder | null;
+
+  // Services & Orders
+  addOrder: (
+    order: Omit<ServiceOrder, 'id' | 'code' | 'status' | 'deliveryLabel' | 'createdAtJalali'>
+  ) => ServiceOrder;
+  updateOrder: (id: string, patch: Partial<Omit<ServiceOrder, 'id'>>) => void;
+  deleteOrder: (id: string) => void;
+  approveOrder: (id: string) => void;
+
+  // Admin Customers
+  addCustomer: (customer: Omit<AdminCustomer, 'id'>) => void;
+  updateCustomer: (id: string, patch: Partial<Omit<AdminCustomer, 'id'>>) => void;
+  deleteCustomer: (id: string) => void;
+
+  // Admin Team
+  addTeamMember: (member: Omit<TeamMember, 'id' | 'initials'>) => void;
+  updateTeamMember: (
+    id: string,
+    patch: Partial<Omit<TeamMember, 'id'>>
+  ) => { ok: boolean; error?: string };
+  deleteTeamMember: (id: string) => { ok: boolean; error?: string };
+
+  // CRM Interactions & Accounting Invoices
+  addCrmInteraction: (item: Omit<CrmInteraction, 'id'>) => void;
+  deleteCrmInteraction: (id: string) => void;
+  addInvoice: (item: Omit<AccountingInvoice, 'id'>) => void;
+  updateInvoice: (id: string, patch: Partial<Omit<AccountingInvoice, 'id'>>) => void;
+  deleteInvoice: (id: string) => void;
+
+  // Dynamic Blog CRUD
+  addBlogPost: (post: BlogPost) => void;
+  updateBlogPost: (slug: string, patch: Partial<BlogPost>) => void;
+  deleteBlogPost: (slug: string) => void;
+
+  // AI & Search Settings
+  updateAiSettings: (patch: Partial<AiSearchSettings>) => void;
+}
+
+export const LAST_ADMIN_ERROR = 'حداقل یک مدیر کل فعال باید در سیستم باقی بماند.';
+
+const AppContext = createContext<AppContextValue | null>(null);
+
+export function AppProvider({ children }: { children: React.ReactNode }) {
+  const [state, setState] = useState<AppState>(INITIAL_SEED_STATE);
+  const [hydrated, setHydrated] = useState(false);
+  const [toasts, setToasts] = useState<ToastMessage[]>([]);
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<AppState>;
+        setState((prev) => ({
+          ...prev,
+          ...parsed,
+          projects: {
+            laptopmarket: {
+              ...prev.projects.laptopmarket,
+              ...(parsed.projects?.laptopmarket ?? {}),
+            },
+            techguide: {
+              ...prev.projects.techguide,
+              ...(parsed.projects?.techguide ?? {}),
+            },
+          },
+          brandBooks: { ...prev.brandBooks, ...(parsed.brandBooks ?? {}) },
+          studioDoc: {
+            ...prev.studioDoc,
+            ...(parsed.studioDoc ?? {}),
+          },
+          publishSettings: {
+            ...prev.publishSettings,
+            ...(parsed.publishSettings ?? {}),
+            channels: parsed.publishSettings?.channels ?? prev.publishSettings.channels,
+          },
+          cart: {
+            plan: parsed.cart?.plan ?? prev.cart.plan,
+            // Shopping cart is strictly reserved for subscription plans
+            services: [],
+          },
+          crmInteractions: parsed.crmInteractions ?? prev.crmInteractions,
+          invoices: parsed.invoices ?? prev.invoices,
+          blogPosts:
+            parsed.blogPosts && parsed.blogPosts.length > 0
+              ? parsed.blogPosts
+              : prev.blogPosts,
+          aiSettings: {
+            ...prev.aiSettings,
+            ...(parsed.aiSettings ?? {}),
+            providers: parsed.aiSettings?.providers?.length
+              ? parsed.aiSettings.providers
+              : prev.aiSettings.providers,
+          },
+        }));
+      }
+    } catch {
+      // Ignore corrupt storage entries and fall back to seed
+    } finally {
+      setHydrated(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [state, hydrated]);
+
+  const dismissToast = useCallback((id: string) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  const notify = useCallback((text: string, tone: ToastMessage['tone'] = 'success') => {
+    const id = makeId('toast');
+    setToasts((prev) => [...prev.slice(-2), { id, text, tone }]);
+    window.setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 3400);
+  }, []);
+
+  const pushActivity = useCallback((prev: AppState, text: string) => {
+    const todayKey = formatJalaliKey(getTodayJalaliTehran());
+    return [
+      {
+        id: makeId('act'),
+        text,
+        timeAgo: 'همین لحظه',
+        createdAtJalali: todayKey,
+      },
+      ...prev.activities.slice(0, 11),
+    ];
+  }, []);
+
+  const resetDemoData = useCallback(() => {
+    setState(INITIAL_SEED_STATE);
+    try {
+      window.localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+    notify('داده‌های نمونه با موفقیت بازنشانی شدند.', 'info');
+  }, [notify]);
+
+  // Auth
+  const login = useCallback(
+    (email: string, fullName?: string) => {
+      const normalizedEmail = email.trim().toLowerCase();
+      const matchedAdmin = state.team.find(
+        (tm) =>
+          tm.email.trim().toLowerCase() === normalizedEmail &&
+          tm.accessLevel === 'مدیر کل' &&
+          tm.isActive
+      );
+      const user: AuthUser = {
+        id: makeId('usr'),
+        fullName:
+          fullName?.trim() ||
+          matchedAdmin?.name ||
+          email.split('@')[0] ||
+          'کاربر جئوسئوایکس',
+        email: email.trim(),
+        role: matchedAdmin ? 'ADMIN' : 'USER',
+      };
+      setState((prev) => ({
+        ...prev,
+        authUser: user,
+        activities: pushActivity(prev, `ورود کاربر «${user.fullName}» به فضای کاری.`),
+      }));
+      notify(`خوش آمدید، ${user.fullName}.`);
+    },
+    [notify, pushActivity, state.team]
+  );
+
+  const register = useCallback(
+    (fullName: string, email: string) => {
+      const user: AuthUser = {
+        id: makeId('usr'),
+        fullName: fullName.trim(),
+        email: email.trim(),
+        role: 'USER',
+      };
+      setState((prev) => ({
+        ...prev,
+        authUser: user,
+        activities: pushActivity(prev, `ثبت‌نام حساب جدید برای «${user.fullName}».`),
+      }));
+      notify('حساب کاربری شما با موفقیت ساخته شد.');
+    },
+    [notify, pushActivity]
+  );
+
+  const loginDemo = useCallback(() => {
+    setState((prev) => ({
+      ...prev,
+      authUser: DEMO_ADMIN_USER,
+    }));
+    notify('ورود با حساب دمو مدیر کل (علی محمدی) انجام شد.');
+  }, [notify]);
+
+  const logout = useCallback(() => {
+    setState((prev) => ({ ...prev, authUser: null }));
+    notify('از حساب کاربری خارج شدید.', 'info');
+  }, [notify]);
+
+  // Project & Setup
+  const switchProject = useCallback(
+    (projectId: ProjectId) => {
+      setState((prev) => ({ ...prev, activeProjectId: projectId }));
+      const targetName =
+        projectId === 'laptopmarket' ? 'لپ‌تاپ‌مارکت' : 'مجله راهنمای خرید فناوری';
+      notify(`پروژه فعال به «${targetName}» تغییر یافت.`, 'info');
+    },
+    [notify]
+  );
+
+  const updateSiteType = useCallback(
+    (siteType: SiteType) => {
+      setState((prev) => {
+        const pid = prev.activeProjectId;
+        return {
+          ...prev,
+          projects: {
+            ...prev.projects,
+            [pid]: { ...prev.projects[pid], siteType },
+          },
+          activities: pushActivity(prev, `تغییر نوع سایت پروژه به «${siteType}».`),
+        };
+      });
+      notify(`نوع سایت به «${siteType}» به‌روزرسانی شد.`);
+    },
+    [notify, pushActivity]
+  );
+
+  const updateBrandBook = useCallback(
+    (brandBook: BrandBook) => {
+      setState((prev) => {
+        const pid = prev.activeProjectId;
+        return {
+          ...prev,
+          brandBooks: {
+            ...prev.brandBooks,
+            [pid]: brandBook,
+          },
+          activities: pushActivity(prev, `ذخیره تغییرات کتابچه برند «${prev.projects[pid].name}».`),
+        };
+      });
+      notify('کتابچه برند با موفقیت ذخیره شد.');
+    },
+    [notify, pushActivity]
+  );
+
+  // Keywords CRUD
+  const addKeyword = useCallback(
+    (item: Omit<KeywordItem, 'id'>) => {
+      const next: KeywordItem = { ...item, id: makeId('kw') };
+      setState((prev) => ({
+        ...prev,
+        keywords: [next, ...prev.keywords],
+        activities: pushActivity(prev, `افزودن کلیدواژه جدید «${item.keyword}».`),
+      }));
+      notify('کلیدواژه جدید با موفقیت افزوده شد.');
+    },
+    [notify, pushActivity]
+  );
+
+  const updateKeyword = useCallback(
+    (id: string, patch: Partial<Omit<KeywordItem, 'id'>>) => {
+      setState((prev) => ({
+        ...prev,
+        keywords: prev.keywords.map((kw) => (kw.id === id ? { ...kw, ...patch } : kw)),
+      }));
+      notify('اطلاعات کلیدواژه ویرایش شد.');
+    },
+    [notify]
+  );
+
+  const deleteKeyword = useCallback(
+    (id: string) => {
+      setState((prev) => {
+        const target = prev.keywords.find((kw) => kw.id === id);
+        return {
+          ...prev,
+          keywords: prev.keywords.filter((kw) => kw.id !== id),
+          activities: target
+            ? pushActivity(prev, `حذف کلیدواژه «${target.keyword}».`)
+            : prev.activities,
+        };
+      });
+      notify('کلیدواژه با موفقیت حذف شد.', 'info');
+    },
+    [notify, pushActivity]
+  );
+
+  const toggleKeywordSelect = useCallback((id: string) => {
+    setState((prev) => ({
+      ...prev,
+      keywords: prev.keywords.map((kw) =>
+        kw.id === id ? { ...kw, selected: !kw.selected } : kw
+      ),
+    }));
+  }, []);
+
+  const syncSearchConsole = useCallback(() => {
+    const syncText = getCurrentTehranTimeText();
+    setState((prev) => ({
+      ...prev,
+      lastSyncTime: syncText,
+      activities: pushActivity(
+        prev,
+        `همگام‌سازی سرچ کنسول گوگل برای «${prev.projects[prev.activeProjectId].name}».`
+      ),
+    }));
+    notify('داده‌های سرچ کنسول گوگل با موفقیت همگام‌سازی شد.');
+  }, [notify, pushActivity]);
+
+  // Folders & Topic Clusters CRUD
+  const addFolder = useCallback(
+    (folder: Omit<TopicFolder, 'id' | 'items'>) => {
+      const next: TopicFolder = { ...folder, id: makeId('fld'), items: [] };
+      setState((prev) => ({
+        ...prev,
+        folders: [next, ...prev.folders],
+        activities: pushActivity(prev, `ایجاد پوشه موضوعی جدید «${folder.title}».`),
+      }));
+      notify('پوشه موضوعی جدید ایجاد شد.');
+    },
+    [notify, pushActivity]
+  );
+
+  const updateFolder = useCallback(
+    (id: string, patch: Partial<Omit<TopicFolder, 'id' | 'items'>>) => {
+      setState((prev) => ({
+        ...prev,
+        folders: prev.folders.map((f) => (f.id === id ? { ...f, ...patch } : f)),
+      }));
+      notify('پوشه موضوعی با موفقیت ویرایش شد.');
+    },
+    [notify]
+  );
+
+  const deleteFolder = useCallback(
+    (id: string) => {
+      setState((prev) => {
+        const target = prev.folders.find((f) => f.id === id);
+        return {
+          ...prev,
+          folders: prev.folders.filter((f) => f.id !== id),
+          activities: target
+            ? pushActivity(prev, `حذف پوشه موضوعی «${target.title}».`)
+            : prev.activities,
+        };
+      });
+      notify('پوشه موضوعی حذف شد.', 'info');
+    },
+    [notify, pushActivity]
+  );
+
+  const addTopicItem = useCallback(
+    (folderId: string, item: Omit<TopicItem, 'id'>) => {
+      const next: TopicItem = { ...item, id: makeId('top') };
+      setState((prev) => ({
+        ...prev,
+        folders: prev.folders.map((f) =>
+          f.id === folderId
+            ? {
+                ...f,
+                pagesCount: f.pagesCount + 1,
+                items: [next, ...f.items],
+              }
+            : f
+        ),
+        activities: pushActivity(prev, `افزودن عنوان «${item.title}» به درخت موضوعی.`),
+      }));
+      notify('عنوان جدید به پوشه افزوده شد.');
+    },
+    [notify, pushActivity]
+  );
+
+  const updateTopicItem = useCallback(
+    (folderId: string, itemId: string, patch: Partial<Omit<TopicItem, 'id'>>) => {
+      setState((prev) => ({
+        ...prev,
+        folders: prev.folders.map((f) =>
+          f.id === folderId
+            ? {
+                ...f,
+                items: f.items.map((it) => (it.id === itemId ? { ...it, ...patch } : it)),
+              }
+            : f
+        ),
+      }));
+      notify('عنوان خوشه به‌روزرسانی شد.');
+    },
+    [notify]
+  );
+
+  const deleteTopicItem = useCallback(
+    (folderId: string, itemId: string) => {
+      setState((prev) => ({
+        ...prev,
+        folders: prev.folders.map((f) =>
+          f.id === folderId
+            ? {
+                ...f,
+                pagesCount: Math.max(0, f.pagesCount - 1),
+                items: f.items.filter((it) => it.id !== itemId),
+              }
+            : f
+        ),
+      }));
+      notify('عنوان از پوشه حذف شد.', 'info');
+    },
+    [notify]
+  );
+
+  // Studio
+  const updateStudioDoc = useCallback((patch: Partial<StudioDocument>) => {
+    setState((prev) => ({
+      ...prev,
+      studioDoc: {
+        ...prev.studioDoc,
+        ...patch,
+        lastSavedText: 'همین لحظه ذخیره شد',
+      },
+    }));
+  }, []);
+
+  const loadTopicIntoStudio = useCallback(
+    (
+      title: string,
+      folderPath?: string,
+      promptPack?: TopicPromptPack,
+      researchSource?: ResearchSource
+    ) => {
+      setState((prev) => ({
+        ...prev,
+        studioDoc: {
+          ...prev.studioDoc,
+          id: makeId('doc'),
+          title,
+          folderPath: folderPath || prev.studioDoc.folderPath,
+          researchSource: researchSource ?? prev.studioDoc.researchSource ?? 'perplexity',
+          articlePrompt: promptPack?.articlePrompt ?? prev.studioDoc.articlePrompt,
+          imagePrompt: promptPack?.featuredImagePrompt ?? prev.studioDoc.imagePrompt,
+          inlineImagePrompts:
+            promptPack?.inlineImagePrompts ?? prev.studioDoc.inlineImagePrompts ?? [],
+          metaTitle: promptPack?.metaTitle || title,
+          metaDescription: promptPack?.metaDescription || prev.studioDoc.metaDescription,
+          slug: promptPack?.slug || prev.studioDoc.slug,
+          directAnswer: promptPack?.directAnswer || prev.studioDoc.directAnswer,
+          hasSchema: promptPack?.schemaEnabled ?? prev.studioDoc.hasSchema,
+          promptsApproved: promptPack?.approved ?? false,
+          generatedFlags: {
+            article: false,
+            cover: false,
+            inlineImages: false,
+            seoLlms: false,
+          },
+          inlineImages: [],
+          lastSavedText: promptPack?.approved
+            ? 'پرامپت‌های تأییدشده بارگذاری شد'
+            : 'بارگذاری‌شده از درخت موضوعی',
+        },
+      }));
+      notify(`موضوع و پرامپت‌های «${title}» در استودیو بارگذاری شد.`, 'info');
+    },
+    [notify]
+  );
+
+  const saveStudioToQueue = useCallback(
+    (scheduledDateJalali?: string, scheduledTime?: string) => {
+      const todayKey = scheduledDateJalali || formatJalaliKey(getTodayJalaliTehran());
+      setState((prev) => {
+        const nextItem: QueueItem = {
+          id: makeId('q'),
+          title: prev.studioDoc.title,
+          channelId: prev.publishSettings.connectionType,
+          platform:
+            prev.publishSettings.connectionType === 'wordpress'
+              ? 'وردپرس و ووکامرس'
+              : 'درگاه اتصال اختصاصی',
+          scheduledDateJalali: todayKey,
+          scheduledTime: scheduledTime || prev.publishSettings.scheduleSlots[0] || '20:00',
+          status: 'ready',
+          attempts: 0,
+          maxAttempts: 3,
+          note: 'افزوده‌شده از استودیوی تولید محتوا',
+        };
+        return {
+          ...prev,
+          queue: [nextItem, ...prev.queue],
+          activities: pushActivity(prev, `افزودن مقاله «${nextItem.title}» به صف انتشار.`),
+        };
+      });
+      notify('مقاله با موفقیت در صف انتشار زمان‌بندی شد.');
+    },
+    [notify, pushActivity]
+  );
+
+  const publishStudioNow = useCallback(() => {
+    const todayKey = formatJalaliKey(getTodayJalaliTehran());
+    setState((prev) => {
+      const pid = prev.activeProjectId;
+      const proj = prev.projects[pid];
+      const slug = prev.studioDoc.slug || 'new-article';
+      const nextItem: QueueItem = {
+        id: makeId('q'),
+        title: prev.studioDoc.title,
+        channelId: prev.publishSettings.connectionType,
+        platform:
+          prev.publishSettings.connectionType === 'wordpress'
+            ? 'وردپرس و ووکامرس'
+            : 'درگاه اتصال اختصاصی',
+        scheduledDateJalali: todayKey,
+        scheduledTime: 'همین لحظه',
+        status: 'published',
+        attempts: 1,
+        maxAttempts: 3,
+        targetUrl: `https://${proj.domain}/blog/${slug}`,
+      };
+      return {
+        ...prev,
+        projects: {
+          ...prev.projects,
+          [pid]: {
+            ...proj,
+            quotaUsed: Math.min(proj.quotaUsed + 1, proj.quotaTotal),
+          },
+        },
+        queue: [nextItem, ...prev.queue],
+        activities: pushActivity(prev, `انتشار فوری مقاله «${nextItem.title}» روی ${proj.domain}.`),
+      };
+    });
+    notify('مقاله با موفقیت روی سایت منتشر شد.');
+  }, [notify, pushActivity]);
+
+  // Publishing & Queue
+  const updatePublishSettings = useCallback(
+    (patch: Partial<PublishSettings>) => {
+      setState((prev) => ({
+        ...prev,
+        publishSettings: { ...prev.publishSettings, ...patch },
+      }));
+      notify('تنظیمات اتصال و زمان‌بندی ذخیره شد.');
+    },
+    [notify]
+  );
+
+  const toggleChannelConnection = useCallback(
+    (channelId: PublishChannelId) => {
+      setState((prev) => {
+        const channels = prev.publishSettings.channels.map((ch) =>
+          ch.id === channelId ? { ...ch, connected: !ch.connected } : ch
+        );
+        return {
+          ...prev,
+          publishSettings: { ...prev.publishSettings, channels },
+        };
+      });
+      notify('وضعیت اتصال کانال به‌روزرسانی شد.', 'info');
+    },
+    [notify]
+  );
+
+  const addQueueItem = useCallback(
+    (item: Omit<QueueItem, 'id'>) => {
+      setState((prev) => ({
+        ...prev,
+        queue: [{ ...item, id: makeId('q') }, ...prev.queue],
+        activities: pushActivity(prev, `زمان‌بندی انتشار «${item.title}» در ${item.platform}.`),
+      }));
+      notify('مورد جدید به صف انتشار اضافه شد.');
+    },
+    [notify, pushActivity]
+  );
+
+  const enqueueBatchItems = useCallback(
+    (items: Array<Omit<QueueItem, 'id'>>) => {
+      if (items.length === 0) return;
+      const stamped: QueueItem[] = items.map((item) => ({ ...item, id: makeId('q') }));
+      setState((prev) => ({
+        ...prev,
+        queue: [...stamped, ...prev.queue],
+        activities: pushActivity(
+          prev,
+          `تولید خودکار و افزودن ${stamped.length} مطلب به صف انتشار.`
+        ),
+      }));
+      notify(`${stamped.length} مطلب تولید و به صف انتشار منتقل شد.`, 'success');
+    },
+    [notify, pushActivity]
+  );
+
+  const updateQueueItem = useCallback(
+    (id: string, patch: Partial<Omit<QueueItem, 'id'>>) => {
+      setState((prev) => ({
+        ...prev,
+        queue: prev.queue.map((q) => (q.id === id ? { ...q, ...patch } : q)),
+      }));
+      notify('زمان‌بندی انتشار ویرایش شد.');
+    },
+    [notify]
+  );
+
+  const deleteQueueItem = useCallback(
+    (id: string) => {
+      setState((prev) => ({
+        ...prev,
+        queue: prev.queue.filter((q) => q.id !== id),
+      }));
+      notify('مورد از صف انتشار حذف شد.', 'info');
+    },
+    [notify]
+  );
+
+  const runQueueNow = useCallback(() => {
+    setState((prev) => {
+      const domain = prev.projects[prev.activeProjectId].domain;
+      const nextQueue = prev.queue.map((q) =>
+        q.status === 'ready' || q.status === 'sending'
+          ? {
+              ...q,
+              status: 'published' as const,
+              attempts: Math.max(1, q.attempts),
+              note: undefined,
+              targetUrl: `https://${domain}/blog/${q.id}`,
+            }
+          : q
+      );
+      return {
+        ...prev,
+        queue: nextQueue,
+        activities: pushActivity(prev, 'موارد آماده در صف انتشار با موفقیت ارسال شدند.'),
+      };
+    });
+    notify('صف انتشار اجرا شد و موارد آماده منتشر شدند.');
+  }, [notify, pushActivity]);
+
+  const retryQueueItem = useCallback(
+    (id: string) => {
+      setState((prev) => {
+        const domain = prev.projects[prev.activeProjectId].domain;
+        return {
+          ...prev,
+          queue: prev.queue.map((q) =>
+            q.id === id
+              ? {
+                  ...q,
+                  status: 'published' as const,
+                  attempts: Math.min(q.maxAttempts, q.attempts + 1),
+                  errorMessage: undefined,
+                  targetUrl: `https://${domain}/blog/${q.id}`,
+                }
+              : q
+          ),
+        };
+      });
+      notify('ارسال مجدد با موفقیت انجام شد.');
+    },
+    [notify]
+  );
+
+  const saveQueueFeedback = useCallback(
+    (id: string, feedbackNote: string) => {
+      setState((prev) => ({
+        ...prev,
+        queue: prev.queue.map((q) => (q.id === id ? { ...q, feedbackNote } : q)),
+        activities: pushActivity(prev, 'ثبت بازخورد عملکرد برای محتوای منتشرشده.'),
+      }));
+      notify('بازخورد با موفقیت ثبت شد.');
+    },
+    [notify, pushActivity]
+  );
+
+  // Orders CRUD
+  const addOrder = useCallback(
+    (
+      order: Omit<ServiceOrder, 'id' | 'code' | 'status' | 'deliveryLabel' | 'createdAtJalali'>
+    ): ServiceOrder => {
+      const todayKey = formatJalaliKey(getTodayJalaliTehran());
+      const created: ServiceOrder = {
+        ...order,
+        id: makeId('ord'),
+        code: `GSX-1405-${Math.floor(10 + Math.random() * 89)}`,
+        status: 'pending',
+        deliveryLabel: 'در انتظار بررسی و قیمت‌گذاری',
+        createdAtJalali: todayKey,
+      };
+      setState((prev) => ({
+        ...prev,
+        orders: [created, ...prev.orders],
+        activities: pushActivity(
+          prev,
+          `ثبت سفارش جدید «${created.serviceName}» توسط ${created.brandName}.`
+        ),
+      }));
+      notify(`سفارش شما با کد ${created.code} ثبت شد.`);
+      return created;
+    },
+    [notify, pushActivity]
+  );
+
+  const updateOrder = useCallback(
+    (id: string, patch: Partial<Omit<ServiceOrder, 'id'>>) => {
+      setState((prev) => ({
+        ...prev,
+        orders: prev.orders.map((ord) => (ord.id === id ? { ...ord, ...patch } : ord)),
+      }));
+      notify('اطلاعات سفارش با موفقیت ویرایش شد.');
+    },
+    [notify]
+  );
+
+  const deleteOrder = useCallback(
+    (id: string) => {
+      setState((prev) => ({
+        ...prev,
+        orders: prev.orders.filter((ord) => ord.id !== id),
+      }));
+      notify('سفارش حذف شد.', 'info');
+    },
+    [notify]
+  );
+
+  const approveOrder = useCallback(
+    (id: string) => {
+      setState((prev) => ({
+        ...prev,
+        orders: prev.orders.map((ord) =>
+          ord.id === id
+            ? {
+                ...ord,
+                status: 'approved',
+                deliveryLabel: 'تأیید‌شده — در حال اجرا',
+              }
+            : ord
+        ),
+        activities: pushActivity(prev, 'تأیید سفارش خدمات اختصاصی و صدور پیش‌فاکتور.'),
+      }));
+      notify('سفارش تأیید شد و پیش‌فاکتور صادر گردید.');
+    },
+    [notify, pushActivity]
+  );
+
+  // Admin Customers CRUD
+  const addCustomer = useCallback(
+    (customer: Omit<AdminCustomer, 'id'>) => {
+      setState((prev) => ({
+        ...prev,
+        customers: [{ ...customer, id: makeId('cust') }, ...prev.customers],
+        activities: pushActivity(prev, `افزودن مشتری جدید «${customer.brand}».`),
+      }));
+      notify('مشتری جدید با موفقیت افزوده شد.');
+    },
+    [notify, pushActivity]
+  );
+
+  const updateCustomer = useCallback(
+    (id: string, patch: Partial<Omit<AdminCustomer, 'id'>>) => {
+      setState((prev) => ({
+        ...prev,
+        customers: prev.customers.map((c) => (c.id === id ? { ...c, ...patch } : c)),
+      }));
+      notify('اطلاعات مشتری ویرایش شد.');
+    },
+    [notify]
+  );
+
+  const deleteCustomer = useCallback(
+    (id: string) => {
+      setState((prev) => ({
+        ...prev,
+        customers: prev.customers.filter((c) => c.id !== id),
+      }));
+      notify('مشتری از فهرست حذف شد.', 'info');
+    },
+    [notify]
+  );
+
+  // Admin Team CRUD
+  const addTeamMember = useCallback(
+    (member: Omit<TeamMember, 'id' | 'initials'>) => {
+      setState((prev) => ({
+        ...prev,
+        team: [
+          {
+            ...member,
+            id: makeId('tm'),
+            initials: makeInitials(member.name),
+          },
+          ...prev.team,
+        ],
+        activities: pushActivity(prev, `افزودن همکار جدید «${member.name}» با نقش ${member.accessLevel}.`),
+      }));
+      notify('همکار جدید به تیم افزوده شد.');
+    },
+    [notify, pushActivity]
+  );
+
+  const updateTeamMember = useCallback(
+    (id: string, patch: Partial<Omit<TeamMember, 'id'>>) => {
+      const target = state.team.find((tm) => tm.id === id);
+      if (!target) {
+        return { ok: false, error: 'همکار مورد نظر یافت نشد.' };
+      }
+
+      const activeAdmins = state.team.filter(
+        (tm) => tm.accessLevel === 'مدیر کل' && tm.isActive
+      );
+      const isTargetActiveAdmin = target.accessLevel === 'مدیر کل' && target.isActive;
+      const nextLevel = patch.accessLevel ?? target.accessLevel;
+      const nextActive = patch.isActive ?? target.isActive;
+
+      if (
+        isTargetActiveAdmin &&
+        activeAdmins.length <= 1 &&
+        (nextLevel !== 'مدیر کل' || !nextActive)
+      ) {
+        notify(LAST_ADMIN_ERROR, 'error');
+        return { ok: false, error: LAST_ADMIN_ERROR };
+      }
+
+      setState((prev) => ({
+        ...prev,
+        team: prev.team.map((tm) =>
+          tm.id === id
+            ? {
+                ...tm,
+                ...patch,
+                initials: patch.name ? makeInitials(patch.name) : tm.initials,
+              }
+            : tm
+        ),
+        activities: pushActivity(prev, `ویرایش دسترسی یا اطلاعات «${patch.name ?? target.name}».`),
+      }));
+      notify('اطلاعات همکار ویرایش شد.');
+      return { ok: true };
+    },
+    [notify, pushActivity, state.team]
+  );
+
+  const deleteTeamMember = useCallback(
+    (id: string) => {
+      const target = state.team.find((tm) => tm.id === id);
+      if (!target) {
+        return { ok: false, error: 'همکار مورد نظر یافت نشد.' };
+      }
+
+      const activeAdmins = state.team.filter(
+        (tm) => tm.accessLevel === 'مدیر کل' && tm.isActive
+      );
+      if (target.accessLevel === 'مدیر کل' && target.isActive && activeAdmins.length <= 1) {
+        notify(LAST_ADMIN_ERROR, 'error');
+        return { ok: false, error: LAST_ADMIN_ERROR };
+      }
+
+      setState((prev) => ({
+        ...prev,
+        team: prev.team.filter((tm) => tm.id !== id),
+        activities: pushActivity(prev, `حذف همکار «${target.name}» از تیم.`),
+      }));
+      notify('همکار از تیم حذف شد.', 'info');
+      return { ok: true };
+    },
+    [notify, pushActivity, state.team]
+  );
+
+  // Bulk keywords (CSV / AI / preset lists)
+  const addKeywordsBulk = useCallback(
+    (items: Array<Omit<KeywordItem, 'id'>>) => {
+      if (items.length === 0) return;
+      const newRows: KeywordItem[] = items.map((item) => ({
+        ...item,
+        id: makeId('kw'),
+      }));
+      setState((prev) => {
+        const existingSet = new Set(prev.keywords.map((k) => k.keyword.trim().toLowerCase()));
+        const uniqueRows = newRows.filter(
+          (row) => !existingSet.has(row.keyword.trim().toLowerCase())
+        );
+        if (uniqueRows.length === 0) return prev;
+        return {
+          ...prev,
+          keywords: [...uniqueRows, ...prev.keywords],
+          activities: pushActivity(
+            prev,
+            `${uniqueRows.length} کلیدواژه جدید به فهرست اضافه شد.`
+          ),
+        };
+      });
+      notify(`${items.length} کلیدواژه بررسی و به فهرست اضافه شد.`);
+    },
+    [notify, pushActivity]
+  );
+
+  // AI-suggested topic folders
+  const addSuggestedFolders = useCallback(
+    (folders: TopicFolder[]) => {
+      if (folders.length === 0) return;
+      setState((prev) => {
+        const existingTitles = new Set(prev.folders.map((f) => f.title.trim()));
+        const toAdd = folders.filter((f) => !existingTitles.has(f.title.trim()));
+        if (toAdd.length === 0) return prev;
+        return {
+          ...prev,
+          folders: [...toAdd, ...prev.folders],
+          activities: pushActivity(
+            prev,
+            `ساختار درختی هوشمند شامل ${toAdd.length} پوشه جدید پیشنهاد و افزوده شد.`
+          ),
+        };
+      });
+      notify('ساختار درختی پیشنهادی هوش مصنوعی اضافه شد.');
+    },
+    [notify, pushActivity]
+  );
+
+  // Cart & Checkout
+  const setCartPlan = useCallback(
+    (plan: CartPlanItem | null) => {
+      setState((prev) => ({
+        ...prev,
+        cart: { ...prev.cart, plan },
+      }));
+      if (plan) {
+        notify(`پلن «${plan.title}» در سبد خرید انتخاب شد.`);
+      } else {
+        notify('پلن اشتراک از سبد خرید حذف شد.', 'info');
+      }
+    },
+    [notify]
+  );
+
+  const addCartService = useCallback(
+    (service: CartServiceItem) => {
+      setState((prev) => {
+        const exists = prev.cart.services.some((s) => s.id === service.id);
+        const nextServices = exists
+          ? prev.cart.services.map((s) => (s.id === service.id ? service : s))
+          : [...prev.cart.services, service];
+        return {
+          ...prev,
+          cart: { ...prev.cart, services: nextServices },
+        };
+      });
+      notify(`خدمت «${service.name}» به سبد خرید اضافه شد.`);
+    },
+    [notify]
+  );
+
+  const removeCartService = useCallback(
+    (serviceId: string) => {
+      setState((prev) => ({
+        ...prev,
+        cart: {
+          ...prev.cart,
+          services: prev.cart.services.filter((s) => s.id !== serviceId),
+        },
+      }));
+      notify('خدمت از سبد خرید حذف شد.', 'info');
+    },
+    [notify]
+  );
+
+  const clearCart = useCallback(() => {
+    setState((prev) => ({
+      ...prev,
+      cart: { plan: null, services: [] },
+    }));
+  }, []);
+
+  const checkoutCart = useCallback(
+    (contact: {
+      brandName: string;
+      siteUrl: string;
+      phone: string;
+      email: string;
+      notes: string;
+      dueDateJalali: string;
+    }): ServiceOrder | null => {
+      const plan = state.cart.plan;
+      const services = state.cart.services;
+      if (!plan && services.length === 0) return null;
+
+      const planPrice = plan?.monthlyPriceToman ?? 0;
+      const servicesPrice = services.reduce((sum, s) => sum + s.priceToman, 0);
+      const total = planPrice + servicesPrice;
+      const todayKey = formatJalaliKey(getTodayJalaliTehran());
+      const seq = 90 + state.orders.length;
+
+      const summaryParts: string[] = [];
+      if (plan) summaryParts.push(`اشتراک ماهانه ${plan.title}`);
+      if (services.length === 1) summaryParts.push(services[0].name);
+      if (services.length > 1) summaryParts.push(`${services.length} خدمت اختصاصی`);
+
+      const orderKind: ServiceOrder['orderKind'] =
+        plan && services.length > 0 ? 'bundle' : plan ? 'plan' : 'service';
+
+      const created: ServiceOrder = {
+        id: makeId('ord'),
+        code: `GSX-1405-${seq}`,
+        serviceName: summaryParts.join(' + '),
+        orderKind,
+        planName: plan?.plan,
+        basePriceToman: total,
+        budgetMinToman: total,
+        budgetMaxToman: total,
+        timeline: services[0]?.timeline ?? 'فعال‌سازی فوری اشتراک',
+        dueDateJalali: contact.dueDateJalali || todayKey,
+        brandName: contact.brandName.trim() || state.projects[state.activeProjectId].name,
+        siteUrl: contact.siteUrl.trim() || `https://${state.projects[state.activeProjectId].domain}`,
+        phone: contact.phone.trim(),
+        email: contact.email.trim(),
+        notes:
+          contact.notes.trim() ||
+          [
+            plan ? `پلن: ${plan.title} (${plan.quotaTotal} محتوا/ماه)` : '',
+            ...services.map((s) => `خدمت: ${s.name}`),
+          ]
+            .filter(Boolean)
+            .join(' | '),
+        status: 'pending',
+        deliveryLabel: plan ? 'اشتراک فعال شد · خدمات در صف بررسی' : 'در انتظار بررسی تیم فنی',
+        createdAtJalali: todayKey,
+      };
+
+      setState((prev) => {
+        const activeProj = prev.projects[prev.activeProjectId];
+        const nextProjects = plan
+          ? {
+              ...prev.projects,
+              [prev.activeProjectId]: {
+                ...activeProj,
+                activePlan: plan.plan,
+                quotaTotal: plan.quotaTotal,
+              },
+            }
+          : prev.projects;
+
+        const nextCustomers = plan
+          ? prev.customers.map((c) =>
+              c.domain === activeProj.domain
+                ? {
+                    ...c,
+                    plan: plan.plan,
+                    monthlyPriceToman: plan.monthlyPriceToman,
+                    quotaTotal: plan.quotaTotal,
+                    status: 'فعال' as const,
+                  }
+                : c
+            )
+          : prev.customers;
+
+        return {
+          ...prev,
+          projects: nextProjects,
+          customers: nextCustomers,
+          orders: [created, ...prev.orders],
+          cart: { plan: null, services: [] },
+          activities: pushActivity(
+            prev,
+            `سفارش جدید ${created.code} (${created.serviceName}) با موفقیت ثبت شد.`
+          ),
+        };
+      });
+
+      notify(`سفارش شما با کد ${created.code} ثبت و در پنل مدیریت قرار گرفت.`);
+      return created;
+    },
+    [notify, pushActivity, state.activeProjectId, state.cart.plan, state.cart.services, state.orders.length, state.projects]
+  );
+
+  // CRM Interactions CRUD
+  const addCrmInteraction = useCallback(
+    (item: Omit<CrmInteraction, 'id'>) => {
+      setState((prev) => ({
+        ...prev,
+        crmInteractions: [{ ...item, id: makeId('crm') }, ...prev.crmInteractions],
+        activities: pushActivity(prev, `ثبت یادداشت پیگیری برای «${item.customerBrand}».`),
+      }));
+      notify('یادداشت پیگیری CRM با موفقیت ثبت شد.');
+    },
+    [notify, pushActivity]
+  );
+
+  const deleteCrmInteraction = useCallback(
+    (id: string) => {
+      setState((prev) => ({
+        ...prev,
+        crmInteractions: prev.crmInteractions.filter((x) => x.id !== id),
+      }));
+      notify('یادداشت پیگیری حذف شد.', 'info');
+    },
+    [notify]
+  );
+
+  // Accounting Invoices CRUD
+  const addInvoice = useCallback(
+    (item: Omit<AccountingInvoice, 'id'>) => {
+      setState((prev) => ({
+        ...prev,
+        invoices: [{ ...item, id: makeId('inv') }, ...prev.invoices],
+        activities: pushActivity(prev, `صدور فاکتور ${item.code} برای «${item.customerBrand}».`),
+      }));
+      notify('فاکتور جدید با موفقیت ثبت شد.');
+    },
+    [notify, pushActivity]
+  );
+
+  const updateInvoice = useCallback(
+    (id: string, patch: Partial<Omit<AccountingInvoice, 'id'>>) => {
+      setState((prev) => ({
+        ...prev,
+        invoices: prev.invoices.map((inv) => (inv.id === id ? { ...inv, ...patch } : inv)),
+      }));
+      notify('وضعیت فاکتور به‌روزرسانی شد.');
+    },
+    [notify]
+  );
+
+  const deleteInvoice = useCallback(
+    (id: string) => {
+      setState((prev) => ({
+        ...prev,
+        invoices: prev.invoices.filter((inv) => inv.id !== id),
+      }));
+      notify('فاکتور حذف شد.', 'info');
+    },
+    [notify]
+  );
+
+  // Dynamic Blog CRUD
+  const addBlogPost = useCallback(
+    (post: BlogPost) => {
+      setState((prev) => {
+        const cleanSlug = post.slug.trim() || `post-${Date.now()}`;
+        const exists = prev.blogPosts.some((p) => p.slug === cleanSlug);
+        const finalSlug = exists ? `${cleanSlug}-${Math.floor(Math.random() * 90 + 10)}` : cleanSlug;
+        return {
+          ...prev,
+          blogPosts: [{ ...post, slug: finalSlug }, ...prev.blogPosts],
+          activities: pushActivity(prev, `انتشار مقاله جدید در وبلاگ: «${post.title}».`),
+        };
+      });
+      notify('مقاله جدید در وبلاگ ذخیره شد.');
+    },
+    [notify, pushActivity]
+  );
+
+  const updateBlogPost = useCallback(
+    (slug: string, patch: Partial<BlogPost>) => {
+      setState((prev) => ({
+        ...prev,
+        blogPosts: prev.blogPosts.map((p) => (p.slug === slug ? { ...p, ...patch } : p)),
+      }));
+      notify('مقاله وبلاگ به‌روزرسانی شد.');
+    },
+    [notify]
+  );
+
+  const deleteBlogPost = useCallback(
+    (slug: string) => {
+      setState((prev) => ({
+        ...prev,
+        blogPosts: prev.blogPosts.filter((p) => p.slug !== slug),
+      }));
+      notify('مقاله از وبلاگ حذف شد.', 'info');
+    },
+    [notify]
+  );
+
+  // AI & Search Settings
+  const updateAiSettings = useCallback(
+    (patch: Partial<AiSearchSettings>) => {
+      setState((prev) => ({
+        ...prev,
+        aiSettings: { ...prev.aiSettings, ...patch },
+        activities: pushActivity(prev, 'به‌روزرسانی تنظیمات ارائه‌دهنده هوش مصنوعی و جست‌وجو.'),
+      }));
+      notify('تنظیمات هوش مصنوعی و موتور جست‌وجو ذخیره شد.');
+    },
+    [notify, pushActivity]
+  );
+
+  const value = useMemo<AppContextValue>(
+    () => ({
+      state,
+      hydrated,
+      toasts,
+      notify,
+      dismissToast,
+      resetDemoData,
+      login,
+      register,
+      loginDemo,
+      logout,
+      switchProject,
+      updateSiteType,
+      updateBrandBook,
+      addKeyword,
+      addKeywordsBulk,
+      updateKeyword,
+      deleteKeyword,
+      toggleKeywordSelect,
+      syncSearchConsole,
+      addFolder,
+      updateFolder,
+      deleteFolder,
+      addTopicItem,
+      updateTopicItem,
+      deleteTopicItem,
+      addSuggestedFolders,
+      updateStudioDoc,
+      loadTopicIntoStudio,
+      saveStudioToQueue,
+      publishStudioNow,
+      updatePublishSettings,
+      toggleChannelConnection,
+      addQueueItem,
+      enqueueBatchItems,
+      updateQueueItem,
+      deleteQueueItem,
+      runQueueNow,
+      retryQueueItem,
+      saveQueueFeedback,
+      setCartPlan,
+      addCartService,
+      removeCartService,
+      clearCart,
+      checkoutCart,
+      addOrder,
+      updateOrder,
+      deleteOrder,
+      approveOrder,
+      addCustomer,
+      updateCustomer,
+      deleteCustomer,
+      addTeamMember,
+      updateTeamMember,
+      deleteTeamMember,
+      addCrmInteraction,
+      deleteCrmInteraction,
+      addInvoice,
+      updateInvoice,
+      deleteInvoice,
+      addBlogPost,
+      updateBlogPost,
+      deleteBlogPost,
+      updateAiSettings,
+    }),
+    [
+      state,
+      hydrated,
+      toasts,
+      notify,
+      dismissToast,
+      resetDemoData,
+      login,
+      register,
+      loginDemo,
+      logout,
+      switchProject,
+      updateSiteType,
+      updateBrandBook,
+      addKeyword,
+      addKeywordsBulk,
+      updateKeyword,
+      deleteKeyword,
+      toggleKeywordSelect,
+      syncSearchConsole,
+      addFolder,
+      updateFolder,
+      deleteFolder,
+      addTopicItem,
+      updateTopicItem,
+      deleteTopicItem,
+      addSuggestedFolders,
+      updateStudioDoc,
+      loadTopicIntoStudio,
+      saveStudioToQueue,
+      publishStudioNow,
+      updatePublishSettings,
+      toggleChannelConnection,
+      addQueueItem,
+      enqueueBatchItems,
+      updateQueueItem,
+      deleteQueueItem,
+      runQueueNow,
+      retryQueueItem,
+      saveQueueFeedback,
+      setCartPlan,
+      addCartService,
+      removeCartService,
+      clearCart,
+      checkoutCart,
+      addOrder,
+      updateOrder,
+      deleteOrder,
+      approveOrder,
+      addCustomer,
+      updateCustomer,
+      deleteCustomer,
+      addTeamMember,
+      updateTeamMember,
+      deleteTeamMember,
+      addCrmInteraction,
+      deleteCrmInteraction,
+      addInvoice,
+      updateInvoice,
+      deleteInvoice,
+      addBlogPost,
+      updateBlogPost,
+      deleteBlogPost,
+      updateAiSettings,
+    ]
+  );
+
+  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
+}
+
+export function useApp(): AppContextValue {
+  const ctx = useContext(AppContext);
+  if (!ctx) throw new Error('useApp باید داخل AppProvider فراخوانی شود.');
+  return ctx;
+}

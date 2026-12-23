@@ -1,0 +1,496 @@
+<!DOCTYPE html><html lang="fa" dir="rtl"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>کلیدواژه‌ها و کاتالوگ — GeoSEOx | جئوسئو‌ایکس</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="50a2bf2fe78c8efe===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'background': '#E9EEF6',
+        'background-mist': '#EEF1FA',
+        'canvas': '#EEF2F9',
+        'surface': '#FAFBFD',
+        'surface-subtle': '#E2E8F4',
+        'border': '#D5DCE8',
+        'border-strong': '#BCC7D8',
+        'text-primary': '#0F172A',
+        'text-secondary': '#475569',
+        'text-muted': '#64748B',
+        'primary': '#4F46E5',
+        'primary-end': '#6366F1',
+        'on-primary': '#FFFFFF',
+        'primary-hover': '#4338CA',
+        'primary-soft': '#EEF2FF',
+        'on-primary-soft': '#3730A3',
+        'violet': '#7C3AED',
+        'on-violet': '#FFFFFF',
+        'violet-soft': '#F3E8FF',
+        'on-violet-soft': '#5B21B6',
+        'geo-teal': '#0D9488',
+        'on-geo-teal': '#1D1D1D',
+        'geo-teal-soft': '#CCFBF1',
+        'on-geo-teal-soft': '#115E59',
+        'warning': '#D97706',
+        'on-warning': '#2A2A2A',
+        'warning-soft': '#FEF3C7',
+        'on-warning-soft': '#92400E',
+        'error': '#E11D48',
+        'on-error': '#FFFFFF',
+        'error-soft': '#FFE4E6',
+        'on-error-soft': '#9F1239',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '10px',
+        'lg': '12px',
+        'xl': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '64px',
+        'page-margin': '32px',
+      },
+      fontFamily: {
+        'display': ['"Vazirmatn"', 'sans-serif'],
+        'headline': ['"Vazirmatn"', 'sans-serif'],
+        'title': ['"Vazirmatn"', 'sans-serif'],
+        'body': ['"Vazirmatn"', 'sans-serif'],
+        'label': ['"Vazirmatn"', 'sans-serif'],
+        'tech': ['"Inter"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '60px', fontWeight: '800' }],
+        'display-lg-mobile': ['30px', { lineHeight: '42px', fontWeight: '800' }],
+        'headline-lg': ['28px', { lineHeight: '40px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '32px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '28px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '24px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '28px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '24px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '20px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+        'tech-sm': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '18px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+    .card-elevated { box-shadow: 0 6px 20px -4px rgba(15, 23, 42, 0.06); }
+  </style>
+</head>
+<body class="bg-background text-text-primary font-body min-h-screen antialiased overflow-x-hidden">
+
+  <!-- Mobile/Tablet Drawer Backdrop -->
+  <div id="sidebar-backdrop" onclick="toggleSidebar(false)" class="fixed inset-0 z-40 bg-text-primary/30 backdrop-blur-xs hidden lg:hidden"></div>
+
+  <div class="flex min-h-screen overflow-x-hidden">
+    <!-- Shared RTL Sidebar -->
+    <aside id="app-sidebar" class="fixed inset-y-0 right-0 z-50 w-[248px] shrink-0 bg-surface border-l border-border min-h-screen flex flex-col justify-between p-4 transform translate-x-full lg:translate-x-0 lg:static transition-transform duration-200">
+      <div class="flex flex-col gap-5">
+        <div class="flex items-center justify-between px-1 pt-1">
+          <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-primary-hover to-primary flex items-center justify-center shadow-sm">
+              <span class="font-tech font-bold text-title-md text-on-primary">X</span>
+            </div>
+            <div class="flex flex-col">
+              <span class="font-tech font-bold text-title-md text-text-primary leading-tight" dir="ltr">GeoSEO<span class="text-primary">x</span></span>
+              <span class="font-label text-label-sm text-text-secondary">جئوسئو‌ایکس</span>
+            </div>
+          </div>
+          <button type="button" onclick="toggleSidebar(false)" aria-label="بستن منو" class="lg:hidden p-1.5 rounded-lg text-text-secondary hover:bg-surface-subtle">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
+          </button>
+        </div>
+
+        <button type="button" class="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-background-mist border border-border hover:border-border-strong transition-colors">
+          <div class="flex items-center gap-2.5 text-right min-w-0">
+            <div class="w-8 h-8 rounded-lg bg-geo-teal-soft text-on-geo-teal-soft flex items-center justify-center font-tech text-tech-sm font-bold shrink-0" dir="ltr">PC</div>
+            <div class="flex flex-col min-w-0">
+              <span class="font-label text-label-md text-text-primary truncate">پارس‌کلود</span>
+              <span class="font-tech text-tech-sm text-text-secondary truncate" dir="ltr">parscloud.ir</span>
+            </div>
+          </div>
+          <span class="material-symbols-outlined text-[18px] text-text-secondary shrink-0" aria-hidden="true">unfold_more</span>
+        </button>
+
+        <nav class="flex flex-col gap-1" aria-label="منوی اصلی">
+          <a href="../dashboard/UnifiedDashboard.html" class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-text-secondary hover:bg-surface-subtle hover:text-text-primary font-label text-label-lg transition-colors">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">dashboard</span>
+            <span>داشبورد</span>
+          </a>
+          <a href="../site-rag/SiteStructureRag.html" class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-text-secondary hover:bg-surface-subtle hover:text-text-primary font-label text-label-lg transition-colors">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">account_tree</span>
+            <span>نقشه سایت و ایده‌ساز RAG</span>
+          </a>
+          <a href="../hub/KeywordsCatalogHub.html" class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-primary-soft text-on-primary-soft font-label text-label-lg">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">dataset</span>
+            <span>کلیدواژه‌ها و کاتالوگ</span>
+          </a>
+          <a href="../studio/GeoContentStudio.html" class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-text-secondary hover:bg-surface-subtle hover:text-text-primary font-label text-label-lg transition-colors">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">edit_note</span>
+            <span>استودیوی تولید GEO</span>
+          </a>
+          <a href="../publishing/NativePublishingQueue.html" class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-text-secondary hover:bg-surface-subtle hover:text-text-primary font-label text-label-lg transition-colors">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">schedule_send</span>
+            <span>صف انتشار داخلی</span>
+          </a>
+          <a href="#settings" class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-text-secondary hover:bg-surface-subtle hover:text-text-primary font-label text-label-lg transition-colors">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">settings</span>
+            <span>اتصالات و تنظیمات</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="p-3 rounded-xl bg-geo-teal-soft/80 border border-border flex items-center gap-2.5">
+        <span class="w-2.5 h-2.5 rounded-full bg-geo-teal shrink-0"></span>
+        <div class="flex flex-col min-w-0">
+          <span class="font-label text-label-sm text-on-geo-teal-soft truncate">حافظه هوشمند سایت فعال</span>
+          <span class="font-body text-body-sm text-text-secondary tabular-nums">۲۱۶ صفحه همگام‌شده</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- Top Bar -->
+      <header class="h-16 bg-surface/95 backdrop-blur-md border-b border-border px-4 sm:px-6 flex items-center justify-between gap-3 sticky top-0 z-20">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <button type="button" onclick="toggleSidebar(true)" aria-label="باز کردن منو" class="lg:hidden p-2 rounded-lg border border-border bg-surface hover:bg-surface-subtle text-text-primary">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">menu</span>
+          </button>
+          <h1 class="font-headline text-title-md sm:text-title-lg text-text-primary truncate">کلیدواژه‌ها و کاتالوگ</h1>
+          <span class="hidden sm:inline-flex px-2.5 py-0.5 rounded-full bg-primary-soft text-on-primary-soft font-label text-label-sm shrink-0">حالت دوگانه</span>
+        </div>
+        <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+          <div class="relative hidden md:block w-56 lg:w-72">
+            <span class="material-symbols-outlined text-[18px] text-text-secondary absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">search</span>
+            <input type="search" placeholder="جست‌وجو در کلیدواژه‌ها یا SKU..." class="w-full pr-9 pl-3 py-1.5 rounded-lg bg-background-mist border border-border text-body-sm text-text-primary placeholder:text-text-secondary focus:border-primary focus:ring-1 focus:ring-primary">
+          </div>
+          <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-primary-soft text-on-primary-soft font-label text-label-sm tabular-nums">۱۴/۵۰ مقاله</span>
+          <button type="button" aria-label="اعلان‌ها" class="w-9 h-9 rounded-lg border border-border bg-surface hover:bg-surface-subtle flex items-center justify-center text-text-secondary relative">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">notifications</span>
+            <span class="w-2 h-2 rounded-full bg-primary absolute top-1.5 left-1.5"></span>
+          </button>
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrB5RJDWPhTUNJoJX7JgRtiGKBahQjY3NJgpS9k2uCt7D71kbHHkezcoV1xuW7jI86VXkhkr21jQS70BND33qVQa2zkHaA6MO0UVlQG7F1-jXp0z_V0Ccs05RN2ZPMt9_WexVpive-oNYlPuHzNpupYtUiXNYJvvSpdASqXzb5LoxNou2ujEfUVRLn3y-NYRM8lAyVuZO2GjFqKMZ7OOQBOrUnUQ_5avma5xeaAAJOrdSgz8WVI" alt="علی محمدی" class="w-9 h-9 rounded-full object-cover border border-border" data-stitch-original-src="eb0385014781893b===../../images/avatar_ali.jpg">
+        </div>
+      </header>
+
+      <main class="p-4 sm:p-6 pb-24 lg:pb-8 flex flex-col gap-5 min-w-0">
+        <!-- 3-Tab Segmented Switcher + Action Bar -->
+        <section class="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+          <div role="tablist" aria-label="نمای هاب" class="flex flex-wrap items-center p-1 rounded-xl bg-surface-subtle border border-border gap-1">
+            <button role="tab" id="tab-blog" aria-selected="true" aria-controls="panel-blog" type="button" onclick="switchHubTab(&#39;blog&#39;)" class="px-3.5 py-2 rounded-lg bg-surface text-text-primary border border-border shadow-xs font-label text-label-md sm:text-label-lg transition-colors">
+              کلیدواژه‌های وبلاگ
+            </button>
+            <button role="tab" id="tab-gsc" aria-selected="false" aria-controls="panel-gsc" type="button" onclick="switchHubTab(&#39;gsc&#39;)" class="px-3.5 py-2 rounded-lg text-text-secondary hover:text-text-primary font-label text-label-md sm:text-label-lg transition-colors flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-violet"></span>
+              <span>داده‌های سرچ کنسول</span>
+            </button>
+            <button role="tab" id="tab-catalog" aria-selected="false" aria-controls="panel-catalog" type="button" onclick="switchHubTab(&#39;catalog&#39;)" class="px-3.5 py-2 rounded-lg text-text-secondary hover:text-text-primary font-label text-label-md sm:text-label-lg transition-colors">
+              کاتالوگ فروشگاه (WooCommerce / Excel)
+            </button>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-surface hover:bg-surface-subtle border border-border text-text-primary font-label text-label-md transition-colors card-elevated">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">upload_file</span>
+              <span>آپلود اکسل / CSV</span>
+            </button>
+            <button type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-surface hover:bg-surface-subtle border border-border text-text-primary font-label text-label-md transition-colors card-elevated">
+              <span class="material-symbols-outlined text-[18px] text-violet" aria-hidden="true">auto_fix_high</span>
+              <span>گسترش با AI</span>
+            </button>
+            <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-on-primary shadow-sm transition-all">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">hub</span>
+              <span data-design-text-token="label-lg" class="font-label text-label-md sm:text-label-lg">خوشه‌بندی هوشمند با RAG</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- Search & Intent Filter Pills -->
+        <section class="flex flex-wrap items-center justify-between gap-3 bg-surface border border-border rounded-xl p-3.5 sm:p-4 card-elevated">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="font-label text-label-md text-text-secondary">فیلتر قصد جست‌وجو:</span>
+            <button type="button" class="px-3 py-1 rounded-full bg-primary-soft text-on-primary-soft font-label text-label-sm">همه (۲۴)</button>
+            <button type="button" class="px-3 py-1 rounded-full bg-background-mist text-text-secondary hover:text-text-primary font-label text-label-sm">اطلاعاتی</button>
+            <button type="button" class="px-3 py-1 rounded-full bg-background-mist text-text-secondary hover:text-text-primary font-label text-label-sm">تجاری</button>
+            <button type="button" class="px-3 py-1 rounded-full bg-background-mist text-text-secondary hover:text-text-primary font-label text-label-sm">تراکنشی</button>
+          </div>
+          <div class="relative w-full sm:w-64">
+            <span class="material-symbols-outlined text-[18px] text-text-secondary absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">filter_list</span>
+            <input type="text" placeholder="فیلتر سریع در جدول..." class="w-full pr-9 pl-3 py-1.5 rounded-lg bg-background-mist border border-border text-body-sm text-text-primary placeholder:text-text-secondary focus:border-primary focus:ring-1 focus:ring-primary">
+          </div>
+        </section>
+
+        <!-- Panel 1: Blog Keywords -->
+        <div role="tabpanel" id="panel-blog" aria-labelledby="tab-blog" class="bg-surface border border-border rounded-xl overflow-hidden card-elevated">
+          <!-- Desktop/Tablet Table -->
+          <div class="hidden md:block overflow-x-auto">
+            <table class="w-full text-right border-collapse">
+              <thead class="bg-background-mist border-b border-border">
+                <tr>
+                  <th scope="col" class="px-4 py-3 w-10">
+                    <input type="checkbox" aria-label="انتخاب همه" class="rounded border-border-strong text-primary focus:ring-primary">
+                  </th>
+                  <th scope="col" class="px-4 py-3 font-label text-label-md text-text-secondary">کلیدواژه</th>
+                  <th scope="col" class="px-4 py-3 font-label text-label-md text-text-secondary">حجم جست‌وجو</th>
+                  <th scope="col" class="px-4 py-3 font-label text-label-md text-text-secondary">سختی</th>
+                  <th scope="col" class="px-4 py-3 font-label text-label-md text-text-secondary">قصد (Intent)</th>
+                  <th scope="col" class="px-4 py-3 font-label text-label-md text-text-secondary">دستهٔ مرتبط سایت</th>
+                  <th scope="col" class="px-4 py-3 font-label text-label-md text-text-secondary">وضعیت غنی‌سازی</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-border">
+                <tr aria-selected="true" class="bg-primary-soft/60">
+                  <td class="px-4 py-3.5"><input type="checkbox" checked aria-label="انتخاب ردیف" class="rounded border-border-strong text-primary focus:ring-primary"></td>
+                  <td class="px-4 py-3.5 font-body text-body-md font-medium text-text-primary">خرید سرور GPU برای هوش مصنوعی</td>
+                  <td class="px-4 py-3.5 font-body text-body-sm text-text-primary tabular-nums">۲,۴۰۰</td>
+                  <td class="px-4 py-3.5"><span class="px-2.5 py-0.5 rounded-full bg-warning-soft text-on-warning-soft font-label text-label-sm tabular-nums">متوسط (۴۲)</span></td>
+                  <td class="px-4 py-3.5"><span class="px-2.5 py-0.5 rounded-full bg-surface text-on-primary-soft font-label text-label-sm">تجاری</span></td>
+                  <td class="px-4 py-3.5 font-body text-body-sm text-text-secondary">زیرساخت هوش مصنوعی</td>
+                  <td class="px-4 py-3.5"><span class="px-2.5 py-0.5 rounded-full bg-geo-teal-soft text-on-geo-teal-soft font-label text-label-sm">خوشه‌بندی‌شده</span></td>
+                </tr>
+                <tr class="hover:bg-background-mist/60 transition-colors">
+                  <td class="px-4 py-3.5"><input type="checkbox" aria-label="انتخاب ردیف" class="rounded border-border-strong text-primary focus:ring-primary"></td>
+                  <td class="px-4 py-3.5 font-body text-body-md font-medium text-text-primary">مقایسه سرور ابری و سرور اختصاصی برای استارتاپ</td>
+                  <td class="px-4 py-3.5 font-body text-body-sm text-text-primary tabular-nums">۱,۱۵۰</td>
+                  <td class="px-4 py-3.5"><span class="px-2.5 py-0.5 rounded-full bg-geo-teal-soft text-on-geo-teal-soft font-label text-label-sm tabular-nums">آسان (۲۴)</span></td>
+                  <td class="px-4 py-3.5"><span class="px-2.5 py-0.5 rounded-full bg-geo-teal-soft text-on-geo-teal-soft font-label text-label-sm">اطلاعاتی</span></td>
+                  <td class="px-4 py-3.5 font-body text-body-sm text-text-secondary">زیرساخت ابری و سرور</td>
+                  <td class="px-4 py-3.5"><span class="px-2.5 py-0.5 rounded-full bg-geo-teal-soft text-on-geo-teal-soft font-label text-label-sm">تولیدشده</span></td>
+                </tr>
+                <tr class="hover:bg-background-mist/60 transition-colors">
+                  <td class="px-4 py-3.5"><input type="checkbox" aria-label="انتخاب ردیف" class="rounded border-border-strong text-primary focus:ring-primary"></td>
+                  <td class="px-4 py-3.5 font-body text-body-md font-medium text-text-primary">بهترین فایروال ابری ضد DDoS ایران</td>
+                  <td class="px-4 py-3.5 font-body text-body-sm text-text-primary tabular-nums">۳,۸۰۰</td>
+                  <td class="px-4 py-3.5"><span class="px-2.5 py-0.5 rounded-full bg-error-soft text-on-error-soft font-label text-label-sm tabular-nums">سخت (۶۸)</span></td>
+                  <td class="px-4 py-3.5"><span class="px-2.5 py-0.5 rounded-full bg-primary-soft text-on-primary-soft font-label text-label-sm">تراکنشی</span></td>
+                  <td class="px-4 py-3.5 font-body text-body-sm text-text-secondary">امنیت شبکه</td>
+                  <td class="px-4 py-3.5"><span class="px-2.5 py-0.5 rounded-full bg-surface-subtle text-text-secondary font-label text-label-sm">در انتظار تحلیل</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <!-- Mobile Stacked Cards -->
+          <div class="flex flex-col gap-3 p-4 md:hidden">
+            <div class="p-3.5 rounded-xl bg-primary-soft/50 border border-primary flex flex-col gap-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="px-2.5 py-0.5 rounded-full bg-surface text-on-primary-soft font-label text-label-sm">تجاری</span>
+                <span class="px-2.5 py-0.5 rounded-full bg-geo-teal-soft text-on-geo-teal-soft font-label text-label-sm">خوشه‌بندی‌شده</span>
+              </div>
+              <div class="font-body text-body-md font-semibold text-text-primary">خرید سرور GPU برای هوش مصنوعی</div>
+              <div class="flex items-center justify-between text-body-sm text-text-secondary pt-1 border-t border-border/60">
+                <span class="tabular-nums">حجم: ۲,۴۰۰</span>
+                <span class="tabular-nums">سختی: متوسط (۴۲)</span>
+              </div>
+            </div>
+            <div class="p-3.5 rounded-xl bg-background-mist border border-border flex flex-col gap-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="px-2.5 py-0.5 rounded-full bg-geo-teal-soft text-on-geo-teal-soft font-label text-label-sm">اطلاعاتی</span>
+                <span class="px-2.5 py-0.5 rounded-full bg-geo-teal-soft text-on-geo-teal-soft font-label text-label-sm">تولیدشده</span>
+              </div>
+              <div class="font-body text-body-md font-semibold text-text-primary">مقایسه سرور ابری و سرور اختصاصی برای استارتاپ</div>
+              <div class="flex items-center justify-between text-body-sm text-text-secondary pt-1 border-t border-border">
+                <span class="tabular-nums">حجم: ۱,۱۵۰</span>
+                <span class="tabular-nums">سختی: آسان (۲۴)</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Panel 2: Google Search Console Data (Hidden by default) -->
+        <div role="tabpanel" id="panel-gsc" aria-labelledby="tab-gsc" hidden class="bg-surface border border-border rounded-xl overflow-hidden card-elevated">
+          <div class="px-4 sm:px-5 py-3.5 bg-violet-soft/50 border-b border-border flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="material-symbols-outlined text-[20px] text-violet" aria-hidden="true">query_stats</span>
+              <span class="font-title text-title-md text-on-violet-soft">فرصت‌های طلایی Google Search Console (۲۸ روز اخیر)</span>
+            </div>
+            <span class="font-body text-body-sm text-text-secondary">کلیدواژه‌هایی با نمایش بالا و رتبهٔ قابل ارتقا</span>
+          </div>
+          <div class="hidden md:block overflow-x-auto">
+            <table class="w-full text-right border-collapse">
+              <thead class="bg-background-mist border-b border-border">
+                <tr>
+                  <th scope="col" class="px-4 py-3 font-label text-label-md text-text-secondary">عبارت جست‌وجو</th>
+                  <th scope="col" class="px-4 py-3 font-label text-label-md text-text-secondary">نمایش (Impressions)</th>
+                  <th scope="col" class="px-4 py-3 font-label text-label-md text-text-secondary">کلیک</th>
+                  <th scope="col" class="px-4 py-3 font-label text-label-md text-text-secondary">میانگین رتبه</th>
+                  <th scope="col" class="px-4 py-3 font-label text-label-md text-text-secondary">پیشنهاد هوشمند</th>
+                  <th scope="col" class="px-4 py-3 font-label text-label-md text-text-secondary">اقدام</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-border">
+                <tr class="hover:bg-background-mist/60">
+                  <td class="px-4 py-3.5 font-body text-body-md font-medium text-text-primary">قیمت سرور ابری ساعتی ایران</td>
+                  <td class="px-4 py-3.5 font-body text-body-sm text-text-primary tabular-nums">۱۴,۲۰۰</td>
+                  <td class="px-4 py-3.5 font-body text-body-sm text-text-primary tabular-nums">۳۱۰</td>
+                  <td class="px-4 py-3.5 font-tech text-tech-sm text-on-warning-soft tabular-nums" dir="ltr">11.4</td>
+                  <td class="px-4 py-3.5"><span class="px-2.5 py-0.5 rounded-full bg-violet-soft text-on-violet-soft font-label text-label-sm">نزدیک به صفحه ۱</span></td>
+                  <td class="px-4 py-3.5"><a href="../studio/GeoContentStudio.html" class="text-primary hover:underline font-label text-label-md">تولید محتوای تقویتی</a></td>
+                </tr>
+                <tr class="hover:bg-background-mist/60">
+                  <td class="px-4 py-3.5 font-body text-body-md font-medium text-text-primary">راه‌اندازی هاست وردپرس پرسرعت</td>
+                  <td class="px-4 py-3.5 font-body text-body-sm text-text-primary tabular-nums">۹,۸۵۰</td>
+                  <td class="px-4 py-3.5 font-body text-body-sm text-text-primary tabular-nums">۱۸۴</td>
+                  <td class="px-4 py-3.5 font-tech text-tech-sm text-on-warning-soft tabular-nums" dir="ltr">14.2</td>
+                  <td class="px-4 py-3.5"><span class="px-2.5 py-0.5 rounded-full bg-geo-teal-soft text-on-geo-teal-soft font-label text-label-sm">پتانسیل نقل‌قول AI</span></td>
+                  <td class="px-4 py-3.5"><a href="../studio/GeoContentStudio.html" class="text-primary hover:underline font-label text-label-md">تولید محتوای تقویتی</a></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="flex flex-col gap-3 p-4 md:hidden">
+            <div class="p-3.5 rounded-xl bg-background-mist border border-border flex flex-col gap-2">
+              <div class="flex items-center justify-between">
+                <span class="px-2.5 py-0.5 rounded-full bg-violet-soft text-on-violet-soft font-label text-label-sm">نزدیک به صفحه ۱</span>
+                <span class="font-tech text-tech-sm text-on-warning-soft tabular-nums" dir="ltr">Pos: 11.4</span>
+              </div>
+              <div class="font-body text-body-md font-semibold text-text-primary">قیمت سرور ابری ساعتی ایران</div>
+              <div class="flex items-center justify-between text-body-sm text-text-secondary pt-1 border-t border-border">
+                <span class="tabular-nums">۱۴,۲۰۰ نمایش · ۳۱۰ کلیک</span>
+                <a href="../studio/GeoContentStudio.html" class="text-primary font-label text-label-md">تولید محتوا</a>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Panel 3: E-Commerce Catalog (Hidden by default) -->
+        <div role="tabpanel" id="panel-catalog" aria-labelledby="tab-catalog" hidden class="bg-surface border border-border rounded-xl overflow-hidden card-elevated">
+          <div class="hidden md:block overflow-x-auto">
+            <table class="w-full text-right border-collapse">
+              <thead class="bg-background-mist border-b border-border">
+                <tr>
+                  <th scope="col" class="px-4 py-3 w-10">
+                    <input type="checkbox" aria-label="انتخاب همه" class="rounded border-border-strong text-primary focus:ring-primary">
+                  </th>
+                  <th scope="col" class="px-4 py-3 font-label text-label-md text-text-secondary">نام محصول / SKU</th>
+                  <th scope="col" class="px-4 py-3 font-label text-label-md text-text-secondary">قیمت و موجودی</th>
+                  <th scope="col" class="px-4 py-3 font-label text-label-md text-text-secondary">رقابت</th>
+                  <th scope="col" class="px-4 py-3 font-label text-label-md text-text-secondary">قصد</th>
+                  <th scope="col" class="px-4 py-3 font-label text-label-md text-text-secondary">دستهٔ فروشگاه</th>
+                  <th scope="col" class="px-4 py-3 font-label text-label-md text-text-secondary">وضعیت GEO</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-border">
+                <tr class="hover:bg-background-mist/60">
+                  <td class="px-4 py-3.5"><input type="checkbox" aria-label="انتخاب محصول" class="rounded border-border-strong text-primary focus:ring-primary"></td>
+                  <td class="px-4 py-3.5">
+                    <div class="font-body text-body-md font-medium text-text-primary">سرور اختصاصی NVIDIA H100 PCIe</div>
+                    <div class="font-tech text-tech-sm text-text-secondary" dir="ltr">SKU: GPU-H100-80G</div>
+                  </td>
+                  <td class="px-4 py-3.5 font-body text-body-sm text-text-primary tabular-nums">۹۸,۵۰۰,۰۰۰ تومان · ۴ عدد</td>
+                  <td class="px-4 py-3.5"><span class="px-2.5 py-0.5 rounded-full bg-geo-teal-soft text-on-geo-teal-soft font-label text-label-sm">کم</span></td>
+                  <td class="px-4 py-3.5"><span class="px-2.5 py-0.5 rounded-full bg-primary-soft text-on-primary-soft font-label text-label-sm">تراکنشی</span></td>
+                  <td class="px-4 py-3.5 font-body text-body-sm text-text-secondary">سرورهای GPU</td>
+                  <td class="px-4 py-3.5"><span class="px-2.5 py-0.5 rounded-full bg-geo-teal-soft text-on-geo-teal-soft font-label text-label-sm">Product JSON-LD کامل</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="flex flex-col gap-3 p-4 md:hidden">
+            <div class="p-3.5 rounded-xl bg-background-mist border border-border flex flex-col gap-2">
+              <div class="flex items-center justify-between">
+                <span class="font-tech text-tech-sm text-text-secondary" dir="ltr">GPU-H100-80G</span>
+                <span class="px-2.5 py-0.5 rounded-full bg-geo-teal-soft text-on-geo-teal-soft font-label text-label-sm">اسکیما کامل</span>
+              </div>
+              <div class="font-body text-body-md font-semibold text-text-primary">سرور اختصاصی NVIDIA H100 PCIe</div>
+              <div class="text-body-sm text-text-secondary tabular-nums">۹۸,۵۰۰,۰۰۰ تومان · ۴ عدد</div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Mobile Bottom Tab Navigation Bar (<lg) -->
+  <nav class="fixed bottom-0 inset-x-0 z-30 bg-surface/95 backdrop-blur-md border-t border-border lg:hidden" aria-label="ناوبری موبایل">
+    <div class="grid grid-cols-5 h-16">
+      <a href="../dashboard/UnifiedDashboard.html" class="flex flex-col items-center justify-center gap-0.5 text-text-secondary">
+        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">dashboard</span>
+        <span class="font-label text-[11px]">داشبورد</span>
+      </a>
+      <a href="../site-rag/SiteStructureRag.html" class="flex flex-col items-center justify-center gap-0.5 text-text-secondary">
+        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">account_tree</span>
+        <span class="font-label text-[11px]">ایده و سایت</span>
+      </a>
+      <a href="../studio/GeoContentStudio.html" class="flex flex-col items-center justify-center gap-0.5 text-text-secondary">
+        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">edit_note</span>
+        <span class="font-label text-[11px]">استودیو</span>
+      </a>
+      <a href="../publishing/NativePublishingQueue.html" class="flex flex-col items-center justify-center gap-0.5 text-text-secondary">
+        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">schedule_send</span>
+        <span class="font-label text-[11px]">انتشار</span>
+      </a>
+      <button type="button" onclick="toggleSidebar(true)" class="flex flex-col items-center justify-center gap-0.5 text-primary">
+        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">menu</span>
+        <span class="font-label text-[11px]">بیشتر</span>
+      </button>
+    </div>
+  </nav>
+
+  <script>
+    function toggleSidebar(open) {
+      const sidebar = document.getElementById('app-sidebar');
+      const backdrop = document.getElementById('sidebar-backdrop');
+      if (open) {
+        sidebar.classList.remove('translate-x-full');
+        backdrop.classList.remove('hidden');
+      } else {
+        sidebar.classList.add('translate-x-full');
+        backdrop.classList.add('hidden');
+      }
+    }
+    function switchHubTab(tab) {
+      const tabs = ['blog', 'gsc', 'catalog'];
+      tabs.forEach(t => {
+        const btn = document.getElementById('tab-' + t);
+        const panel = document.getElementById('panel-' + t);
+        const active = t === tab;
+        btn.setAttribute('aria-selected', active ? 'true' : 'false');
+        if (active) {
+          btn.className = 'px-3.5 py-2 rounded-lg bg-surface text-text-primary border border-border shadow-xs font-label text-label-md sm:text-label-lg transition-colors flex items-center gap-1.5';
+          panel.removeAttribute('hidden');
+        } else {
+          btn.className = 'px-3.5 py-2 rounded-lg text-text-secondary hover:text-text-primary font-label text-label-md sm:text-label-lg transition-colors flex items-center gap-1.5';
+          panel.setAttribute('hidden', '');
+        }
+      });
+    }
+  </script>
+
+
+</body></html>

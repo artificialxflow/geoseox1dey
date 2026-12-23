@@ -1,0 +1,889 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import {
+  FolderPlus,
+  Plus,
+  Pencil,
+  Trash2,
+  Sparkles,
+  Loader2,
+  LayoutGrid,
+  Network,
+  CheckCircle2,
+  SlidersHorizontal,
+  Link2,
+} from 'lucide-react';
+import { AppShell } from '@/components/layout/AppShell';
+import { Modal } from '@/components/shared/Modal';
+import { Drawer } from '@/components/shared/Drawer';
+import { ConfirmDeleteModal } from '@/components/shared/ConfirmDeleteModal';
+import { ClusterTreeGraph } from '@/components/shared/ClusterTreeGraph';
+import { WizardStepper, WizardBottomBar } from '@/components/shared/WizardNav';
+import { useApp } from '@/context/AppContext';
+import type {
+  CoverageLevel,
+  ResearchSource,
+  TopicFolder,
+  TopicItem,
+  TopicItemStatus,
+  TopicItemType,
+  TopicPromptPack,
+} from '@/types';
+import { formatNumber } from '@/utils/format';
+
+function makeDefaultPromptPack(
+  title: string,
+  folderTitle: string,
+  brandName: string,
+  source: ResearchSource
+): TopicPromptPack {
+  const sourceLabel = source === 'perplexity' ? 'Perplexity' : 'جست‌وجوی گوگل';
+  const cleanSlug =
+    title
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9\s-]/g, '')
+      .replace(/\s+/g, '-') || `article-${Date.now().toString().slice(-4)}`;
+
+  return {
+    articlePrompt: `یک مقاله تخصصی و فارسی درباره «${title}» در پیلار «${folderTitle}» برای برند ${brandName} بنویس. بر اساس تحقیق ${sourceLabel}، با یک پاسخ کوتاه ۳ جمله‌ای شروع کن، تیترهای کاربردی، جدول مقایسه و سؤالات متداول واقعی کاربران را اضافه کن.`,
+    featuredImagePrompt: `تصویر شاخص مدرن و تمیز برای مقاله «${title}» با رنگ‌بندی آرام برند ${brandName} و بدون متن شلوغ.`,
+    inlineImagePrompts: [
+      `اینفوگرافیک مقایسه معیارهای اصلی در موضوع «${title}»`,
+      `چک‌لیست تصویری انتخاب نهایی درباره «${title}»`,
+    ],
+    metaTitle: `${title} | راهنمای تخصصی ${brandName}`,
+    metaDescription: `بررسی کامل «${title}» همراه با جدول مقایسه، نکات خرید و پاسخ کوتاه در ${brandName}.`,
+    slug: cleanSlug,
+    directAnswer: `برای تصمیم‌گیری دقیق در موضوع «${title}»، ابتدا نیاز و بودجه خود را مشخص کنید و سپس گزینه‌ها را بر اساس معیارهای جدول مقایسه در ${brandName} بسنجید.`,
+    schemaEnabled: true,
+    approved: false,
+    updatedAtText: 'پیشنهاد اولیه آماده بررسی',
+  };
+}
+
+export default function ClustersPage() {
+  const router = useRouter();
+  const {
+    state,
+    addFolder,
+    updateFolder,
+    deleteFolder,
+    addTopicItem,
+    updateTopicItem,
+    deleteTopicItem,
+    addSuggestedFolders,
+    loadTopicIntoStudio,
+    notify,
+  } = useApp();
+
+  const activeProject = state.projects[state.activeProjectId];
+  const brandBook = state.brandBooks[state.activeProjectId];
+  const defaultSource: ResearchSource =
+    state.aiSettings.defaultSearchEngine === 'google_search' ? 'google' : 'perplexity';
+
+  // Tab switch between Horizontal Matrix View and Visual SVG Tree Graph
+  const [viewMode, setViewMode] = useState<'matrix' | 'graph'>('matrix');
+  const [suggestingTree, setSuggestingTree] = useState(false);
+
+  // Slide-over Drawer state for editing/approving Cluster/Pillar prompt & SEO
+  const [drawerTarget, setDrawerTarget] = useState<{ folderId: string; itemId: string } | null>(
+    null
+  );
+  const [promptDraft, setPromptDraft] = useState<TopicPromptPack | null>(null);
+  const [newInlinePrompt, setNewInlinePrompt] = useState('');
+
+  // Folder (Pillar) Modal
+  const [folderModalOpen, setFolderModalOpen] = useState(false);
+  const [editingFolder, setEditingFolder] = useState<TopicFolder | null>(null);
+  const [deletingFolder, setDeletingFolder] = useState<TopicFolder | null>(null);
+  const [folderForm, setFolderForm] = useState({
+    title: '',
+    parentCategory: 'لپ‌تاپ و تجهیزات دیجیتال',
+    coverageLevel: 'medium' as CoverageLevel,
+    summary: '',
+  });
+
+  // Cluster Item Modal
+  const [itemModalOpen, setItemModalOpen] = useState(false);
+  const [targetFolderId, setTargetFolderId] = useState('');
+  const [editingItem, setEditingItem] = useState<{ folderId: string; item: TopicItem } | null>(null);
+  const [deletingItem, setDeletingItem] = useState<{ folderId: string; item: TopicItem } | null>(
+    null
+  );
+  const [itemForm, setItemForm] = useState({
+    title: '',
+    type: 'cluster' as TopicItemType,
+    status: 'needs-content' as TopicItemStatus,
+    targetUrl: '',
+  });
+
+  const activeDrawerInfo = useMemo(() => {
+    if (!drawerTarget) return null;
+    const folder = state.folders.find((f) => f.id === drawerTarget.folderId);
+    const item = folder?.items.find((i) => i.id === drawerTarget.itemId);
+    if (!folder || !item) return null;
+    return { folder, item };
+  }, [drawerTarget, state.folders]);
+
+  const totalArticles = useMemo(
+    () => state.folders.reduce((sum, f) => sum + f.items.length, 0),
+    [state.folders]
+  );
+
+  const approvedCount = useMemo(
+    () =>
+      state.folders.reduce(
+        (sum, f) => sum + f.items.filter((it) => it.promptPack?.approved).length,
+        0
+      ),
+    [state.folders]
+  );
+
+  const openPromptDrawer = (folder: TopicFolder, item: TopicItem) => {
+    setDrawerTarget({ folderId: folder.id, itemId: item.id });
+    setPromptDraft(
+      item.promptPack ??
+        makeDefaultPromptPack(
+          item.title,
+          folder.title,
+          brandBook.siteName || activeProject.name,
+          item.researchSource ?? defaultSource
+        )
+    );
+    setNewInlinePrompt('');
+  };
+
+  const handleSavePromptDrawer = (approve: boolean) => {
+    if (!activeDrawerInfo || !promptDraft) return;
+    const nextPack: TopicPromptPack = {
+      ...promptDraft,
+      approved: approve ? true : promptDraft.approved,
+      updatedAtText: approve ? 'تأییدشده' : 'ذخیره‌شده',
+    };
+    updateTopicItem(activeDrawerInfo.folder.id, activeDrawerInfo.item.id, {
+      promptPack: nextPack,
+    });
+    notify(
+      approve
+        ? `پرامپت و تنظیمات سئو «${activeDrawerInfo.item.title}» تأیید شد.`
+        : 'تغییرات پرامپت ذخیره شد.',
+      'success'
+    );
+    setDrawerTarget(null);
+  };
+
+  const handleSuggestTree = () => {
+    setSuggestingTree(true);
+    window.setTimeout(() => {
+      const selectedKw = state.keywords.filter((k) => k.selected)[0]?.keyword || 'لپ‌تاپ مهندسی';
+      const newFolder: TopicFolder = {
+        id: `fld-ai-${Date.now().toString().slice(-4)}`,
+        title: `راهنمای تخصصی ${selectedKw}`,
+        parentCategory: activeProject.name,
+        coverageLabel: 'پیشنهاد هوش مصنوعی',
+        coverageLevel: 'medium',
+        keywordsCount: 5,
+        pagesCount: 3,
+        summary: `ساختار پیشنهادی بر اساس تحقیق ${defaultSource === 'perplexity' ? 'Perplexity' : 'گوگل'} برای پوشش کامل موضوع.`,
+        researchSource: defaultSource,
+        items: [
+          {
+            id: `top-p-${Date.now()}`,
+            type: 'pillar',
+            title: `راهنمای جامع ${selectedKw} در سال ۱۴۰۵`,
+            status: 'needs-content',
+            researchSource: defaultSource,
+            promptPack: makeDefaultPromptPack(
+              `راهنمای جامع ${selectedKw} در سال ۱۴۰۵`,
+              `راهنمای تخصصی ${selectedKw}`,
+              brandBook.siteName || activeProject.name,
+              defaultSource
+            ),
+          },
+          {
+            id: `top-c1-${Date.now()}`,
+            type: 'cluster',
+            title: `مقایسه بهترین مدل‌های ${selectedKw} بر اساس بودجه`,
+            status: 'needs-content',
+            researchSource: defaultSource,
+          },
+          {
+            id: `top-c2-${Date.now()}`,
+            type: 'cluster',
+            title: `سؤالات متداول پیش از خرید ${selectedKw}`,
+            status: 'draft',
+            researchSource: defaultSource,
+          },
+        ],
+      };
+      addSuggestedFolders([newFolder]);
+      setSuggestingTree(false);
+    }, 320);
+  };
+
+  const openAddFolder = () => {
+    setEditingFolder(null);
+    setFolderForm({
+      title: '',
+      parentCategory: activeProject.name,
+      coverageLevel: 'medium',
+      summary: '',
+    });
+    setFolderModalOpen(true);
+  };
+
+  const openEditFolder = (f: TopicFolder) => {
+    setEditingFolder(f);
+    setFolderForm({
+      title: f.title,
+      parentCategory: f.parentCategory,
+      coverageLevel: f.coverageLevel,
+      summary: f.summary,
+    });
+    setFolderModalOpen(true);
+  };
+
+  const handleSaveFolder = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!folderForm.title.trim()) return;
+    if (editingFolder) {
+      updateFolder(editingFolder.id, {
+        title: folderForm.title.trim(),
+        parentCategory: folderForm.parentCategory.trim() || activeProject.name,
+        coverageLevel: folderForm.coverageLevel,
+        summary: folderForm.summary.trim(),
+      });
+    } else {
+      addFolder({
+        title: folderForm.title.trim(),
+        parentCategory: folderForm.parentCategory.trim() || activeProject.name,
+        coverageLevel: folderForm.coverageLevel,
+        coverageLabel: 'پیلار جدید',
+        keywordsCount: 4,
+        pagesCount: 1,
+        summary: folderForm.summary.trim() || 'پیلار موضوعی و کلاسترهای مرتبط',
+        researchSource: defaultSource,
+      });
+    }
+    setFolderModalOpen(false);
+  };
+
+  const openAddCluster = (folderId: string) => {
+    setTargetFolderId(folderId);
+    setEditingItem(null);
+    setItemForm({
+      title: '',
+      type: 'cluster',
+      status: 'needs-content',
+      targetUrl: '',
+    });
+    setItemModalOpen(true);
+  };
+
+  const openEditItem = (folderId: string, item: TopicItem) => {
+    setTargetFolderId(folderId);
+    setEditingItem({ folderId, item });
+    setItemForm({
+      title: item.title,
+      type: item.type,
+      status: item.status,
+      targetUrl: item.targetUrl || '',
+    });
+    setItemModalOpen(true);
+  };
+
+  const handleSaveItem = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!itemForm.title.trim() || !targetFolderId) return;
+    const payload = {
+      title: itemForm.title.trim(),
+      type: itemForm.type,
+      status: itemForm.status,
+      targetUrl: itemForm.targetUrl.trim() || undefined,
+      researchSource: defaultSource,
+    };
+    if (editingItem) {
+      updateTopicItem(editingItem.folderId, editingItem.item.id, payload);
+    } else {
+      addTopicItem(targetFolderId, payload);
+    }
+    setItemModalOpen(false);
+  };
+
+  const handleProceedToStudio = () => {
+    const firstFolder = state.folders[0];
+    const firstItem =
+      firstFolder?.items.find((i) => i.promptPack?.approved) ?? firstFolder?.items[0];
+    if (firstFolder && firstItem) {
+      loadTopicIntoStudio(
+        firstItem.title,
+        `${firstFolder.parentCategory} > ${firstFolder.title}`,
+        firstItem.promptPack ??
+          makeDefaultPromptPack(
+            firstItem.title,
+            firstFolder.title,
+            brandBook.siteName || activeProject.name,
+            firstItem.researchSource ?? defaultSource
+          ),
+        firstItem.researchSource ?? defaultSource
+      );
+    }
+    router.push('/studio');
+  };
+
+  return (
+    <AppShell
+      title="درخت موضوعی و پرامپت‌ها"
+      stepText="گام ۴ از ۶"
+      subtitle="پیلارها و کلاسترها را بررسی کنید، پرامپت هر کلاستر را تأیید کنید و نقشه لینک را ببینید"
+    >
+      <WizardStepper currentStep={3} />
+
+      {/* Top View Switcher & Compact Actions */}
+      <section className="bg-surface border border-border rounded-2xl p-4 sm:p-5 card-elevated flex flex-col md:flex-row md:items-center justify-between gap-3.5">
+        <div
+          className="inline-flex items-center gap-1 p-1 rounded-xl bg-canvas border border-border self-start"
+          role="tablist"
+          aria-label="نمای درخت موضوعی"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={viewMode === 'matrix'}
+            onClick={() => setViewMode('matrix')}
+            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-[12.5px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
+              viewMode === 'matrix'
+                ? 'bg-primary text-on-primary'
+                : 'text-text-secondary hover:text-text-primary'
+            }`}
+          >
+            <LayoutGrid className="w-4 h-4 shrink-0" />
+            <span>نمای ماتریسی</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={viewMode === 'graph'}
+            onClick={() => setViewMode('graph')}
+            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-[12.5px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
+              viewMode === 'graph'
+                ? 'bg-primary text-on-primary'
+                : 'text-text-secondary hover:text-text-primary'
+            }`}
+          >
+            <Network className="w-4 h-4 shrink-0" />
+            <span>نمای گرافیکی درختی</span>
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 text-[12px]">
+          <span className="text-text-secondary tabular-nums ml-1">
+            {formatNumber(state.folders.length)} پیلار · {formatNumber(totalArticles)} عنوان ·{' '}
+            <strong className="text-geo-teal">{formatNumber(approvedCount)} تأییدشده</strong>
+          </span>
+          <button
+            type="button"
+            disabled={suggestingTree}
+            onClick={handleSuggestTree}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-geo-teal/35 bg-geo-teal-soft/50 hover:bg-geo-teal hover:text-on-geo-teal text-on-geo-teal-soft font-bold transition-colors cursor-pointer whitespace-nowrap disabled:opacity-60"
+          >
+            {suggestingTree ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Sparkles className="w-3.5 h-3.5" />
+            )}
+            <span>پیشنهاد پیلار هوشمند</span>
+          </button>
+          <button
+            type="button"
+            onClick={openAddFolder}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-border bg-canvas hover:bg-surface-subtle text-text-primary font-medium transition-colors cursor-pointer whitespace-nowrap"
+          >
+            <FolderPlus className="w-3.5 h-3.5 text-primary" />
+            <span>پیلار جدید</span>
+          </button>
+        </div>
+      </section>
+
+      {/* TAB 1: Horizontal Matrix Layout (Right = Pillar, Directly Opposite = Clusters) */}
+      {viewMode === 'matrix' && (
+        <section className="flex flex-col gap-4">
+          {state.folders.length === 0 ? (
+            <div className="bg-surface border border-dashed border-border-strong rounded-2xl p-10 text-center text-[13px] text-text-secondary">
+              هنوز پیلاری ایجاد نشده است. از دکمه «پیلار جدید» یا «پیشنهاد پیلار هوشمند» استفاده کنید.
+            </div>
+          ) : (
+            state.folders.map((folder) => {
+              const pillarItem =
+                folder.items.find((i) => i.type === 'pillar') ?? folder.items[0] ?? null;
+              const clusterItems = folder.items.filter((i) => i.id !== pillarItem?.id);
+
+              return (
+                <div
+                  key={folder.id}
+                  className="bg-surface border border-border rounded-2xl p-4 sm:p-5 card-elevated grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch"
+                >
+                  {/* Right Column (RTL Start): Pillar Card */}
+                  <div className="md:col-span-4 rounded-xl bg-primary-soft/55 border border-primary/25 p-4 flex flex-col justify-between gap-3 min-w-0">
+                    <div className="flex flex-col gap-2">
+                      <div className="flex items-center justify-between gap-2 text-[11px]">
+                        <span className="font-bold text-primary">پیلار اصلی</span>
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => openEditFolder(folder)}
+                            aria-label={`ویرایش پیلار ${folder.title}`}
+                            className="p-1 rounded-lg text-text-secondary hover:text-primary hover:bg-surface cursor-pointer"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDeletingFolder(folder)}
+                            aria-label={`حذف پیلار ${folder.title}`}
+                            className="p-1 rounded-lg text-error hover:bg-error-soft cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+
+                      <h2 className="font-bold text-[15.5px] text-text-primary leading-snug">
+                        {folder.title}
+                      </h2>
+                      {pillarItem && (
+                        <p className="text-[12.5px] text-text-secondary leading-relaxed">
+                          صفحه مرجع: <strong className="text-text-primary">{pillarItem.title}</strong>
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-primary/15">
+                      <span className="text-[11.5px] text-text-secondary tabular-nums">
+                        {formatNumber(clusterItems.length)} کلاستر متصل
+                      </span>
+                      {pillarItem && (
+                        <button
+                          type="button"
+                          onClick={() => openPromptDrawer(folder, pillarItem)}
+                          className="inline-flex items-center gap-1 text-[12px] font-bold text-primary hover:underline cursor-pointer"
+                        >
+                          <SlidersHorizontal className="w-3.5 h-3.5" />
+                          <span>پرامپت و سئو پیلار</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Left Column (Directly Opposite): Cluster Cards Grid */}
+                  <div className="md:col-span-8 flex flex-col justify-between gap-3 min-w-0">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[12px] font-bold text-text-secondary">
+                        کلاسترهای زیرمجموعه (روی هر کارت برای ویرایش پرامپت و سئو کلیک کنید)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => openAddCluster(folder.id)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border bg-canvas hover:border-primary text-[11.5px] font-bold text-primary cursor-pointer whitespace-nowrap shrink-0"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>افزودن کلاستر</span>
+                      </button>
+                    </div>
+
+                    {clusterItems.length === 0 ? (
+                      <div className="flex-1 rounded-xl border border-dashed border-border-strong bg-canvas p-5 flex items-center justify-center text-[12.5px] text-text-secondary">
+                        هنوز کلاستری مقابل این پیلار اضافه نشده است.
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        {clusterItems.map((cluster) => {
+                          const isApproved = Boolean(cluster.promptPack?.approved);
+                          return (
+                            <div
+                              key={cluster.id}
+                              onClick={() => openPromptDrawer(folder, cluster)}
+                              role="button"
+                              tabIndex={0}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                  e.preventDefault();
+                                  openPromptDrawer(folder, cluster);
+                                }
+                              }}
+                              className={`rounded-xl p-3.5 border transition-colors flex flex-col justify-between gap-2.5 cursor-pointer text-right ${
+                                isApproved
+                                  ? 'bg-geo-teal-soft/25 border-geo-teal/40 hover:border-geo-teal'
+                                  : 'bg-canvas border-border hover:border-primary'
+                              }`}
+                            >
+                              <div className="flex items-start justify-between gap-2">
+                                <h3 className="font-bold text-[13.5px] text-text-primary leading-snug">
+                                  {cluster.title}
+                                </h3>
+                                <div
+                                  className="flex items-center gap-0.5 shrink-0"
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  <button
+                                    type="button"
+                                    onClick={() => openEditItem(folder.id, cluster)}
+                                    aria-label={`ویرایش عنوان ${cluster.title}`}
+                                    className="p-1 rounded-md text-text-secondary hover:text-primary cursor-pointer"
+                                  >
+                                    <Pencil className="w-3.5 h-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setDeletingItem({ folderId: folder.id, item: cluster })}
+                                    aria-label={`حذف ${cluster.title}`}
+                                    className="p-1 rounded-md text-error hover:bg-error-soft cursor-pointer"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              </div>
+
+                              <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
+                                <span className="inline-flex items-center gap-1 text-text-secondary">
+                                  <Link2 className="w-3.5 h-3.5 text-geo-teal" />
+                                  <span>لینک داخلی به پیلار</span>
+                                </span>
+                                {isApproved ? (
+                                  <span className="inline-flex items-center gap-1 font-bold text-geo-teal">
+                                    <CheckCircle2 className="w-3.5 h-3.5" />
+                                    <span>پرامپت تأییدشده</span>
+                                  </span>
+                                ) : (
+                                  <span className="font-bold text-primary">
+                                    تنظیم پرامپت و سئو
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </section>
+      )}
+
+      {/* TAB 2: Structured SVG Visual Tree Graph with PNG/SVG Download */}
+      {viewMode === 'graph' && (
+        <section className="bg-surface border border-border rounded-2xl p-4 sm:p-6 card-elevated">
+          <ClusterTreeGraph
+            projectName={activeProject.name}
+            projectDomain={activeProject.domain}
+            folders={state.folders}
+            onSelectNode={openPromptDrawer}
+            onNotify={notify}
+          />
+        </section>
+      )}
+
+      {/* Single Unified Bottom CTA */}
+      <WizardBottomBar
+        prevHref="/keywords"
+        prevLabel="گام قبلی (کلیدواژه)"
+        onNext={handleProceedToStudio}
+        nextLabel="تأیید و رفتن به تولید محتوا"
+        helperText={`${formatNumber(approvedCount)} از ${formatNumber(totalArticles)} عنوان آماده تولید در استودیو هستند.`}
+      />
+
+      {/* Slide-Over Drawer: Edit & Approve Prompts + SEO for Clicked Cluster/Pillar */}
+      <Drawer
+        open={Boolean(activeDrawerInfo && promptDraft)}
+        onClose={() => setDrawerTarget(null)}
+        title={activeDrawerInfo?.item.title || 'تنظیمات پرامپت و سئو'}
+        subtitle={
+          activeDrawerInfo
+            ? `${activeDrawerInfo.item.type === 'pillar' ? 'پیلار' : 'کلاستر'} · ${activeDrawerInfo.folder.title}`
+            : undefined
+        }
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => handleSavePromptDrawer(true)}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-geo-teal hover:opacity-95 text-on-geo-teal text-[12.5px] font-bold cursor-pointer"
+            >
+              <CheckCircle2 className="w-4 h-4" />
+              <span>تأیید و ذخیره پرامپت</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSavePromptDrawer(false)}
+              className="px-4 py-2 rounded-xl border border-border bg-surface hover:bg-surface-subtle text-[12.5px] font-medium text-text-primary cursor-pointer"
+            >
+              ذخیره پیش‌نویس
+            </button>
+          </>
+        }
+      >
+        {promptDraft && (
+          <div className="flex flex-col gap-4">
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[12.5px] font-bold text-text-primary">پرامپت متن مقاله</span>
+              <textarea
+                rows={4}
+                value={promptDraft.articlePrompt}
+                onChange={(e) =>
+                  setPromptDraft({ ...promptDraft, articlePrompt: e.target.value })
+                }
+                className="px-3.5 py-2.5 rounded-xl border border-border bg-canvas text-[12.5px] leading-relaxed text-text-primary focus:border-primary focus:outline-none"
+              />
+            </label>
+
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[12.5px] font-bold text-text-primary">پرامپت تصویر شاخص</span>
+              <textarea
+                rows={2}
+                value={promptDraft.featuredImagePrompt}
+                onChange={(e) =>
+                  setPromptDraft({ ...promptDraft, featuredImagePrompt: e.target.value })
+                }
+                className="px-3.5 py-2.5 rounded-xl border border-border bg-canvas text-[12.5px] leading-relaxed text-text-primary focus:border-primary focus:outline-none"
+              />
+            </label>
+
+            {/* Inline Image Prompts */}
+            <div className="flex flex-col gap-2">
+              <span className="text-[12.5px] font-bold text-text-primary">
+                پرامپت تصاویر داخل متن ({formatNumber(promptDraft.inlineImagePrompts.length)})
+              </span>
+              {promptDraft.inlineImagePrompts.map((p, idx) => (
+                <div key={idx} className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={p}
+                    onChange={(e) => {
+                      const next = [...promptDraft.inlineImagePrompts];
+                      next[idx] = e.target.value;
+                      setPromptDraft({ ...promptDraft, inlineImagePrompts: next });
+                    }}
+                    className="flex-1 px-3 py-2 rounded-xl border border-border bg-canvas text-[12px] text-text-primary focus:border-primary focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    aria-label="حذف پرامپت تصویر داخلی"
+                    onClick={() =>
+                      setPromptDraft({
+                        ...promptDraft,
+                        inlineImagePrompts: promptDraft.inlineImagePrompts.filter(
+                          (_, i) => i !== idx
+                        ),
+                      })
+                    }
+                    className="p-2 rounded-lg border border-border text-error hover:bg-error-soft cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ))}
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={newInlinePrompt}
+                  onChange={(e) => setNewInlinePrompt(e.target.value)}
+                  placeholder="افزودن پرامپت تصویر داخلی جدید..."
+                  className="flex-1 px-3 py-2 rounded-xl border border-border bg-surface text-[12px] text-text-primary focus:border-primary focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!newInlinePrompt.trim()) return;
+                    setPromptDraft({
+                      ...promptDraft,
+                      inlineImagePrompts: [
+                        ...promptDraft.inlineImagePrompts,
+                        newInlinePrompt.trim(),
+                      ],
+                    });
+                    setNewInlinePrompt('');
+                  }}
+                  className="px-3 py-2 rounded-xl bg-primary-soft text-primary text-[12px] font-bold cursor-pointer whitespace-nowrap"
+                >
+                  افزودن
+                </button>
+              </div>
+            </div>
+
+            {/* SEO & GEO Settings */}
+            <div className="pt-3 border-t border-border flex flex-col gap-3">
+              <h3 className="font-bold text-[13px] text-text-primary">تنظیمات سئو و GEO</h3>
+              <label className="flex flex-col gap-1">
+                <span className="text-[12px] font-bold text-text-secondary">عنوان سئو (Meta Title)</span>
+                <input
+                  type="text"
+                  value={promptDraft.metaTitle}
+                  onChange={(e) => setPromptDraft({ ...promptDraft, metaTitle: e.target.value })}
+                  className="px-3 py-2 rounded-xl border border-border bg-canvas text-[12.5px] text-text-primary focus:border-primary focus:outline-none"
+                />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="text-[12px] font-bold text-text-secondary">توضیحات سئو (Meta Description)</span>
+                <textarea
+                  rows={2}
+                  value={promptDraft.metaDescription}
+                  onChange={(e) =>
+                    setPromptDraft({ ...promptDraft, metaDescription: e.target.value })
+                  }
+                  className="px-3 py-2 rounded-xl border border-border bg-canvas text-[12.5px] text-text-primary focus:border-primary focus:outline-none"
+                />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="text-[12px] font-bold text-text-secondary">نشانی صفحه (Slug)</span>
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={promptDraft.slug}
+                  onChange={(e) => setPromptDraft({ ...promptDraft, slug: e.target.value })}
+                  className="px-3 py-2 rounded-xl border border-border bg-canvas text-[12.5px] text-text-primary focus:border-primary focus:outline-none"
+                />
+              </label>
+              <label className="flex items-center gap-2 text-[12.5px] text-text-primary cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={promptDraft.schemaEnabled}
+                  onChange={(e) =>
+                    setPromptDraft({ ...promptDraft, schemaEnabled: e.target.checked })
+                  }
+                  className="accent-geo-teal w-4 h-4"
+                />
+                <span>تولید خودکار داده ساختاریافته (Schema + FAQ)</span>
+              </label>
+            </div>
+          </div>
+        )}
+      </Drawer>
+
+      {/* Pillar Add/Edit Modal */}
+      <Modal
+        open={folderModalOpen}
+        onClose={() => setFolderModalOpen(false)}
+        title={editingFolder ? 'ویرایش پیلار' : 'افزودن پیلار جدید'}
+      >
+        <form onSubmit={handleSaveFolder} className="flex flex-col gap-3.5">
+          <label className="flex flex-col gap-1">
+            <span className="text-[12px] font-bold text-text-primary">عنوان پیلار</span>
+            <input
+              type="text"
+              required
+              autoFocus
+              value={folderForm.title}
+              onChange={(e) => setFolderForm({ ...folderForm, title: e.target.value })}
+              placeholder="مثلاً: راهنمای خرید لپ‌تاپ مهندسی"
+              className="px-3.5 py-2.5 rounded-xl border border-border bg-canvas text-[13px] text-text-primary focus:border-primary focus:outline-none"
+            />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-[12px] font-bold text-text-primary">دسته‌بندی والد</span>
+            <input
+              type="text"
+              value={folderForm.parentCategory}
+              onChange={(e) => setFolderForm({ ...folderForm, parentCategory: e.target.value })}
+              className="px-3.5 py-2.5 rounded-xl border border-border bg-canvas text-[13px] text-text-primary focus:border-primary focus:outline-none"
+            />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-[12px] font-bold text-text-primary">خلاصه هدف پیلار</span>
+            <textarea
+              rows={2}
+              value={folderForm.summary}
+              onChange={(e) => setFolderForm({ ...folderForm, summary: e.target.value })}
+              className="px-3.5 py-2 rounded-xl border border-border bg-canvas text-[13px] text-text-primary focus:border-primary focus:outline-none"
+            />
+          </label>
+          <div className="flex justify-end gap-2 pt-3 border-t border-border">
+            <button
+              type="button"
+              onClick={() => setFolderModalOpen(false)}
+              className="px-4 py-2 rounded-xl border border-border bg-canvas text-[13px] text-text-secondary cursor-pointer"
+            >
+              انصراف
+            </button>
+            <button
+              type="submit"
+              className="px-5 py-2 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[13px] font-bold cursor-pointer"
+            >
+              ذخیره پیلار
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Cluster Item Add/Edit Modal */}
+      <Modal
+        open={itemModalOpen}
+        onClose={() => setItemModalOpen(false)}
+        title={editingItem ? 'ویرایش عنوان خوشه' : 'افزودن کلاستر جدید'}
+      >
+        <form onSubmit={handleSaveItem} className="flex flex-col gap-3.5">
+          <label className="flex flex-col gap-1">
+            <span className="text-[12px] font-bold text-text-primary">عنوان مقاله / کلاستر</span>
+            <input
+              type="text"
+              required
+              autoFocus
+              value={itemForm.title}
+              onChange={(e) => setItemForm({ ...itemForm, title: e.target.value })}
+              className="px-3.5 py-2.5 rounded-xl border border-border bg-canvas text-[13px] text-text-primary focus:border-primary focus:outline-none"
+            />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-[12px] font-bold text-text-primary">نشانی هدف (اختیاری)</span>
+            <input
+              type="text"
+              dir="ltr"
+              value={itemForm.targetUrl}
+              onChange={(e) => setItemForm({ ...itemForm, targetUrl: e.target.value })}
+              placeholder="/blog/my-cluster"
+              className="px-3.5 py-2.5 rounded-xl border border-border bg-canvas text-[13px] text-text-primary focus:border-primary focus:outline-none"
+            />
+          </label>
+          <div className="flex justify-end gap-2 pt-3 border-t border-border">
+            <button
+              type="button"
+              onClick={() => setItemModalOpen(false)}
+              className="px-4 py-2 rounded-xl border border-border bg-canvas text-[13px] text-text-secondary cursor-pointer"
+            >
+              انصراف
+            </button>
+            <button
+              type="submit"
+              className="px-5 py-2 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[13px] font-bold cursor-pointer"
+            >
+              ذخیره کلاستر
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      <ConfirmDeleteModal
+        open={Boolean(deletingFolder)}
+        onClose={() => setDeletingFolder(null)}
+        onConfirm={() => deletingFolder && deleteFolder(deletingFolder.id)}
+        title="تأیید حذف پیلار"
+        itemLabel={deletingFolder?.title ?? ''}
+      />
+
+      <ConfirmDeleteModal
+        open={Boolean(deletingItem)}
+        onClose={() => setDeletingItem(null)}
+        onConfirm={() =>
+          deletingItem && deleteTopicItem(deletingItem.folderId, deletingItem.item.id)
+        }
+        title="تأیید حذف کلاستر"
+        itemLabel={deletingItem?.item.title ?? ''}
+      />
+    </AppShell>
+  );
+}

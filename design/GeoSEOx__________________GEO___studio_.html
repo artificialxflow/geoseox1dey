@@ -1,0 +1,361 @@
+<!DOCTYPE html><html lang="fa" dir="rtl"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>استودیوی تولید GEO — GeoSEOx | جئوسئو‌ایکس</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="50a2bf2fe78c8efe===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'background': '#E9EEF6',
+        'background-mist': '#EEF1FA',
+        'canvas': '#EEF2F9',
+        'surface': '#FAFBFD',
+        'surface-subtle': '#E2E8F4',
+        'border': '#D5DCE8',
+        'border-strong': '#BCC7D8',
+        'text-primary': '#0F172A',
+        'text-secondary': '#475569',
+        'text-muted': '#64748B',
+        'primary': '#4F46E5',
+        'primary-end': '#6366F1',
+        'on-primary': '#FFFFFF',
+        'primary-hover': '#4338CA',
+        'primary-soft': '#EEF2FF',
+        'on-primary-soft': '#3730A3',
+        'violet': '#7C3AED',
+        'on-violet': '#FFFFFF',
+        'violet-soft': '#F3E8FF',
+        'on-violet-soft': '#5B21B6',
+        'geo-teal': '#0D9488',
+        'on-geo-teal': '#1D1D1D',
+        'geo-teal-soft': '#CCFBF1',
+        'on-geo-teal-soft': '#115E59',
+        'warning': '#D97706',
+        'on-warning': '#2A2A2A',
+        'warning-soft': '#FEF3C7',
+        'on-warning-soft': '#92400E',
+        'error': '#E11D48',
+        'on-error': '#FFFFFF',
+        'error-soft': '#FFE4E6',
+        'on-error-soft': '#9F1239',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '10px',
+        'lg': '12px',
+        'xl': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '64px',
+        'page-margin': '32px',
+      },
+      fontFamily: {
+        'display': ['"Vazirmatn"', 'sans-serif'],
+        'headline': ['"Vazirmatn"', 'sans-serif'],
+        'title': ['"Vazirmatn"', 'sans-serif'],
+        'body': ['"Vazirmatn"', 'sans-serif'],
+        'label': ['"Vazirmatn"', 'sans-serif'],
+        'tech': ['"Inter"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '60px', fontWeight: '800' }],
+        'display-lg-mobile': ['30px', { lineHeight: '42px', fontWeight: '800' }],
+        'headline-lg': ['28px', { lineHeight: '40px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '32px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '28px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '24px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '28px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '24px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '20px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+        'tech-sm': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '18px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+    .card-elevated { box-shadow: 0 6px 20px -4px rgba(15, 23, 42, 0.06); }
+  </style>
+</head>
+<body class="bg-background text-text-primary font-body min-h-screen antialiased flex flex-col overflow-x-hidden">
+
+  <!-- Distraction-Free Studio Top Bar -->
+  <header class="h-16 bg-surface/95 backdrop-blur-md border-b border-border px-4 sm:px-6 flex items-center justify-between gap-3 sticky top-0 z-20">
+    <div class="flex items-center gap-2.5 sm:gap-4 min-w-0">
+      <a href="../dashboard/UnifiedDashboard.html" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg border border-border bg-background-mist hover:bg-surface-subtle text-text-secondary font-label text-label-md transition-colors shrink-0">
+        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
+        <span class="hidden sm:inline">بازگشت به داشبورد</span>
+      </a>
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="font-tech font-bold text-title-md text-text-primary shrink-0" dir="ltr">GeoSEO<span class="text-primary">x</span></span>
+        <span class="text-border-strong">/</span>
+        <h1 class="font-title text-title-md text-text-primary truncate">استودیوی تولید GEO</h1>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-3 shrink-0">
+      <span class="hidden md:inline font-body text-body-sm text-text-secondary tabular-nums">ذخیره خودکار در ۱۲ ثانیه پیش</span>
+      <div class="inline-flex items-center p-1 rounded-lg bg-surface-subtle border border-border gap-1">
+        <button type="button" class="px-2.5 py-1 rounded bg-surface text-text-primary border border-border font-label text-label-sm">پیش‌نمایش</button>
+        <button type="button" class="px-2.5 py-1 rounded text-text-secondary hover:text-text-primary font-label text-label-sm" dir="ltr">Markdown</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Tablet/Mobile Pane Switcher (<lg) -->
+  <div class="lg:hidden bg-surface border-b border-border px-4 py-2 sticky top-16 z-10">
+    <div class="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-background-mist border border-border">
+      <button type="button" onclick="switchStudioPane(&#39;editor&#39;)" id="st-tab-editor" class="py-2 rounded-lg bg-surface text-primary border border-border font-label text-label-md shadow-xs">متن و ویرایش</button>
+      <button type="button" onclick="switchStudioPane(&#39;context&#39;)" id="st-tab-context" class="py-2 rounded-lg text-text-secondary font-label text-label-md">بافت و لینک‌ها</button>
+      <button type="button" onclick="switchStudioPane(&#39;inspector&#39;)" id="st-tab-inspector" class="py-2 rounded-lg text-text-secondary font-label text-label-md">بازرس GEO</button>
+    </div>
+  </div>
+
+  <!-- 3-Pane RTL Desktop Editor -->
+  <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 min-w-0">
+    <!-- Right Pane: RAG Context & Outline (3 cols) -->
+    <aside id="pane-context" class="hidden lg:flex lg:col-span-3 bg-surface border-l border-border p-4 sm:p-5 flex-col gap-5 min-w-0">
+      <div class="flex flex-col gap-2.5">
+        <div class="flex items-center justify-between">
+          <h2 class="font-title text-title-md text-text-primary">بافت RAG و ساختار</h2>
+          <span class="px-2.5 py-0.5 rounded-full bg-primary-soft text-on-primary-soft font-label text-label-sm">تجاری</span>
+        </div>
+        <div class="flex flex-wrap gap-1.5">
+          <span class="px-2.5 py-0.5 rounded-md bg-background-mist border border-border font-label text-label-sm text-text-secondary">سرور GPU فارسی</span>
+          <span class="px-2.5 py-0.5 rounded-md bg-background-mist border border-border font-label text-label-sm text-text-secondary">استنتاج مدل AI</span>
+          <span class="px-2.5 py-0.5 rounded-md bg-background-mist border border-border font-label text-label-sm text-text-secondary">H100 ایران</span>
+        </div>
+      </div>
+
+      <!-- SERP Headings Checklist -->
+      <div class="flex flex-col gap-2.5 pt-4 border-t border-border">
+        <h3 class="font-label text-label-md text-text-secondary">سرفصل‌های پیشنهادی گوگل و AI</h3>
+        <label class="flex items-start gap-2 text-body-sm text-text-primary cursor-pointer">
+          <input type="checkbox" checked class="mt-0.5 rounded border-border-strong text-geo-teal focus:ring-geo-teal">
+          <span>پاسخ مستقیم: کدام سرور برای اجرای مدل‌های فارسی مناسب‌تر است؟</span>
+        </label>
+        <label class="flex items-start gap-2 text-body-sm text-text-primary cursor-pointer">
+          <input type="checkbox" checked class="mt-0.5 rounded border-border-strong text-geo-teal focus:ring-geo-teal">
+          <span>مقایسه عملکرد H100 و A100 در مدل‌های ۷۰B</span>
+        </label>
+        <label class="flex items-start gap-2 text-body-sm text-text-secondary cursor-pointer">
+          <input type="checkbox" class="mt-0.5 rounded border-border-strong text-geo-teal focus:ring-geo-teal">
+          <span>جدول محاسبه هزینهٔ هر ۱ میلیون توکن</span>
+        </label>
+      </div>
+
+      <!-- Matched Existing Site Pages from RAG -->
+      <div class="flex flex-col gap-2.5 pt-4 border-t border-border">
+        <div class="flex items-center justify-between">
+          <h3 class="font-label text-label-md text-text-secondary">لینک‌های داخلی پیشنهادی (RAG)</h3>
+          <span class="font-tech text-tech-sm text-on-geo-teal-soft" dir="ltr">Auto-Matched</span>
+        </div>
+        <label class="p-3 rounded-xl bg-background-mist border border-border flex items-center gap-2.5 cursor-pointer">
+          <input type="checkbox" checked class="rounded border-border-strong text-primary focus:ring-primary">
+          <div class="flex flex-col min-w-0">
+            <span class="font-body text-body-sm text-text-primary truncate">سرور اختصاصی NVIDIA H100</span>
+            <span class="font-tech text-tech-sm text-text-secondary truncate" dir="ltr">/products/gpu-h100 (96%)</span>
+          </div>
+        </label>
+        <label class="p-3 rounded-xl bg-background-mist border border-border flex items-center gap-2.5 cursor-pointer">
+          <input type="checkbox" checked class="rounded border-border-strong text-primary focus:ring-primary">
+          <div class="flex flex-col min-w-0">
+            <span class="font-body text-body-sm text-text-primary truncate">راهنمای انتخاب سرور ابری</span>
+            <span class="font-tech text-tech-sm text-text-secondary truncate" dir="ltr">/blog/cloud-server-guide (89%)</span>
+          </div>
+        </label>
+      </div>
+    </aside>
+
+    <!-- Center Pane: Rich Editor (6 cols) -->
+    <section id="pane-editor" class="lg:col-span-6 p-4 sm:p-6 lg:p-8 flex flex-col gap-5 max-w-3xl mx-auto w-full min-w-0">
+      <!-- Inline AI Rewrite Toolbar -->
+      <div class="bg-surface border border-border rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 card-elevated">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg hover:bg-violet-soft/60 text-on-violet-soft font-label text-label-sm transition-colors">
+            <span class="material-symbols-outlined text-[16px] text-violet" aria-hidden="true">auto_awesome</span>
+            <span>بازنویسی با AI</span>
+          </button>
+          <button type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg hover:bg-surface-subtle text-text-secondary font-label text-label-sm transition-colors">
+            <span>افزودن بلوک پاسخ مستقیم GEO</span>
+          </button>
+          <button type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg hover:bg-surface-subtle text-text-secondary font-label text-label-sm transition-colors">
+            <span>خلاصه‌سازی</span>
+          </button>
+        </div>
+        <span class="font-body text-body-sm text-text-secondary tabular-nums">۱,۴۲۰ کلمه</span>
+      </div>
+
+      <!-- Cover Image Card -->
+      <div class="bg-surface border border-border rounded-xl overflow-hidden card-elevated">
+        <img src="https://lh3.googleusercontent.com/aida/ALJJyrCsVS9tJlYqpdBYOYRNqM4XVnCJ0ZGDyj1S9dcJVPPOxSU3hsLGSb9hWijBfLptaD93FVpWFtFbLphs27xboz2iMSkXhcQw38dUP_N0FtpOIPJeDCYURWAzfazwbhy9FvS7k1m2kBh1VLa3NqpwYx4O5XvTyeD_wE4gzvGEExynF3Qfg08Favtz2VuNTAGVwoERpc05SQ85YEG8ZeVXum3nlb2UJ_-ZUqHHXdS5gLr03aTv4Sa5-qQXNMWg" alt="تصویر شاخص مقاله" class="w-full h-48 sm:h-56 object-cover" data-stitch-original-src="98f45875d21b0b0c===../../images/studio_cover_rag.jpg">
+        <div class="px-4 py-2.5 border-t border-border flex flex-wrap items-center justify-between gap-2 bg-background-mist">
+          <span class="font-tech text-tech-sm text-text-secondary truncate" dir="ltr">Storage: Native Cloud Media · studio_cover_rag.jpg</span>
+          <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-surface border border-border hover:bg-surface-subtle font-label text-label-sm text-text-primary">
+            <span class="material-symbols-outlined text-[16px] text-primary" aria-hidden="true">image</span>
+            <span>تولید تصویر با AI</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Rich Article Content -->
+      <article class="bg-surface border border-border rounded-xl p-5 sm:p-7 card-elevated flex flex-col gap-4">
+        <h2 class="font-headline text-headline-md sm:text-headline-lg text-text-primary text-balance">
+          مقایسه سرور اختصاصی GPU برای استنتاج مدل‌های زبان فارسی (vLLM در برابر Ollama)
+        </h2>
+
+        <!-- GEO Direct Answer Block -->
+        <div class="p-4 rounded-xl bg-geo-teal-soft/80 border border-border flex flex-col gap-1.5">
+          <span class="font-label text-label-sm text-on-geo-teal-soft">بلوک پاسخ مستقیم (بهینه‌شده برای نقل‌قول AI)</span>
+          <p class="font-body text-body-md text-text-primary text-pretty">
+            برای استنتاج هم‌زمان مدل‌های زبان فارسی در مقیاس سازمانی، موتور <strong>vLLM</strong> روی سرور اختصاصی NVIDIA H100 به دلیل مدیریت بهینهٔ حافظه تا ۳.۴ برابر توان عملیاتی بالاتری نسبت به Ollama ارائه می‌دهد.
+          </p>
+        </div>
+
+        <p class="font-body text-body-md sm:text-body-lg text-text-secondary text-pretty leading-relaxed">
+          انتخاب زیرساخت مناسب برای میزبانی مدل‌های زبانی بزرگ (LLM) مستقیماً بر تأخیر پاسخ‌گویی و هزینهٔ هر توکن اثر می‌گذارد. اگر قصد راه‌اندازی سرویس‌های چت یا جست‌وجوی معنایی روی <a href="#internal" class="text-primary underline">سرورهای ابری پرسرعت</a> را دارید، معماری حافظهٔ کارت گرافیک تعیین‌کننده است.
+        </p>
+
+        <!-- Inline Image Slot -->
+        <div class="p-4 rounded-xl border border-dashed border-border-strong bg-background-mist flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="material-symbols-outlined text-[20px] text-text-secondary" aria-hidden="true">add_photo_alternate</span>
+            <span class="font-body text-body-sm text-text-secondary">اسلات تصویر درون‌متنی (ذخیره‌سازی خودکار در فضای بومی)</span>
+          </div>
+          <button type="button" class="px-3 py-1 rounded-lg bg-surface border border-border font-label text-label-sm text-text-primary hover:bg-surface-subtle">درج نمودار</button>
+        </div>
+      </article>
+    </section>
+
+    <!-- Left Pane: GEO & SEO Inspector (3 cols) -->
+    <aside id="pane-inspector" class="hidden lg:flex lg:col-span-3 bg-surface border-r border-border p-4 sm:p-5 flex-col justify-between gap-6 min-w-0">
+      <div class="flex flex-col gap-5">
+        <div class="flex items-center justify-between">
+          <h2 class="font-title text-title-md text-text-primary">بازرس GEO و سئو</h2>
+          <span class="font-tech text-tech-sm text-on-geo-teal-soft" dir="ltr">Live Score</span>
+        </div>
+
+        <!-- Circular GEO Readiness Gauge -->
+        <div class="bg-background-mist border border-border rounded-xl p-4 flex items-center gap-3.5">
+          <div class="relative w-16 h-16 shrink-0 flex items-center justify-center">
+            <svg class="w-16 h-16 -rotate-90" viewBox="0 0 64 64">
+              <circle cx="32" cy="32" r="26" fill="none" stroke="#D5DCE8" stroke-width="6"></circle>
+              <circle cx="32" cy="32" r="26" fill="none" stroke="#0D9488" stroke-width="6" stroke-dasharray="163.3" stroke-dashoffset="11.4" stroke-linecap="round"></circle>
+            </svg>
+            <span class="absolute font-tech font-bold text-title-md text-on-geo-teal-soft tabular-nums" dir="ltr">93</span>
+          </div>
+          <div class="flex flex-col gap-0.5 min-w-0">
+            <span class="font-title text-title-md text-text-primary">آمادگی عالی (۹۳/۱۰۰)</span>
+            <span class="font-body text-body-sm text-text-secondary">قابل نقل‌قول در Perplexity و ChatGPT</span>
+          </div>
+        </div>
+
+        <!-- Checklist Items -->
+        <div class="flex flex-col gap-2.5">
+          <div class="flex items-center justify-between py-1 gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="material-symbols-outlined text-[18px] text-geo-teal shrink-0" aria-hidden="true">check_circle</span>
+              <span class="font-body text-body-sm text-text-primary truncate">بلوک پاسخ مستقیم (Direct Answer)</span>
+            </div>
+            <span class="font-tech text-tech-sm text-on-geo-teal-soft shrink-0" dir="ltr">Pass</span>
+          </div>
+          <div class="flex items-center justify-between py-1 gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="material-symbols-outlined text-[18px] text-geo-teal shrink-0" aria-hidden="true">check_circle</span>
+              <span class="font-body text-body-sm text-text-primary truncate">اسکیما FAQ / Product JSON-LD</span>
+            </div>
+            <span class="font-tech text-tech-sm text-on-geo-teal-soft shrink-0" dir="ltr">Valid</span>
+          </div>
+          <div class="flex items-center justify-between py-1 gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="material-symbols-outlined text-[18px] text-geo-teal shrink-0" aria-hidden="true">check_circle</span>
+              <span class="font-body text-body-sm text-text-primary truncate">پوشش موجودیت‌ها (Entities)</span>
+            </div>
+            <span class="font-tech text-tech-sm text-on-geo-teal-soft tabular-nums shrink-0" dir="ltr">12/12</span>
+          </div>
+          <div class="flex items-center justify-between py-1 gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="material-symbols-outlined text-[18px] text-geo-teal shrink-0" aria-hidden="true">check_circle</span>
+              <span class="font-body text-body-sm text-text-primary truncate">هم‌خوانی برند از طریق RAG</span>
+            </div>
+            <span class="font-tech text-tech-sm text-on-geo-teal-soft tabular-nums shrink-0" dir="ltr">96%</span>
+          </div>
+          <div class="flex items-center justify-between py-1 gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="material-symbols-outlined text-[18px] text-warning shrink-0" aria-hidden="true">info</span>
+              <span class="font-body text-body-sm text-text-primary truncate">طول عنوان و توضیحات متا</span>
+            </div>
+            <span class="font-label text-label-sm text-on-warning-soft bg-warning-soft px-2 py-0.5 rounded shrink-0">۱۵۸ کاراکتر</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sticky CTAs -->
+      <div class="flex flex-col gap-2.5 pt-4 border-t border-border sticky bottom-4 bg-surface">
+        <a href="../publishing/NativePublishingQueue.html" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="w-full text-center py-2.5 px-4 rounded-xl bg-primary hover:bg-primary-hover text-on-primary font-label text-label-lg shadow-sm transition-all">
+          <span data-design-text-token="label-lg">ذخیره در صف انتشار</span>
+        </a>
+        <button type="button" class="w-full py-2.5 px-4 rounded-xl bg-background-mist hover:bg-surface-subtle border border-border text-text-primary font-label text-label-lg transition-colors">
+          انتشار فوری
+        </button>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    function switchStudioPane(pane) {
+      const panes = ['editor', 'context', 'inspector'];
+      panes.forEach(p => {
+        const el = document.getElementById('pane-' + p);
+        const tab = document.getElementById('st-tab-' + p);
+        const active = p === pane;
+        if (active) {
+          el.classList.remove('hidden');
+          el.classList.add('flex');
+          tab.className = 'py-2 rounded-lg bg-surface text-primary border border-border font-label text-label-md shadow-xs';
+        } else {
+          el.classList.add('hidden');
+          el.classList.remove('flex');
+          tab.className = 'py-2 rounded-lg text-text-secondary font-label text-label-md';
+        }
+      });
+    }
+  </script>
+
+
+</body></html>

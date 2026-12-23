@@ -1,0 +1,111 @@
+@import "tailwindcss";
+
+@font-face {
+  font-family: "Shabnam";
+  src: url("/fonts/Shabnam.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Shabnam";
+  src: url("/fonts/Shabnam-Medium.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Shabnam";
+  src: url("/fonts/Shabnam-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@theme {
+  --color-background: #F5F7FB;
+  --color-background-mist: #F5F7FB;
+  --color-canvas: #F5F7FB;
+  --color-surface: #FFFFFF;
+  --color-surface-subtle: #F1F5F9;
+  --color-border: #D9E1EC;
+  --color-border-strong: #CBD5E1;
+  --color-text-primary: #172033;
+  --color-text-secondary: #64748B;
+  --color-text-muted: #64748B;
+  --color-primary: #4F46E5;
+  --color-primary-end: #4338CA;
+  --color-on-primary: #FFFFFF;
+  --color-primary-hover: #4338CA;
+  --color-primary-soft: #EEF2FF;
+  --color-on-primary-soft: #3730A3;
+  --color-violet: #6D28D9;
+  --color-on-violet: #FFFFFF;
+  --color-violet-soft: #F3E8FF;
+  --color-on-violet-soft: #5B21B6;
+  --color-geo-teal: #0D9488;
+  --color-on-geo-teal: #FFFFFF;
+  --color-geo-teal-soft: #CCFBF1;
+  --color-on-geo-teal-soft: #0F766E;
+  --color-warning: #D97706;
+  --color-on-warning: #172033;
+  --color-warning-soft: #FEF3C7;
+  --color-on-warning-soft: #92400E;
+  --color-error: #DC2626;
+  --color-on-error: #FFFFFF;
+  --color-error-soft: #FEE2E2;
+  --color-on-error-soft: #991B1B;
+
+  --font-display: "Shabnam", Tahoma, system-ui, sans-serif;
+  --font-headline: "Shabnam", Tahoma, system-ui, sans-serif;
+  --font-title: "Shabnam", Tahoma, system-ui, sans-serif;
+  --font-body: "Shabnam", Tahoma, system-ui, sans-serif;
+  --font-label: "Shabnam", Tahoma, system-ui, sans-serif;
+  --font-tech: "Shabnam", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@layer base {
+  html {
+    direction: rtl;
+    scrollbar-gutter: stable;
+    scroll-behavior: smooth;
+    font-family: "Shabnam", Tahoma, system-ui, sans-serif;
+    overflow-x: clip;
+  }
+
+  body {
+    background-color: #F5F7FB;
+    color: #172033;
+    font-family: "Shabnam", Tahoma, system-ui, sans-serif;
+    overflow-x: clip;
+    min-height: 100dvh;
+  }
+
+  button,
+  a,
+  input,
+  textarea,
+  select {
+    outline-color: #4F46E5;
+  }
+}
+
+.hero-mist {
+  background-color: #F5F7FB;
+  background-image: radial-gradient(circle at 80% 0%, rgba(79, 70, 229, 0.05), transparent 45%);
+}
+
+.card-elevated {
+  box-shadow: 0 1px 3px rgba(23, 32, 51, 0.04), 0 4px 12px -4px rgba(23, 32, 51, 0.05);
+}
+
+.card-elevated-lg {
+  box-shadow: 0 4px 16px -4px rgba(23, 32, 51, 0.08), 0 1px 4px rgba(23, 32, 51, 0.04);
+}
+
+.deep-indigo-band {
+  background-color: #172033;
+}
