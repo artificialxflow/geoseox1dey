@@ -61,61 +61,163 @@ export default function DashboardPage() {
     Math.round((activeProject.quotaUsed / Math.max(activeProject.quotaTotal, 1)) * 100)
   );
 
+  const workflow = state.workflowProgress ?? {
+    brandBookCompleted: false,
+    keywordsCompleted: false,
+    clustersCompleted: false,
+  };
+
   // Dynamic step states (all steps remain unlocked and clickable)
+  const step1Status = workflow.brandBookCompleted ? ('done' as const) : ('current' as const);
+  const step2Status = !workflow.brandBookCompleted
+    ? ('next' as const)
+    : workflow.keywordsCompleted
+      ? ('done' as const)
+      : ('current' as const);
+  const step3Status =
+    !workflow.brandBookCompleted || !workflow.keywordsCompleted
+      ? ('next' as const)
+      : workflow.clustersCompleted
+        ? ('done' as const)
+        : ('current' as const);
+  const step4Status =
+    !workflow.clustersCompleted
+      ? ('next' as const)
+      : nextPriorityEntry
+        ? ('current' as const)
+        : ('done' as const);
+  const step5Status =
+    step4Status === 'done'
+      ? publishedQueueCount > 0
+        ? ('done' as const)
+        : ('current' as const)
+      : ('next' as const);
+
   const steps = [
     {
-      num: '۱ و ۲',
+      num: '۱',
       title: 'نوع سایت و کتابچه برند',
-      desc: 'هویت، لحن و مخاطب برند تنظیم شده است.',
+      desc: workflow.brandBookCompleted
+        ? 'هویت، لحن و مخاطب برند ذخیره و تأیید شده است.'
+        : 'لحن برند، مخاطب هدف و مزیت‌های رقابتی خود را مشخص کنید.',
       href: '/setup',
       icon: SlidersHorizontal,
-      status: 'done' as const,
+      status: step1Status,
     },
     {
-      num: '۳',
+      num: '۲',
       title: 'کلیدواژه و سرچ کنسول گوگل',
       desc: `${formatNumber(state.keywords.length)} کلیدواژه و ${formatNumber(state.gscOpportunities.length)} فرصت آماده.`,
       href: '/keywords',
       icon: SearchCheck,
-      status: 'done' as const,
+      status: step2Status,
     },
     {
-      num: '۴',
-      title: 'درخت موضوعی و پوشه‌ها',
+      num: '۳',
+      title: 'درخت موضوعی و پرامپت‌ها',
       desc: `${formatNumber(state.folders.length)} پوشه با ${formatNumber(totalTopics)} موضوع.`,
       href: '/clusters',
       icon: FolderTree,
-      status: nextPriorityEntry ? ('current' as const) : ('done' as const),
+      status: step3Status,
     },
     {
-      num: '۵',
+      num: '۴',
       title: 'استودیوی تولید محتوا',
       desc: 'نگارش متن، پاسخ کوتاه هوش مصنوعی و پیش‌نمایش زنده.',
       href: '/studio',
       icon: FileEdit,
-      status: 'next' as const,
+      status: step4Status,
     },
     {
-      num: '۶',
+      num: '۵ و ۶',
       title: 'انتشار و کانال‌های ایرانی',
       desc: `${toPersianDigits(connectedCount)} کانال فعال و زمان‌بندی به وقت تهران.`,
       href: '/publishing',
       icon: Send,
-      status: 'next' as const,
+      status: step5Status,
     },
   ];
 
   const completedStepsCount = steps.filter((s) => s.status === 'done').length;
-  const overallProgress = Math.round(((completedStepsCount + 0.5) / steps.length) * 100);
+  const overallProgress = Math.max(
+    10,
+    Math.min(100, Math.round((completedStepsCount / steps.length) * 100))
+  );
+
+  // Dynamic Next-Action CTA starting cleanly at Brand Book (/setup)
+  const nextAction = (() => {
+    if (!workflow.brandBookCompleted) {
+      return {
+        heading: `گام ۱: تعیین کتابچه برند و نوع سایت برای ${activeProject.name}`,
+        description: `پیش از تحلیل کلیدواژه و تولید محتوا، لحن برند، مخاطب هدف، مزیت‌های رقابتی و خطوط قرمز ${activeProject.name} را مشخص کنید تا تمام مقالات دقیقاً مطابق هویت شما نوشته شوند.`,
+        primaryLabel: 'تعیین کتابچه برند',
+        primaryHref: '/setup',
+        secondaryLabel: 'مشاهده کلیدواژه‌ها',
+        secondaryHref: '/keywords',
+        loadStudio: false,
+      };
+    }
+    if (!workflow.keywordsCompleted) {
+      return {
+        heading: 'گام ۲: ورود فایل سرچ کنسول گوگل و انتخاب کلیدواژه‌ها',
+        description: `فایل‌های CSV سرچ کنسول را بارگذاری یا کلیدواژه‌های هدف ${activeProject.name} را نهایی کنید تا درخت موضوعی دقیق‌تری ساخته شود.`,
+        primaryLabel: 'ورود به کلیدواژه‌ها',
+        primaryHref: '/keywords',
+        secondaryLabel: 'مشاهده درخت موضوعی',
+        secondaryHref: '/clusters',
+        loadStudio: false,
+      };
+    }
+    if (!workflow.clustersCompleted) {
+      return {
+        heading: 'گام ۳: جست‌وجوی وب و نهایی‌سازی درخت موضوعی',
+        description: `نتایج وب و رقبا را تحلیل کنید، ساختار پیلارها و کلاسترها را بازبینی نمایید و پرامپت‌های هر صفحه را تأیید کنید.`,
+        primaryLabel: 'ورود به درخت موضوعی',
+        primaryHref: '/clusters',
+        secondaryLabel: 'رفتن به استودیو',
+        secondaryHref: '/studio',
+        loadStudio: false,
+      };
+    }
+    if (nextPriorityEntry) {
+      return {
+        heading: `گام ۴: تولید محتوای اولویت‌دار — ${nextPriorityEntry.item.title}`,
+        description: `این عنوان در پیلار «${nextPriorityEntry.folder.title}» قرار دارد و تکمیل آن پوشش موضوعی ${activeProject.name} را کامل‌تر می‌کند.`,
+        primaryLabel: 'ادامه در استودیو',
+        primaryHref: '/studio',
+        secondaryLabel: 'بازبینی درخت موضوعی',
+        secondaryHref: '/clusters',
+        loadStudio: true,
+      };
+    }
+    return {
+      heading: 'همه موضوعات اولویت‌دار تکمیل شده‌اند — صف انتشار را بررسی کنید',
+      description: `ظرفیت مصرف ماهانه شما ${toPersianDigits(quotaPct)}٪ است؛ می‌توانید مطالب آماده را با حالت پیش‌نویس یا انتشار مستقیم روی سایت ارسال کنید.`,
+      primaryLabel: 'مدیریت انتشار و صف',
+      primaryHref: '/publishing',
+      secondaryLabel: 'تولید محتوای جدید',
+      secondaryHref: '/studio',
+      loadStudio: false,
+    };
+  })();
 
   const handleContinueNextAction = () => {
-    if (nextPriorityEntry) {
+    if (nextAction.loadStudio && nextPriorityEntry) {
       loadTopicIntoStudio(
         nextPriorityEntry.item.title,
-        `${nextPriorityEntry.folder.parentCategory} > ${nextPriorityEntry.folder.title}`
+        `${nextPriorityEntry.folder.parentCategory} > ${nextPriorityEntry.folder.title}`,
+        nextPriorityEntry.item.promptPack,
+        nextPriorityEntry.item.researchSource,
+        {
+          topicId: nextPriorityEntry.item.id,
+          isPillar: nextPriorityEntry.item.type === 'pillar',
+          isReadyOrApproved:
+            nextPriorityEntry.item.status === 'published' ||
+            Boolean(nextPriorityEntry.item.promptPack?.approved),
+        }
       );
     }
-    router.push('/studio');
+    router.push(nextAction.primaryHref);
   };
 
   return (
@@ -131,14 +233,10 @@ export default function DashboardPage() {
             <span>اقدام بعدی پیشنهادی</span>
           </div>
           <h2 className="font-bold text-[18px] sm:text-[21px] leading-snug text-text-primary text-balance">
-            {nextPriorityEntry
-              ? `تکمیل محتوای گام ۴ — ${nextPriorityEntry.item.title}`
-              : 'همه موضوعات اولویت‌دار تکمیل شده‌اند — صف انتشار را بررسی کنید'}
+            {nextAction.heading}
           </h2>
           <p className="text-[13px] text-text-secondary leading-relaxed">
-            {nextPriorityEntry
-              ? `این عنوان در پیلار «${nextPriorityEntry.folder.title}» قرار دارد و تکمیل آن پوشش موضوعی ${activeProject.name} را کامل‌تر می‌کند.`
-              : `ظرفیت مصرف ماهانه شما ${toPersianDigits(quotaPct)}٪ است؛ می‌توانید کلیدواژه‌های تازه اضافه کنید.`}
+            {nextAction.description}
           </p>
 
           <div className="flex items-center gap-3 pt-1 max-w-md">
@@ -160,14 +258,14 @@ export default function DashboardPage() {
             onClick={handleContinueNextAction}
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[13px] font-bold transition-colors cursor-pointer whitespace-nowrap"
           >
-            <span>ادامه در استودیو</span>
+            <span>{nextAction.primaryLabel}</span>
             <ArrowLeft className="w-4 h-4" />
           </button>
           <Link
-            href="/clusters"
+            href={nextAction.secondaryHref}
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-border bg-canvas hover:bg-surface-subtle text-text-primary text-[13px] font-medium transition-colors whitespace-nowrap"
           >
-            <span>بازبینی درخت موضوعی</span>
+            <span>{nextAction.secondaryLabel}</span>
           </Link>
         </div>
       </section>

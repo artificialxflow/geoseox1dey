@@ -30,6 +30,10 @@ import {
   ChevronDown,
   ChevronUp,
   Clock3,
+  FilePenLine,
+  FileCheck2,
+  RefreshCw,
+  ExternalLink,
 } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { Modal } from '@/components/shared/Modal';
@@ -45,6 +49,7 @@ import type {
   PublishChannelId,
   QueueItem,
   QueueStatus,
+  SitePublishMode,
 } from '@/types';
 import { formatJalaliDisplay, formatJalaliKey, getTodayJalaliTehran } from '@/utils/jalali';
 import { formatNumber, toPersianDigits } from '@/utils/format';
@@ -89,6 +94,7 @@ export default function PublishingPage() {
     updateChannelConfig,
     addQueueItem,
     updateQueueItem,
+    updatePublishedSiteItem,
     deleteQueueItem,
     runQueueNow,
     retryQueueItem,
@@ -97,6 +103,7 @@ export default function PublishingPage() {
   } = useApp();
 
   const settings = state.publishSettings;
+  const activePublishMode: SitePublishMode = settings.publishMode || 'draft';
   const activeProject = state.projects[state.activeProjectId];
   const apiService = SERVICE_CATALOG.find((s) => s.id === 'svc-api');
 
@@ -131,12 +138,24 @@ export default function PublishingPage() {
   });
   const [feedbackTarget, setFeedbackTarget] = useState<QueueItem | null>(null);
   const [feedbackText, setFeedbackText] = useState('');
+  const [editingPublished, setEditingPublished] = useState<QueueItem | null>(null);
+  const [publishedForm, setPublishedForm] = useState<{
+    title: string;
+    siteStatus: 'draft' | 'published';
+    targetUrl: string;
+    note: string;
+  }>({
+    title: '',
+    siteStatus: 'published',
+    targetUrl: '',
+    note: '',
+  });
 
-  // Smooth scroll when landing directly on /publishing#schedule or /publishing#llms-manager
+  // Smooth scroll when landing directly on /publishing#schedule, #llms-manager, or #published-manager
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const hash = window.location.hash;
-    if (hash === '#schedule' || hash === '#llms-manager') {
+    if (hash === '#schedule' || hash === '#llms-manager' || hash === '#published-manager') {
       const el = document.getElementById(hash.slice(1));
       if (el) {
         window.setTimeout(() => {
@@ -172,6 +191,17 @@ export default function PublishingPage() {
   const filteredQueue = useMemo(() => {
     return state.queue.filter((item) => statusFilter === 'all' || item.status === statusFilter);
   }, [state.queue, statusFilter]);
+
+  const publishedSiteItems = useMemo(
+    () => state.queue.filter((item) => item.status === 'published'),
+    [state.queue]
+  );
+
+  const publishedBreakdown = useMemo(() => {
+    const drafts = publishedSiteItems.filter((item) => item.siteStatus === 'draft').length;
+    const live = publishedSiteItems.length - drafts;
+    return { drafts, live, total: publishedSiteItems.length };
+  }, [publishedSiteItems]);
 
   const totalClusterArticles = useMemo(
     () => state.folders.reduce((sum, f) => sum + f.items.length, 0),
@@ -264,10 +294,44 @@ export default function PublishingPage() {
       setActiveChannelModal(apiChannel);
       return;
     }
+    const modeLabel =
+      activePublishMode === 'draft' ? 'پیش‌نویس (Draft)' : 'انتشار مستقیم (Publish)';
     setTestResult(
-      `اتصال با «${destinationLabel}» بررسی شد و یک پیش‌نویس تستی برای «${state.studioDoc.title}» آماده ارسال است.`
+      `اتصال با «${destinationLabel}» بررسی شد و مطلب «${state.studioDoc.title}» با حالت «${modeLabel}» آماده ارسال به سایت است.`
     );
-    notify('انتشار تستی با موفقیت بررسی شد.', 'success');
+    notify(`انتشار تستی در حالت ${modeLabel} با موفقیت بررسی شد.`, 'success');
+  };
+
+  const handleSelectPublishMode = (mode: SitePublishMode) => {
+    updatePublishSettings({ publishMode: mode });
+    notify(
+      mode === 'draft'
+        ? 'حالت ارسال مطالب روی «ذخیره به‌عنوان پیش‌نویس (Draft)» تنظیم شد.'
+        : 'حالت ارسال مطالب روی «انتشار مستقیم (Publish)» تنظیم شد.',
+      'success'
+    );
+  };
+
+  const openEditPublished = (item: QueueItem) => {
+    setEditingPublished(item);
+    setPublishedForm({
+      title: item.title,
+      siteStatus: item.siteStatus === 'draft' ? 'draft' : 'published',
+      targetUrl: item.targetUrl || `https://${activeProject.domain}/blog/${item.id}`,
+      note: item.note || '',
+    });
+  };
+
+  const handleSavePublishedEdit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingPublished || !publishedForm.title.trim()) return;
+    updatePublishedSiteItem(editingPublished.id, {
+      title: publishedForm.title.trim(),
+      siteStatus: publishedForm.siteStatus,
+      targetUrl: publishedForm.targetUrl.trim() || undefined,
+      note: publishedForm.note.trim() || undefined,
+    });
+    setEditingPublished(null);
   };
 
   const handlePushLlmsNow = () => {
@@ -643,6 +707,100 @@ export default function PublishingPage() {
             <span>{testResult}</span>
           </div>
         )}
+
+        {/* Site Delivery Mode: Draft vs Direct Publish */}
+        <div className="rounded-xl bg-canvas border border-border p-4 flex flex-col gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="font-bold text-[14px] text-text-primary">
+                وضعیت پیش‌فرض ارسال مطالب به سایت
+              </h3>
+              <p className="text-[12px] text-text-secondary mt-0.5">
+                مشخص کنید مطالب پس از ارسال از استودیو یا صف زمان‌بندی، پیش‌نویس شوند یا مستقیم منتشر گردند.
+              </p>
+            </div>
+            <span
+              className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold whitespace-nowrap ${
+                activePublishMode === 'draft'
+                  ? 'bg-warning-soft text-on-warning-soft border-warning/30'
+                  : 'bg-primary-soft text-primary border-primary/30'
+              }`}
+            >
+              حالت فعال: {activePublishMode === 'draft' ? 'پیش‌نویس (Draft)' : 'انتشار مستقیم (Publish)'}
+            </span>
+          </div>
+
+          <div
+            className="grid grid-cols-1 md:grid-cols-2 gap-3"
+            role="radiogroup"
+            aria-label="وضعیت ارسال مطالب به سایت"
+          >
+            <button
+              type="button"
+              role="radio"
+              aria-checked={activePublishMode === 'draft'}
+              onClick={() => handleSelectPublishMode('draft')}
+              className={`p-3.5 rounded-xl border text-right flex items-start gap-3 transition-colors cursor-pointer ${
+                activePublishMode === 'draft'
+                  ? 'bg-primary-soft border-primary'
+                  : 'bg-surface border-border hover:border-border-strong'
+              }`}
+            >
+              <span
+                className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 mt-0.5 ${
+                  activePublishMode === 'draft'
+                    ? 'bg-primary text-on-primary border-primary'
+                    : 'bg-canvas text-text-secondary border-border'
+                }`}
+              >
+                <FilePenLine className="w-4.5 h-4.5" />
+              </span>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <p className="font-bold text-[13.5px] text-text-primary">
+                    ذخیره به‌عنوان پیش‌نویس (Draft)
+                  </p>
+                  <span className="px-2 py-0.5 rounded-md bg-surface border border-border text-[10px] font-bold text-text-secondary">
+                    پیشنهادی برای بازبینی
+                  </span>
+                </div>
+                <p className="text-[11.5px] text-text-secondary mt-1 leading-relaxed">
+                  مطالب روی وردپرس یا سایت به‌صورت پیش‌نویس ذخیره می‌شوند تا پیش از نمایش عمومی بررسی و تأیید شوند.
+                </p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              role="radio"
+              aria-checked={activePublishMode === 'publish'}
+              onClick={() => handleSelectPublishMode('publish')}
+              className={`p-3.5 rounded-xl border text-right flex items-start gap-3 transition-colors cursor-pointer ${
+                activePublishMode === 'publish'
+                  ? 'bg-primary-soft border-primary'
+                  : 'bg-surface border-border hover:border-border-strong'
+              }`}
+            >
+              <span
+                className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 mt-0.5 ${
+                  activePublishMode === 'publish'
+                    ? 'bg-primary text-on-primary border-primary'
+                    : 'bg-canvas text-text-secondary border-border'
+                }`}
+              >
+                <FileCheck2 className="w-4.5 h-4.5" />
+              </span>
+              <div className="min-w-0">
+                <p className="font-bold text-[13.5px] text-text-primary">
+                  انتشار مستقیم (Publish)
+                </p>
+                <p className="text-[11.5px] text-text-secondary mt-1 leading-relaxed">
+                  مطالب بلافاصله پس از ارسال به‌صورت عمومی در سایت منتشر و برای خزش گوگل و هوش مصنوعی آماده می‌شوند.
+                </p>
+              </div>
+            </button>
+          </div>
+        </div>
 
         {/* Authentic 10-Channel Connection Cards (Truthful 3-State Badges) */}
         <div className="flex flex-col gap-3 pt-4 border-t border-border">
@@ -1046,6 +1204,19 @@ export default function PublishingPage() {
                       >
                         · {statusText(item.status)}
                       </span>
+                      {item.status === 'published' && (
+                        <span
+                          className={`px-2 py-0.5 rounded-md border text-[10.5px] font-bold ${
+                            item.siteStatus === 'draft'
+                              ? 'bg-warning-soft text-on-warning-soft border-warning/30'
+                              : 'bg-primary-soft text-primary border-primary/30'
+                          }`}
+                        >
+                          {item.siteStatus === 'draft'
+                            ? 'پیش‌نویس روی سایت (Draft)'
+                            : 'منتشرشده (Publish)'}
+                        </span>
+                      )}
                     </div>
                     <p className="text-[12px] text-text-secondary mt-0.5 tabular-nums">
                       {item.platform} · {formatJalaliDisplay(item.scheduledDateJalali)} · ساعت{' '}
@@ -1111,6 +1282,117 @@ export default function PublishingPage() {
             </div>
           )}
         </div>
+      </section>
+
+      {/* =========================================================
+          SECTION 3 — مدیریت مطالب منتشرشده روی سایت (Update / Delete)
+         ========================================================= */}
+      <section
+        id="published-manager"
+        className="scroll-mt-20 bg-surface border border-border rounded-2xl p-4 sm:p-6 card-elevated flex flex-col gap-4"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 border-b border-border">
+          <div className="min-w-0">
+            <h2 className="font-bold text-[16.5px] text-text-primary flex items-center gap-2">
+              <FileCheck2 className="w-5 h-5 text-primary shrink-0" />
+              <span>مدیریت مطالب منتشرشده روی سایت</span>
+            </h2>
+            <p className="text-[12.5px] text-text-secondary mt-0.5">
+              وضعیت مطالب ارسال‌شده را بین پیش‌نویس (Draft) و انتشار عمومی (Publish) تغییر دهید،
+              عنوان یا لینک را به‌روزرسانی مجدد کنید یا حذف نمایید.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold tabular-nums shrink-0">
+            <span className="px-2.5 py-1 rounded-lg bg-primary-soft text-primary border border-primary/30">
+              منتشرشده عمومی: {formatNumber(publishedBreakdown.live)}
+            </span>
+            <span className="px-2.5 py-1 rounded-lg bg-warning-soft text-on-warning-soft border border-warning/30">
+              پیش‌نویس: {formatNumber(publishedBreakdown.drafts)}
+            </span>
+          </div>
+        </div>
+
+        {publishedSiteItems.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-border-strong bg-canvas p-7 text-center text-[13px] text-text-secondary">
+            هنوز مطلبی به سایت ارسال نشده است. پس از اجرای صف انتشار یا انتشار فوری از استودیو، مطالب
+            اینجا قابل ویرایش، تغییر وضعیت و حذف خواهند بود.
+          </div>
+        ) : (
+          <div className="flex flex-col gap-2.5">
+            {publishedSiteItems.map((item) => {
+              const isDraft = item.siteStatus === 'draft';
+              return (
+                <div
+                  key={item.id}
+                  className="p-3.5 sm:p-4 rounded-xl bg-canvas border border-border flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+                >
+                  <div className="min-w-0 flex flex-col gap-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="font-bold text-[14px] text-text-primary leading-snug">
+                        {item.title}
+                      </h3>
+                      <span
+                        className={`px-2 py-0.5 rounded-md border text-[11px] font-bold whitespace-nowrap ${
+                          isDraft
+                            ? 'bg-warning-soft text-on-warning-soft border-warning/30'
+                            : 'bg-primary-soft text-primary border-primary/30'
+                        }`}
+                      >
+                        {isDraft ? 'پیش‌نویس روی سایت (Draft)' : 'منتشرشده عمومی (Publish)'}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-text-secondary tabular-nums">
+                      <span>{item.platform}</span>
+                      <span>
+                        آخرین به‌روزرسانی:{' '}
+                        <strong className="text-text-primary">
+                          {item.lastUpdatedOnSiteText ||
+                            `${formatJalaliDisplay(item.scheduledDateJalali)} · ${toPersianDigits(item.scheduledTime)}`}
+                        </strong>
+                      </span>
+                    </div>
+
+                    {item.targetUrl && (
+                      <p
+                        className="text-[11.5px] text-primary font-mono truncate flex items-center gap-1 max-w-full"
+                        dir="ltr"
+                      >
+                        <ExternalLink className="w-3 h-3 shrink-0" />
+                        <span className="truncate">{item.targetUrl}</span>
+                      </p>
+                    )}
+
+                    {item.note && (
+                      <p className="text-[11.5px] text-text-secondary">
+                        یادداشت: {item.note}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => openEditPublished(item)}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-primary/40 bg-primary-soft text-primary hover:bg-primary hover:text-on-primary text-[12px] font-bold transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5 shrink-0" />
+                      <span>به‌روزرسانی / ویرایش</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDeletingQueue(item)}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border bg-surface text-error hover:bg-error-soft hover:border-error/30 text-[12px] font-bold transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                      <span>حذف</span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
 
         {/* Bottom Prev / Next Bar */}
         <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-border">
@@ -1245,6 +1527,108 @@ export default function PublishingPage() {
         </form>
       </Modal>
 
+      {/* Quick-Edit Published Item Modal */}
+      <Modal
+        open={Boolean(editingPublished)}
+        onClose={() => setEditingPublished(null)}
+        title="به‌روزرسانی و ارسال مجدد مطلب به سایت"
+      >
+        <form onSubmit={handleSavePublishedEdit} className="flex flex-col gap-3.5">
+          <label className="flex flex-col gap-1">
+            <span className="text-[12px] font-bold text-text-primary">عنوان مطلب روی سایت</span>
+            <input
+              type="text"
+              required
+              autoFocus
+              value={publishedForm.title}
+              onChange={(e) => setPublishedForm({ ...publishedForm, title: e.target.value })}
+              className="px-3.5 py-2 rounded-xl border border-border bg-canvas text-[13px] text-text-primary focus:border-primary focus:outline-none"
+            />
+          </label>
+
+          <div className="flex flex-col gap-1.5">
+            <span className="text-[12px] font-bold text-text-primary">وضعیت انتشار روی سایت</span>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5" role="radiogroup">
+              <button
+                type="button"
+                role="radio"
+                aria-checked={publishedForm.siteStatus === 'draft'}
+                onClick={() => setPublishedForm({ ...publishedForm, siteStatus: 'draft' })}
+                className={`p-3 rounded-xl border text-right flex items-center gap-2.5 cursor-pointer transition-colors ${
+                  publishedForm.siteStatus === 'draft'
+                    ? 'bg-warning-soft border-warning text-on-warning-soft'
+                    : 'bg-canvas border-border text-text-secondary hover:border-border-strong'
+                }`}
+              >
+                <FilePenLine className="w-4 h-4 shrink-0" />
+                <div className="min-w-0">
+                  <p className="font-bold text-[12.5px]">پیش‌نویس (Draft)</p>
+                  <p className="text-[10.5px] opacity-85">پنهان از عموم برای بازبینی</p>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                role="radio"
+                aria-checked={publishedForm.siteStatus === 'published'}
+                onClick={() => setPublishedForm({ ...publishedForm, siteStatus: 'published' })}
+                className={`p-3 rounded-xl border text-right flex items-center gap-2.5 cursor-pointer transition-colors ${
+                  publishedForm.siteStatus === 'published'
+                    ? 'bg-primary-soft border-primary text-primary'
+                    : 'bg-canvas border-border text-text-secondary hover:border-border-strong'
+                }`}
+              >
+                <FileCheck2 className="w-4 h-4 shrink-0" />
+                <div className="min-w-0">
+                  <p className="font-bold text-[12.5px]">منتشرشده عمومی (Publish)</p>
+                  <p className="text-[10.5px] opacity-85">قابل مشاهده در سایت و گوگل</p>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          <label className="flex flex-col gap-1">
+            <span className="text-[12px] font-bold text-text-primary">نشانی صفحه (URL)</span>
+            <input
+              type="text"
+              dir="ltr"
+              value={publishedForm.targetUrl}
+              onChange={(e) => setPublishedForm({ ...publishedForm, targetUrl: e.target.value })}
+              placeholder={`https://${activeProject.domain}/blog/...`}
+              className="px-3.5 py-2 rounded-xl border border-border bg-canvas text-[12.5px] font-mono text-text-primary focus:border-primary focus:outline-none text-left"
+            />
+          </label>
+
+          <label className="flex flex-col gap-1">
+            <span className="text-[12px] font-bold text-text-primary">یادداشت ویرایش (اختیاری)</span>
+            <textarea
+              rows={2}
+              value={publishedForm.note}
+              onChange={(e) => setPublishedForm({ ...publishedForm, note: e.target.value })}
+              placeholder="مثلاً: عنوان سئو و بخش سوالات متداول به‌روزرسانی شد."
+              className="px-3.5 py-2 rounded-xl border border-border bg-canvas text-[12.5px] text-text-primary focus:border-primary focus:outline-none"
+            />
+          </label>
+
+          <div className="flex justify-end gap-2 pt-3 border-t border-border">
+            <button
+              type="button"
+              onClick={() => setEditingPublished(null)}
+              className="px-4 py-2 rounded-xl border border-border bg-canvas text-[13px] text-text-secondary cursor-pointer"
+            >
+              انصراف
+            </button>
+            <button
+              type="submit"
+              className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[13px] font-bold cursor-pointer"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>ذخیره و ارسال مجدد به سایت</span>
+            </button>
+          </div>
+        </form>
+      </Modal>
+
       {/* Delete Queue Confirm Modal */}
       <ConfirmDeleteModal
         open={Boolean(deletingQueue)}
@@ -1255,7 +1639,7 @@ export default function PublishingPage() {
             setDeletingQueue(null);
           }
         }}
-        title="حذف از صف انتشار"
+        title="حذف مطلب"
         itemLabel={deletingQueue?.title || ''}
       />
 

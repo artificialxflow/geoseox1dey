@@ -16,6 +16,7 @@ import type {
   AiSearchSettings,
   AppState,
   AuthUser,
+  BackgroundGenJob,
   BlogPost,
   BrandBook,
   CartPlanItem,
@@ -32,6 +33,7 @@ import type {
   ServiceOrder,
   SiteType,
   StudioDocument,
+  StudioInlineImage,
   TeamMember,
   ToastMessage,
   TopicFolder,
@@ -41,6 +43,7 @@ import type {
 import { formatJalaliKey, getCurrentTehranTimeText, getTodayJalaliTehran } from '@/utils/jalali';
 import { normalizeChannelConnection, resolveChannelStatus } from '@/utils/channelConfig';
 import { cleanOneLineText } from '@/utils/llmsTxt';
+import { generateEditorialCoverDataUrl } from '@/utils/aiCover';
 
 const STORAGE_KEY = 'geoseox_nextjs_proto_v2';
 
@@ -72,10 +75,32 @@ function makeInitials(name: string): string {
   return `${parts[0][0]}‌${parts[1][0]}`;
 }
 
+export interface BackgroundGenTopicInput {
+  id: string;
+  folderId: string;
+  title: string;
+  folderTitle: string;
+  folderParent: string;
+  featuredImagePrompt?: string;
+}
+
+export interface BackgroundGenOptions {
+  mode: 'selective' | 'auto-all';
+  topics: BackgroundGenTopicInput[];
+  targets: {
+    article: boolean;
+    cover: boolean;
+    inlineImages: boolean;
+    seoLlms: boolean;
+  };
+  autoEnqueueOnFinish: boolean;
+}
+
 export interface AppContextValue {
   state: AppState;
   hydrated: boolean;
   toasts: ToastMessage[];
+  backgroundGenJob: BackgroundGenJob;
   notify: (text: string, tone?: ToastMessage['tone']) => void;
   dismissToast: (id: string) => void;
   resetDemoData: () => void;
@@ -122,9 +147,11 @@ export interface AppContextValue {
   toggleTopicSelection: (topicId: string) => void;
   toggleFolderTopicsSelection: (folderId: string) => void;
   bulkUpdateTopicStatus: (topicIds: string[], target: 'approved' | 'ready' | 'review') => void;
+  applyWebResearchResults: (updatedFolders: TopicFolder[], activityText: string) => void;
 
-  // Studio (Step 5)
+  // Studio (Step 4)
   updateStudioDoc: (patch: Partial<StudioDocument>) => void;
+  startBackgroundGeneration: (options: BackgroundGenOptions) => void;
   loadTopicIntoStudio: (
     title: string,
     folderPath?: string,
@@ -152,6 +179,10 @@ export interface AppContextValue {
   addQueueItem: (item: Omit<QueueItem, 'id'>) => void;
   enqueueBatchItems: (items: Array<Omit<QueueItem, 'id'>>) => void;
   updateQueueItem: (id: string, patch: Partial<Omit<QueueItem, 'id'>>) => void;
+  updatePublishedSiteItem: (
+    id: string,
+    patch: { title: string; siteStatus: 'draft' | 'published'; targetUrl?: string; note?: string }
+  ) => void;
   deleteQueueItem: (id: string) => void;
   runQueueNow: () => void;
   retryQueueItem: (id: string) => void;
@@ -212,10 +243,30 @@ export const LAST_ADMIN_ERROR = 'حداقل یک مدیر کل فعال باید
 
 const AppContext = createContext<AppContextValue | null>(null);
 
+const INITIAL_BG_JOB: BackgroundGenJob = {
+  running: false,
+  mode: 'selective',
+  completed: 0,
+  total: 0,
+  currentTitle: '',
+  topicIds: [],
+  topicStatuses: {},
+  autoEnqueueOnFinish: false,
+};
+
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<AppState>(INITIAL_SEED_STATE);
   const [hydrated, setHydrated] = useState(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const [backgroundGenJob, setBackgroundGenJob] = useState<BackgroundGenJob>(INITIAL_BG_JOB);
+  const bgTimersRef = useRef<number[]>([]);
+
+  useEffect(() => {
+    return () => {
+      bgTimersRef.current.forEach((id) => window.clearTimeout(id));
+      bgTimersRef.current = [];
+    };
+  }, []);
 
   useEffect(() => {
     try {
@@ -225,6 +276,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setState((prev) => ({
           ...prev,
           ...parsed,
+          workflowProgress: {
+            ...prev.workflowProgress,
+            ...(parsed.workflowProgress ?? {}),
+          },
           projects: {
             laptopmarket: {
               ...prev.projects.laptopmarket,
@@ -243,6 +298,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           publishSettings: {
             ...prev.publishSettings,
             ...(parsed.publishSettings ?? {}),
+            publishMode: parsed.publishSettings?.publishMode ?? prev.publishSettings.publishMode,
             llmsAutoPush: parsed.publishSettings?.llmsAutoPush ?? prev.publishSettings.llmsAutoPush,
             llmsSyncStatus:
               parsed.publishSettings?.llmsSyncStatus ?? prev.publishSettings.llmsSyncStatus,
@@ -438,6 +494,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const pid = prev.activeProjectId;
         return {
           ...prev,
+          workflowProgress: {
+            ...prev.workflowProgress,
+            brandBookCompleted: true,
+          },
           brandBooks: {
             ...prev.brandBooks,
             [pid]: brandBook,
@@ -456,6 +516,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const next: KeywordItem = { ...item, id: makeId('kw') };
       setState((prev) => ({
         ...prev,
+        workflowProgress: {
+          ...prev.workflowProgress,
+          keywordsCompleted: true,
+        },
         keywords: [next, ...prev.keywords],
         activities: pushActivity(prev, `افزودن کلیدواژه جدید «${item.keyword}».`),
       }));
@@ -505,6 +569,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const syncText = getCurrentTehranTimeText();
     setState((prev) => ({
       ...prev,
+      workflowProgress: {
+        ...prev.workflowProgress,
+        keywordsCompleted: true,
+      },
       lastSyncTime: syncText,
       activities: pushActivity(
         prev,
@@ -801,6 +869,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             };
           }),
         })),
+        workflowProgress: {
+          ...prev.workflowProgress,
+          clustersCompleted: true,
+        },
         activities: pushActivity(
           prev,
           `تغییر وضعیت گروهی ${topicIds.length} موضوع به «${labels[target]}».`
@@ -810,6 +882,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       notify(`وضعیت ${topicIds.length} مورد به «${labels[target]}» تغییر یافت.`);
     },
     [notify, pushActivity]
+  );
+
+  const applyWebResearchResults = useCallback(
+    (updatedFolders: TopicFolder[], activityText: string) => {
+      setState((prev) => ({
+        ...prev,
+        folders: updatedFolders,
+        workflowProgress: {
+          ...prev.workflowProgress,
+          clustersCompleted: true,
+        },
+        publishSettings: buildUpdatedLlmsPublishSettings(prev.publishSettings),
+        activities: pushActivity(prev, activityText),
+      }));
+    },
+    [pushActivity]
   );
 
   // Studio
@@ -940,6 +1028,239 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [notify]
   );
 
+  const startBackgroundGeneration = useCallback(
+    (options: BackgroundGenOptions) => {
+      const { mode, topics, targets, autoEnqueueOnFinish } = options;
+      if (topics.length === 0) return;
+
+      bgTimersRef.current.forEach((id) => window.clearTimeout(id));
+      bgTimersRef.current = [];
+
+      const total = topics.length;
+      const initialStatuses: Record<string, 'queued' | 'generating' | 'ready'> = {};
+      topics.forEach((t) => {
+        initialStatuses[t.id] = 'queued';
+      });
+
+      setBackgroundGenJob({
+        running: true,
+        mode,
+        completed: 0,
+        total,
+        currentTitle: topics[0].title,
+        topicIds: topics.map((t) => t.id),
+        topicStatuses: initialStatuses,
+        autoEnqueueOnFinish,
+      });
+
+      const stepMs = Math.max(700, Math.min(1150, Math.round(5200 / Math.max(total, 1))));
+
+      topics.forEach((entry, idx) => {
+        const startTimer = window.setTimeout(() => {
+          setBackgroundGenJob((prev) => ({
+            ...prev,
+            running: true,
+            completed: idx,
+            currentTitle: entry.title,
+            topicStatuses: {
+              ...prev.topicStatuses,
+              [entry.id]: 'generating',
+            },
+          }));
+        }, idx * stepMs + 60);
+        bgTimersRef.current.push(startTimer);
+
+        const doneTimer = window.setTimeout(() => {
+          setState((prev) => {
+            const proj = prev.projects[prev.activeProjectId];
+            const bb = prev.brandBooks[prev.activeProjectId];
+            const brandLabel = bb.siteName || proj.name;
+
+            const nextFolders = entry.folderId
+              ? prev.folders.map((f) =>
+                  f.id === entry.folderId
+                    ? {
+                        ...f,
+                        items: f.items.map((it) =>
+                          it.id === entry.id ? { ...it, status: 'published' as const } : it
+                        ),
+                      }
+                    : f
+                )
+              : prev.folders;
+
+            const isLast = idx === total - 1;
+            let nextStudioDoc = prev.studioDoc;
+
+            if (isLast) {
+              const prevFlags = prev.studioDoc.generatedFlags ?? {
+                article: false,
+                cover: false,
+                inlineImages: false,
+                seoLlms: false,
+              };
+              const nextFlags = { ...prevFlags };
+              let patch: Partial<StudioDocument> = {
+                title: entry.title,
+                linkedTopicId: entry.id,
+                folderPath: `${entry.folderParent} > ${entry.folderTitle}`,
+                lastSavedText: 'تولید پس‌زمینه تکمیل شد',
+              };
+
+              if (targets.article) {
+                patch = {
+                  ...patch,
+                  directAnswer: `پاسخ کوتاه: برای نتیجه مطمئن در موضوع «${entry.title}»، ابتدا نیاز واقعی و بودجه خود را مشخص کنید و سپس بر اساس معیارهای مقایسه و پشتیبانی معتبر در ${brandLabel} انتخاب نهایی را انجام دهید.`,
+                  markdownBody: [
+                    `## مقدمه و جمع‌بندی سریع`,
+                    `این مقاله با هدف پوشش کامل موضوع «${entry.title}» و بر پایه لحن ${bb.tone || 'تخصصی و شفاف'} تولید شده است.`,
+                    '',
+                    `## معیارهای اصلی برای تصمیم‌گیری`,
+                    `- بررسی تناسب ویژگی‌ها با نیاز روزمره کاربر`,
+                    `- مقایسه هزینه واقعی در کنار کیفیت ساخت و خدمات پس از فروش`,
+                    `- توجه به ضمانت معتبر و پاسخ‌گویی شفاف (${brandLabel})`,
+                    '',
+                    `## جدول مقایسه سریع گزینه‌ها`,
+                    `| معیار | گزینه اقتصادی | گزینه متوازن (پیشنهادی) | گزینه حرفه‌ای |`,
+                    `| --- | --- | --- | --- |`,
+                    `| کارایی | مناسب کارهای سبک | مناسب استفاده روزمره و کاری | مناسب پروژه‌های سنگین |`,
+                    `| ارزش خرید | بالا | بسیار بالا | تخصصی |`,
+                    '',
+                    `## سؤالات متداول کاربران`,
+                    `**۱. بهترین روش انتخاب در موضوع «${entry.title}» چیست؟**`,
+                    `مقایسه شفاف مشخصات فنی، ضمانت معتبر و نیاز واقعی کاربر پیش از ثبت تصمیم نهایی.`,
+                  ].join('\n'),
+                  hasFaq: true,
+                  hasComparisonTable: true,
+                };
+                nextFlags.article = true;
+              }
+
+              if (targets.cover) {
+                const prompt =
+                  entry.featuredImagePrompt?.trim() || prev.studioDoc.imagePrompt || entry.title;
+                patch = {
+                  ...patch,
+                  coverImage: generateEditorialCoverDataUrl(prompt, proj.name, 0),
+                  coverFilename: `cover-${prev.studioDoc.slug || Date.now()}.svg`,
+                };
+                nextFlags.cover = true;
+              }
+
+              if (targets.inlineImages) {
+                const prompts =
+                  prev.studioDoc.inlineImagePrompts && prev.studioDoc.inlineImagePrompts.length > 0
+                    ? prev.studioDoc.inlineImagePrompts
+                    : [
+                        `اینفوگرافیک مقایسه معیارهای کلیدی برای ${entry.title}`,
+                        `چک‌لیست انتخاب نهایی در ${brandLabel}`,
+                      ];
+                const builtInline: StudioInlineImage[] = prompts.map((p, pIdx) => ({
+                  id: `inl-${Date.now()}-${pIdx}`,
+                  sectionTitle: `تصویر بخش ${pIdx + 1}`,
+                  prompt: p,
+                  imageUrl: generateEditorialCoverDataUrl(p, proj.name, pIdx + 1),
+                }));
+                patch = { ...patch, inlineImages: builtInline };
+                nextFlags.inlineImages = true;
+              }
+
+              if (targets.seoLlms) {
+                patch = {
+                  ...patch,
+                  metaTitle: `${entry.title} | ${brandLabel}`,
+                  metaDescription: `بررسی تخصصی «${entry.title}» همراه با پاسخ کوتاه، جدول مقایسه و راهنمای تصمیم‌گیری در ${brandLabel}.`,
+                  hasSchema: true,
+                  hasLlmsTxt: true,
+                  llmsOneLiner: `راهنمای تخصصی و مقایسه معیارهای کلیدی «${entry.title}» در ${brandLabel}.`,
+                };
+                nextFlags.seoLlms = true;
+              }
+
+              nextStudioDoc = {
+                ...prev.studioDoc,
+                ...patch,
+                generatedFlags: nextFlags,
+              };
+            }
+
+            let nextQueue = prev.queue;
+            if (isLast && autoEnqueueOnFinish) {
+              const today = formatJalaliKey(getTodayJalaliTehran());
+              const slots = prev.publishSettings.scheduleSlots;
+              const defaultChannelId: PublishChannelId =
+                prev.publishSettings.connectionType === 'custom-api' ? 'custom-api' : 'wordpress';
+              const defaultPlatform =
+                defaultChannelId === 'custom-api' ? 'سایت اختصاصی (API)' : 'وردپرس و ووکامرس';
+              const existingTitles = new Set(prev.queue.map((q) => q.title));
+              const newItems: QueueItem[] = topics
+                .filter((topic) => !existingTitles.has(topic.title))
+                .map((topic, qIdx) => ({
+                  id: makeId('q'),
+                  title: topic.title,
+                  channelId: defaultChannelId,
+                  platform: defaultPlatform,
+                  scheduledDateJalali: today,
+                  scheduledTime: slots[qIdx % Math.max(slots.length, 1)] || '14:00',
+                  status: 'ready' as const,
+                  siteStatus:
+                    prev.publishSettings.publishMode === 'draft' ? 'draft' : 'published',
+                  attempts: 0,
+                  maxAttempts: 3,
+                  note: `تولید در پس‌زمینه از پوشه «${topic.folderTitle}»`,
+                }));
+              if (newItems.length > 0) {
+                nextQueue = [...newItems, ...prev.queue];
+              }
+            }
+
+            return {
+              ...prev,
+              folders: nextFolders,
+              studioDoc: nextStudioDoc,
+              queue: nextQueue,
+              publishSettings: isLast
+                ? buildUpdatedLlmsPublishSettings(prev.publishSettings)
+                : prev.publishSettings,
+              activities: isLast
+                ? pushActivity(
+                    prev,
+                    autoEnqueueOnFinish
+                      ? `تکمیل تولید پس‌زمینه ${total} مطلب و افزودن به صف انتشار.`
+                      : `تکمیل تولید پس‌زمینه ${total} مقاله در استودیو.`
+                  )
+                : prev.activities,
+            };
+          });
+
+          const isLast = idx === total - 1;
+          setBackgroundGenJob((prev) => ({
+            ...prev,
+            running: !isLast,
+            completed: idx + 1,
+            currentTitle: entry.title,
+            topicStatuses: {
+              ...prev.topicStatuses,
+              [entry.id]: 'ready',
+            },
+            finishedAtText: isLast ? getCurrentTehranTimeText() : prev.finishedAtText,
+          }));
+
+          if (isLast) {
+            notify(
+              autoEnqueueOnFinish
+                ? `تولید ${total} مطلب در پس‌زمینه کامل شد و به صف انتشار اضافه گردید.`
+                : `تولید ${total} مقاله انتخاب‌شده در پس‌زمینه تکمیل شد و آماده ارسال یا دانلود ZIP است.`,
+              'success'
+            );
+          }
+        }, (idx + 1) * stepMs);
+        bgTimersRef.current.push(doneTimer);
+      });
+    },
+    [notify, pushActivity]
+  );
+
   const saveStudioToQueue = useCallback(
     (scheduledDateJalali?: string, scheduledTime?: string) => {
       const todayKey = scheduledDateJalali || formatJalaliKey(getTodayJalaliTehran());
@@ -955,6 +1276,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           scheduledDateJalali: todayKey,
           scheduledTime: scheduledTime || prev.publishSettings.scheduleSlots[0] || '20:00',
           status: 'ready',
+          siteStatus: prev.publishSettings.publishMode === 'draft' ? 'draft' : 'published',
           attempts: 0,
           maxAttempts: 3,
           note: 'افزوده‌شده از استودیوی تولید محتوا',
@@ -972,10 +1294,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const publishStudioNow = useCallback(() => {
     const todayKey = formatJalaliKey(getTodayJalaliTehran());
+    const nowText = getCurrentTehranTimeText();
     setState((prev) => {
       const pid = prev.activeProjectId;
       const proj = prev.projects[pid];
       const slug = prev.studioDoc.slug || 'new-article';
+      const siteStatus = prev.publishSettings.publishMode === 'draft' ? 'draft' : 'published';
       const nextItem: QueueItem = {
         id: makeId('q'),
         title: prev.studioDoc.title,
@@ -987,6 +1311,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         scheduledDateJalali: todayKey,
         scheduledTime: 'همین لحظه',
         status: 'published',
+        siteStatus,
+        lastUpdatedOnSiteText: nowText,
         attempts: 1,
         maxAttempts: 3,
         targetUrl: `https://${proj.domain}/blog/${slug}`,
@@ -1002,10 +1328,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         },
         queue: [nextItem, ...prev.queue],
         publishSettings: buildUpdatedLlmsPublishSettings(prev.publishSettings),
-        activities: pushActivity(prev, `انتشار فوری مقاله «${nextItem.title}» روی ${proj.domain}.`),
+        activities: pushActivity(
+          prev,
+          siteStatus === 'draft'
+            ? `ذخیره مقاله «${nextItem.title}» به‌عنوان پیش‌نویس روی ${proj.domain}.`
+            : `انتشار فوری مقاله «${nextItem.title}» روی ${proj.domain}.`
+        ),
       };
     });
-    notify('مقاله با موفقیت روی سایت منتشر شد.');
+    notify('مقاله با موفقیت به سایت ارسال شد.');
   }, [notify, pushActivity]);
 
   // Publishing & Queue
@@ -1190,6 +1521,40 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [notify]
   );
 
+  const updatePublishedSiteItem = useCallback(
+    (
+      id: string,
+      patch: { title: string; siteStatus: 'draft' | 'published'; targetUrl?: string; note?: string }
+    ) => {
+      const nowText = getCurrentTehranTimeText();
+      setState((prev) => ({
+        ...prev,
+        queue: prev.queue.map((q) =>
+          q.id === id
+            ? {
+                ...q,
+                title: patch.title.trim() || q.title,
+                siteStatus: patch.siteStatus,
+                targetUrl: patch.targetUrl?.trim() || q.targetUrl,
+                note: patch.note?.trim() || undefined,
+                lastUpdatedOnSiteText: nowText,
+              }
+            : q
+        ),
+        publishSettings: buildUpdatedLlmsPublishSettings(prev.publishSettings),
+        activities: pushActivity(
+          prev,
+          `به‌روزرسانی مطلب «${patch.title.trim()}» روی سایت (${patch.siteStatus === 'draft' ? 'پیش‌نویس' : 'منتشرشده'}).`
+        ),
+      }));
+      notify(
+        `مطلب «${patch.title.trim()}» با وضعیت ${patch.siteStatus === 'draft' ? 'پیش‌نویس (Draft)' : 'منتشرشده (Publish)'} مجدداً به سایت ارسال شد.`,
+        'success'
+      );
+    },
+    [notify, pushActivity]
+  );
+
   const deleteQueueItem = useCallback(
     (id: string) => {
       setState((prev) => ({
@@ -1202,16 +1567,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const runQueueNow = useCallback(() => {
+    const nowText = getCurrentTehranTimeText();
+    let modeLabel = 'انتشار مستقیم';
     setState((prev) => {
       const domain = prev.projects[prev.activeProjectId].domain;
+      const targetSiteStatus = prev.publishSettings.publishMode === 'draft' ? 'draft' : 'published';
+      modeLabel = targetSiteStatus === 'draft' ? 'ذخیره به‌عنوان پیش‌نویس (Draft)' : 'انتشار مستقیم (Publish)';
       const nextQueue = prev.queue.map((q) =>
         q.status === 'ready' || q.status === 'sending'
           ? {
               ...q,
               status: 'published' as const,
+              siteStatus: targetSiteStatus as 'draft' | 'published',
+              lastUpdatedOnSiteText: nowText,
               attempts: Math.max(1, q.attempts),
               note: undefined,
-              targetUrl: `https://${domain}/blog/${q.id}`,
+              targetUrl: q.targetUrl || `https://${domain}/blog/${q.id}`,
             }
           : q
       );
@@ -1219,16 +1590,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         ...prev,
         queue: nextQueue,
         publishSettings: buildUpdatedLlmsPublishSettings(prev.publishSettings),
-        activities: pushActivity(prev, 'موارد آماده در صف انتشار با موفقیت ارسال شدند.'),
+        activities: pushActivity(
+          prev,
+          `ارسال موارد آماده در صف انتشار با حالت «${modeLabel}».`
+        ),
       };
     });
-    notify('صف انتشار اجرا شد و موارد آماده منتشر شدند.');
+    notify(`صف انتشار اجرا شد و موارد آماده با حالت ${modeLabel} به سایت ارسال شدند.`);
   }, [notify, pushActivity]);
 
   const retryQueueItem = useCallback(
     (id: string) => {
+      const nowText = getCurrentTehranTimeText();
       setState((prev) => {
         const domain = prev.projects[prev.activeProjectId].domain;
+        const targetSiteStatus =
+          prev.publishSettings.publishMode === 'draft' ? 'draft' : 'published';
         return {
           ...prev,
           queue: prev.queue.map((q) =>
@@ -1236,9 +1613,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               ? {
                   ...q,
                   status: 'published' as const,
+                  siteStatus: targetSiteStatus as 'draft' | 'published',
+                  lastUpdatedOnSiteText: nowText,
                   attempts: Math.min(q.maxAttempts, q.attempts + 1),
                   errorMessage: undefined,
-                  targetUrl: `https://${domain}/blog/${q.id}`,
+                  targetUrl: q.targetUrl || `https://${domain}/blog/${q.id}`,
                 }
               : q
           ),
@@ -1470,6 +1849,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         if (uniqueRows.length === 0) return prev;
         return {
           ...prev,
+          workflowProgress: {
+            ...prev.workflowProgress,
+            keywordsCompleted: true,
+          },
           keywords: [...uniqueRows, ...prev.keywords],
           activities: pushActivity(
             prev,
@@ -1492,6 +1875,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         if (toAdd.length === 0) return prev;
         return {
           ...prev,
+          workflowProgress: {
+            ...prev.workflowProgress,
+            clustersCompleted: true,
+          },
           folders: [...toAdd, ...prev.folders],
           publishSettings: buildUpdatedLlmsPublishSettings(prev.publishSettings),
           activities: pushActivity(
@@ -1777,6 +2164,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       state,
       hydrated,
       toasts,
+      backgroundGenJob,
       notify,
       dismissToast,
       resetDemoData,
@@ -1805,7 +2193,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       toggleTopicSelection,
       toggleFolderTopicsSelection,
       bulkUpdateTopicStatus,
+      applyWebResearchResults,
       updateStudioDoc,
+      startBackgroundGeneration,
       loadTopicIntoStudio,
       saveStudioToQueue,
       publishStudioNow,
@@ -1817,6 +2207,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       addQueueItem,
       enqueueBatchItems,
       updateQueueItem,
+      updatePublishedSiteItem,
       deleteQueueItem,
       runQueueNow,
       retryQueueItem,
@@ -1850,6 +2241,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       state,
       hydrated,
       toasts,
+      backgroundGenJob,
       notify,
       dismissToast,
       resetDemoData,
@@ -1878,7 +2270,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       toggleTopicSelection,
       toggleFolderTopicsSelection,
       bulkUpdateTopicStatus,
+      applyWebResearchResults,
       updateStudioDoc,
+      startBackgroundGeneration,
       loadTopicIntoStudio,
       saveStudioToQueue,
       publishStudioNow,
@@ -1890,6 +2284,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       addQueueItem,
       enqueueBatchItems,
       updateQueueItem,
+      updatePublishedSiteItem,
       deleteQueueItem,
       runQueueNow,
       retryQueueItem,

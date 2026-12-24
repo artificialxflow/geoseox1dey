@@ -93,6 +93,14 @@ export interface TopicItem {
   subtopics?: string[];
 }
 
+export interface WebResearchInsights {
+  source: ResearchSource;
+  analyzedAtText: string;
+  competitorHeadings: string[];
+  frequentQuestions: string[];
+  keyTakeaways: string[];
+}
+
 export interface TopicFolder {
   id: string;
   title: string;
@@ -104,6 +112,7 @@ export interface TopicFolder {
   summary: string;
   coverImage?: string;
   researchSource?: ResearchSource;
+  webResearch?: WebResearchInsights;
   categoryTag?: 'seo' | 'iot';
   items: TopicItem[];
 }
@@ -122,7 +131,9 @@ export interface StudioLink {
   checked: boolean;
 }
 
-export type WordRangeOption = '800' | '1200-1500' | '2200+' | 'custom';
+export type WordRangeOption = '450-800' | '800' | '1200-1500' | '1200-1800' | '2200+' | 'custom';
+export type ContentPageType = 'product' | 'blog' | 'pillar';
+export type WordCountMode = 'auto' | 'manual';
 export type PublishCadence = 'daily' | 'every-other-day' | 'weekly' | 'custom-date';
 
 export interface StudioInlineImage {
@@ -155,6 +166,8 @@ export interface StudioDocument {
     inlineImages: boolean;
     seoLlms: boolean;
   };
+  contentPageType?: ContentPageType;
+  wordCountMode?: WordCountMode;
   targetWordRange: WordRangeOption;
   customWordCount: number;
   publishCadence: PublishCadence;
@@ -201,6 +214,8 @@ export interface ChannelConnection {
 
 export type QueueStatus = 'published' | 'sending' | 'ready' | 'failed';
 
+export type SitePublishMode = 'draft' | 'publish';
+
 export interface QueueItem {
   id: string;
   title: string;
@@ -209,6 +224,8 @@ export interface QueueItem {
   scheduledDateJalali: string;
   scheduledTime: string;
   status: QueueStatus;
+  siteStatus?: 'draft' | 'published';
+  lastUpdatedOnSiteText?: string;
   attempts: number;
   maxAttempts: number;
   targetUrl?: string;
@@ -219,6 +236,7 @@ export interface QueueItem {
 
 export interface PublishSettings {
   connectionType: 'wordpress' | 'custom-api';
+  publishMode: SitePublishMode;
   endpointUrl: string;
   wpUsername: string;
   wpAppPasswordHint: string;
@@ -420,9 +438,28 @@ export interface ToastMessage {
   tone: 'success' | 'info' | 'warning' | 'error';
 }
 
+export interface WorkflowProgress {
+  brandBookCompleted: boolean;
+  keywordsCompleted: boolean;
+  clustersCompleted: boolean;
+}
+
+export interface BackgroundGenJob {
+  running: boolean;
+  mode: 'selective' | 'auto-all';
+  completed: number;
+  total: number;
+  currentTitle: string;
+  topicIds: string[];
+  topicStatuses: Record<string, 'queued' | 'generating' | 'ready'>;
+  autoEnqueueOnFinish: boolean;
+  finishedAtText?: string;
+}
+
 export interface AppState {
   authUser: AuthUser | null;
   activeProjectId: ProjectId;
+  workflowProgress: WorkflowProgress;
   projects: Record<ProjectId, ProjectInfo>;
   brandBooks: Record<ProjectId, BrandBook>;
   keywords: KeywordItem[];

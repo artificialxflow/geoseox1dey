@@ -26,7 +26,11 @@ import {
   Radio,
   Check,
   FolderTree,
-  FolderDown,
+  Globe2,
+  ChevronDown,
+  ChevronUp,
+  HelpCircle,
+  ListChecks,
 } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { Modal } from '@/components/shared/Modal';
@@ -43,9 +47,10 @@ import type {
   TopicItemStatus,
   TopicItemType,
   TopicPromptPack,
+  WebResearchInsights,
 } from '@/types';
 import { formatNumber } from '@/utils/format';
-import { downloadManualPublishZip } from '@/utils/manualPublishZip';
+import { getCurrentTehranTimeText } from '@/utils/jalali';
 
 type StatusFilter = 'all' | 'ready' | 'approved' | 'review';
 
@@ -144,6 +149,44 @@ function generateStarterClustersForPromotion(clusterTitle: string): string[] {
   ];
 }
 
+function buildWebResearchForFolder(
+  folder: TopicFolder,
+  source: ResearchSource,
+  brandName: string
+): WebResearchInsights {
+  const cleanTitle = folder.title.trim();
+  const isIot = folder.categoryTag === 'iot';
+  return {
+    source,
+    analyzedAtText: getCurrentTehranTimeText(),
+    competitorHeadings: isIot
+      ? [
+          `معماری استاندارد اتصال سخت‌افزار و پورت در ${cleanTitle}`,
+          `مقایسه پروتکل‌های ارتباطی امن و خطایابی سریع`,
+          `چک‌لیست راه‌اندازی، کالیبراسیون و گزارش‌گیری لحظه‌ای`,
+        ]
+      : [
+          `معیارهای کلیدی انتخاب و مقایسه در ${cleanTitle} (بروزرسانی ۱۴۰۵)`,
+          `جدول مقایسه مشخصات فنی، بودجه و ارزش خرید گزینه‌های پرفروش`,
+          `اشتباهات رایج خریداران و راهنمای تصمیم‌گیری نهایی`,
+        ],
+    frequentQuestions: isIot
+      ? [
+          `آیا برای ${cleanTitle} نیاز به سخت‌افزار واسط یا مبدل شبکه است؟`,
+          `در صورت قطع موقت اینترنت، داده‌های ثبت‌شده چگونه همگام می‌شوند؟`,
+        ]
+      : [
+          `در موضوع «${cleanTitle}» بهترین تعادل میان قیمت و کیفیت کدام است؟`,
+          `پیش از خرید از ${brandName} به چه نکات گارانتی و پشتیبانی باید توجه کرد؟`,
+        ],
+    keyTakeaways: [
+      `شروع مقاله با پاسخ مستقیم ۳ جمله‌ای برای نقل‌قول در جست‌وجوهای هوش مصنوعی`,
+      `درج جدول مقایسه شفاف همراه با اینفوگرافیک و چک‌لیست تصویری داخل متن`,
+      `پوشش دقیق پرسش‌های پرتکرار کاربران در بخش FAQ با اسکیما استاندارد`,
+    ],
+  };
+}
+
 export default function ClustersPage() {
   const router = useRouter();
   const {
@@ -160,6 +203,7 @@ export default function ClustersPage() {
     toggleTopicSelection,
     toggleFolderTopicsSelection,
     bulkUpdateTopicStatus,
+    applyWebResearchResults,
     loadTopicIntoStudio,
     notify,
   } = useApp();
@@ -191,9 +235,21 @@ export default function ClustersPage() {
   const [newInlinePrompt, setNewInlinePrompt] = useState('');
   const [quietSavedText, setQuietSavedText] = useState<string>('');
 
-  // Full-screen Map Overlay & Manual ZIP Export
+  // Full-screen Map Overlay
   const [mapModalOpen, setMapModalOpen] = useState(false);
-  const [downloadingZip, setDownloadingZip] = useState(false);
+
+  // Web Research (Google / Perplexity) multi-stage processing & collapsible insight cards
+  const [researchSourceChoice, setResearchSourceChoice] = useState<ResearchSource>(defaultSource);
+  const [researchPhase, setResearchPhase] = useState<'idle' | 'searching' | 'prompting'>('idle');
+  const [researchOpenMap, setResearchOpenMap] = useState<Record<string, boolean>>({});
+  const researchTimersRef = useRef<number[]>([]);
+
+  useEffect(() => {
+    return () => {
+      researchTimersRef.current.forEach((id) => window.clearTimeout(id));
+      researchTimersRef.current = [];
+    };
+  }, []);
 
   // Smart Suggestions (per-pillar)
   const [suggestingTree, setSuggestingTree] = useState(false);
@@ -376,6 +432,7 @@ export default function ClustersPage() {
   }, [
     activeEditorInfo?.folder.id,
     activeEditorInfo?.item.id,
+    activeEditorInfo?.item.promptPack?.updatedAtText,
     brandBook.siteName,
     activeProject.name,
     defaultSource,
@@ -944,33 +1001,124 @@ export default function ClustersPage() {
     );
   };
 
-  const handleDownloadManualZip = async () => {
-    if (downloadingZip) return;
-    setDownloadingZip(true);
-    try {
-      const { filesCount } = await downloadManualPublishZip(state);
+  const handleRunWebResearch = () => {
+    if (researchPhase !== 'idle' || state.folders.length === 0) return;
+
+    researchTimersRef.current.forEach((id) => window.clearTimeout(id));
+    researchTimersRef.current = [];
+
+    const sourceUsed = researchSourceChoice;
+    const sourceLabel = sourceUsed === 'perplexity' ? 'Perplexity' : 'گوگل';
+    const brandName = brandBook.siteName || activeProject.name;
+
+    setResearchPhase('searching');
+
+    const t1 = window.setTimeout(() => {
+      setResearchPhase('prompting');
+    }, 950);
+    researchTimersRef.current.push(t1);
+
+    const t2 = window.setTimeout(() => {
+      const updatedFolders: TopicFolder[] = state.folders.map((folder) => {
+        const insights = buildWebResearchForFolder(folder, sourceUsed, brandName);
+        const headingSample = insights.competitorHeadings.join('، ');
+        const questionSample = insights.frequentQuestions.join(' | ');
+
+        const updatedItems: TopicItem[] = folder.items.map((item) => {
+          const basePack =
+            item.promptPack ??
+            makeDefaultPromptPack(item.title, folder.title, brandName, sourceUsed);
+
+          return {
+            ...item,
+            researchSource: sourceUsed,
+            promptPack: {
+              ...basePack,
+              articlePrompt: `مقاله تخصصی و فارسی درباره «${item.title}» در پیلار «${folder.title}» برای ${brandName} بنویس. بر اساس تحلیل وب (${sourceLabel})، سرفصل‌های رقبا شامل (${headingSample}) را پوشش بده و به پرسش‌های پرتکرار کاربران (${questionSample}) پاسخ شفاف بده. با یک پاسخ مستقیم ۳ جمله‌ای شروع کن و جدول مقایسه کاربردی اضافه کن.`,
+              featuredImagePrompt: `تصویر شاخص روشن، مدرن و حرفه‌ای برای «${item.title}» با الهام از ساختار رقبا در حوزه «${folder.title}» و هویت بصری ${brandName} (بدون متن شلوغ).`,
+              inlineImagePrompts: [
+                `اینفوگرافیک مقایسه معیارهای اصلی در «${item.title}» بر پایه تیتر «${insights.competitorHeadings[0]}»`,
+                `کارت تصویری پاسخ سریع به پرسش: «${insights.frequentQuestions[0]}»`,
+              ],
+              updatedAtText: `بروزشده از ${sourceLabel} (${insights.analyzedAtText})`,
+            },
+          };
+        });
+
+        return {
+          ...folder,
+          researchSource: sourceUsed,
+          webResearch: insights,
+          items: updatedItems,
+        };
+      });
+
+      applyWebResearchResults(
+        updatedFolders,
+        `تحلیل نتایج وب با ${sourceLabel} برای ${updatedFolders.length} پیلار و به‌روزرسانی خودکار پرامپت‌ها.`
+      );
+
+      // Open the active pillar's research insights card automatically so the user sees the data immediately
+      if (activeFolderEntry?.folder.id) {
+        setResearchOpenMap((prev) => ({
+          ...prev,
+          [activeFolderEntry.folder.id]: true,
+        }));
+      }
+
+      setResearchPhase('idle');
       notify(
-        `بسته کامل انتشار دستی (ZIP) شامل ${formatNumber(filesCount)} فایل دانلود شد.`,
+        `پژوهش وب (${sourceLabel}) تکمیل شد و پرامپت‌های مقاله، کاور و تصاویر میانی بر اساس یافته‌ها به‌روزرسانی شدند.`,
         'success'
       );
-    } catch {
-      notify('خطا در ساخت فایل ZIP بسته انتشار دستی رخ داد.', 'error');
-    } finally {
-      setDownloadingZip(false);
-    }
+    }, 2050);
+    researchTimersRef.current.push(t2);
   };
+
+  const researchButtonText =
+    researchPhase === 'searching'
+      ? 'در حال جست‌وجو در وب و تحلیل رقبا...'
+      : researchPhase === 'prompting'
+        ? 'در حال ساخت پرامپت‌ها بر اساس نتایج...'
+        : 'جست‌وجو و تحلیل نتایج وب (Perplexity / گوگل)';
 
   return (
     <AppShell
       title="درخت موضوعی و پرامپت‌ها"
       stepText="گام ۳ از ۶"
-      subtitle="ساختار ۳ سطحی پیلار، کلاستر و زیرموضوع را مدیریت کنید، پرامپت‌ها را ویرایش کنید و بسته انتشار دستی یا نقشه را دریافت کنید"
+      subtitle="نتایج وب و رقبا را تحلیل کنید، ساختار ۳ سطحی پیلار، کلاستر و زیرموضوع را مدیریت نمایید و پرامپت‌ها را پیش از تولید تأیید کنید"
     >
       {/* Top Action & Filter Toolbar */}
       <section className="bg-surface border border-border rounded-2xl p-4 card-elevated flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
-          {/* Primary visual action: Full-Screen Map Overlay & Complete Manual ZIP */}
+          {/* Primary visual action: Web Research + Full-Screen Map Overlay + Pillar Tools */}
           <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex items-center rounded-xl border border-geo-teal/35 bg-geo-teal-soft/45 p-0.5">
+              <button
+                type="button"
+                disabled={researchPhase !== 'idle' || state.folders.length === 0}
+                onClick={handleRunWebResearch}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[10px] bg-geo-teal hover:opacity-95 text-on-geo-teal text-[12px] font-bold shadow-xs transition-opacity cursor-pointer whitespace-nowrap disabled:opacity-75 disabled:cursor-wait"
+              >
+                {researchPhase !== 'idle' ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                ) : (
+                  <Globe2 className="w-3.5 h-3.5 shrink-0" />
+                )}
+                <span>{researchButtonText}</span>
+              </button>
+              <select
+                value={researchSourceChoice}
+                disabled={researchPhase !== 'idle'}
+                onChange={(e) => setResearchSourceChoice(e.target.value as ResearchSource)}
+                aria-label="منبع پژوهش وب"
+                className="bg-transparent px-2 py-1.5 text-[11.5px] font-bold text-on-geo-teal-soft focus:outline-none cursor-pointer disabled:opacity-60"
+              >
+                <option value="perplexity">Perplexity</option>
+                <option value="google">گوگل</option>
+              </select>
+            </div>
+
             <button
               type="button"
               onClick={() => setMapModalOpen(true)}
@@ -978,20 +1126,6 @@ export default function ClustersPage() {
             >
               <Maximize2 className="w-4 h-4 shrink-0" />
               <span>نمایش نقشه بزرگ</span>
-            </button>
-
-            <button
-              type="button"
-              disabled={downloadingZip}
-              onClick={() => void handleDownloadManualZip()}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-geo-teal hover:opacity-95 text-on-geo-teal text-[12px] font-bold shadow-xs transition-opacity cursor-pointer whitespace-nowrap disabled:opacity-60"
-            >
-              {downloadingZip ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
-              ) : (
-                <FolderDown className="w-3.5 h-3.5 shrink-0" />
-              )}
-              <span>دانلود کامل بسته انتشار دستی (ZIP)</span>
             </button>
 
             <button
@@ -1347,6 +1481,106 @@ export default function ClustersPage() {
                   </button>
                 </div>
               </div>
+
+              {/* Collapsible Web Research Insights Card (Competitor Headings, Questions & Takeaways) */}
+              {(() => {
+                const wr = activeFolderEntry.folder.webResearch;
+                const isOpen = Boolean(researchOpenMap[activeFolderEntry.folder.id]);
+                if (!wr) {
+                  return (
+                    <div className="rounded-xl border border-dashed border-geo-teal/40 bg-geo-teal-soft/25 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
+                      <span className="text-text-secondary inline-flex items-center gap-1.5">
+                        <Globe2 className="w-3.5 h-3.5 text-geo-teal shrink-0" />
+                        <span>
+                          هنوز نتایج وب برای این پیلار تحلیل نشده است؛ با جست‌وجوی وب پرامپت‌ها بر
+                          اساس رقبا و پرسش‌های واقعی ساخته می‌شوند.
+                        </span>
+                      </span>
+                      <button
+                        type="button"
+                        disabled={researchPhase !== 'idle'}
+                        onClick={handleRunWebResearch}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-geo-teal text-on-geo-teal font-bold text-[11px] cursor-pointer whitespace-nowrap disabled:opacity-60"
+                      >
+                        {researchPhase !== 'idle' && (
+                          <Loader2 className="w-3 h-3 animate-spin" />
+                        )}
+                        <span>اجرای تحلیل وب</span>
+                      </button>
+                    </div>
+                  );
+                }
+
+                return (
+                  <div className="rounded-xl border border-geo-teal/35 bg-geo-teal-soft/30 overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setResearchOpenMap((prev) => ({
+                          ...prev,
+                          [activeFolderEntry.folder.id]: !prev[activeFolderEntry.folder.id],
+                        }))
+                      }
+                      aria-expanded={isOpen}
+                      className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-right hover:bg-geo-teal-soft/45 transition-colors cursor-pointer"
+                    >
+                      <div className="flex flex-wrap items-center gap-2 min-w-0">
+                        <Globe2 className="w-4 h-4 text-geo-teal shrink-0" />
+                        <span className="font-bold text-[12px] text-text-primary">
+                          یافته‌های پژوهش وب ({wr.source === 'perplexity' ? 'Perplexity' : 'گوگل'})
+                        </span>
+                        <span className="text-[10.5px] text-on-geo-teal-soft font-semibold">
+                          مبنای پرامپت مقاله، کاور و تصاویر میانی · {wr.analyzedAtText}
+                        </span>
+                      </div>
+                      {isOpen ? (
+                        <ChevronUp className="w-4 h-4 text-geo-teal shrink-0" />
+                      ) : (
+                        <ChevronDown className="w-4 h-4 text-geo-teal shrink-0" />
+                      )}
+                    </button>
+
+                    {isOpen && (
+                      <div className="px-3.5 pb-3.5 pt-2 border-t border-geo-teal/20 bg-surface/85 flex flex-col gap-3 text-[11.5px]">
+                        <div className="flex flex-col gap-1">
+                          <span className="font-bold text-text-primary inline-flex items-center gap-1.5">
+                            <ListChecks className="w-3.5 h-3.5 text-primary shrink-0" />
+                            <span>تیترهای کلیدی رقبا در نتایج برتر</span>
+                          </span>
+                          <ul className="list-disc pr-5 space-y-0.5 text-text-secondary leading-relaxed">
+                            {wr.competitorHeadings.map((h) => (
+                              <li key={h}>{h}</li>
+                            ))}
+                          </ul>
+                        </div>
+
+                        <div className="flex flex-col gap-1">
+                          <span className="font-bold text-text-primary inline-flex items-center gap-1.5">
+                            <HelpCircle className="w-3.5 h-3.5 text-geo-teal shrink-0" />
+                            <span>پرسش‌های پرتکرار کاربران</span>
+                          </span>
+                          <ul className="list-disc pr-5 space-y-0.5 text-text-secondary leading-relaxed">
+                            {wr.frequentQuestions.map((q) => (
+                              <li key={q}>{q}</li>
+                            ))}
+                          </ul>
+                        </div>
+
+                        <div className="rounded-lg bg-canvas border border-border px-3 py-2 flex flex-col gap-1">
+                          <span className="font-bold text-primary text-[11px]">
+                            نکات تزریق‌شده به پرامپت مقاله، تصویر شاخص و تصاویر میانی:
+                          </span>
+                          {wr.keyTakeaways.map((pt) => (
+                            <span key={pt} className="text-text-secondary leading-relaxed">
+                              • {pt}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
 
               {/* Inline Smart Cluster Suggestions Tray (Add or Dismiss individually) */}
               {(clusterSuggestions[activeFolderEntry.folder.id] ?? []).length > 0 && (

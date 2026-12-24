@@ -26,6 +26,7 @@ import {
   ShoppingCart,
   BookOpenText,
   CalendarClock,
+  Loader2,
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import type { ProjectId, ProjectInfo } from '@/types';
@@ -95,6 +96,18 @@ function findGroupForPath(pathname: string): NavGroup['id'] {
   return 'wizard';
 }
 
+function getOpenGroupsForPath(pathname: string): Record<NavGroup['id'], boolean> {
+  const activeGroup = findGroupForPath(pathname);
+  if (pathname === '/dashboard' || activeGroup === 'overview') {
+    // Keep "مسیر تولید و انتشار" open by default right when entering the dashboard
+    return { overview: true, wizard: true, management: false };
+  }
+  if (activeGroup === 'wizard') {
+    return { overview: true, wizard: true, management: false };
+  }
+  return { overview: true, wizard: false, management: true };
+}
+
 interface AppShellProps {
   title: string;
   subtitle?: string;
@@ -112,11 +125,13 @@ export function AppShell({
 }: AppShellProps) {
   const pathname = usePathname() || '/dashboard';
   const router = useRouter();
-  const { state, switchProject, resetDemoData, logout } = useApp();
+  const { state, backgroundGenJob, switchProject, resetDemoData, logout } = useApp();
   const activeProject = state.projects[state.activeProjectId];
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [openGroup, setOpenGroup] = useState<NavGroup['id'] | null>(() => findGroupForPath(pathname));
+  const [openGroups, setOpenGroups] = useState<Record<NavGroup['id'], boolean>>(() =>
+    getOpenGroupsForPath(pathname)
+  );
   const [activePopover, setActivePopover] = useState<'project' | 'notif' | 'user' | null>(null);
   const [currentHash, setCurrentHash] = useState('');
 
@@ -125,7 +140,14 @@ export function AppShell({
   const userRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    setOpenGroup(findGroupForPath(pathname));
+    setOpenGroups((prev) => {
+      const target = getOpenGroupsForPath(pathname);
+      return {
+        overview: prev.overview || target.overview,
+        wizard: target.wizard ? true : prev.wizard,
+        management: target.management ? true : prev.management,
+      };
+    });
     setSidebarOpen(false);
     setActivePopover(null);
     setCurrentHash(typeof window !== 'undefined' ? window.location.hash : '');
@@ -282,16 +304,19 @@ export function AppShell({
             )}
           </div>
 
-          {/* Single-Open Accordion Groups */}
+          {/* Accordion Groups (Wizard Open by Default on Dashboard) */}
           <nav className="flex flex-col gap-2" aria-label="ناوبری پنل">
             {NAV_GROUPS.map((group) => {
-              const isExpanded = openGroup === group.id;
+              const isExpanded = openGroups[group.id];
               return (
                 <div key={group.id} className="rounded-xl border border-border/80 bg-canvas/60">
                   <button
                     type="button"
                     onClick={() =>
-                      setOpenGroup((prev) => (prev === group.id ? null : group.id))
+                      setOpenGroups((prev) => ({
+                        ...prev,
+                        [group.id]: !prev[group.id],
+                      }))
                     }
                     aria-expanded={isExpanded}
                     className="w-full flex items-center justify-between px-3 py-2 text-[12px] font-bold text-text-secondary hover:text-text-primary cursor-pointer"
@@ -316,6 +341,8 @@ export function AppShell({
                             ? pathname === '/publishing' && currentHash !== '#schedule'
                             : pathname === baseHref ||
                               (baseHref !== '/' && pathname.startsWith(`${baseHref}/`));
+                        const showStudioBgBadge =
+                          baseHref === '/studio' && backgroundGenJob.running;
 
                         return (
                           <Link
@@ -347,7 +374,22 @@ export function AppShell({
                               <Icon className="w-4 h-4 shrink-0" />
                               <span className="truncate">{item.label}</span>
                             </span>
-                            {item.stepLabel && (
+                            {showStudioBgBadge ? (
+                              <span
+                                className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold tabular-nums shrink-0 ${
+                                  active
+                                    ? 'bg-white/20 text-white'
+                                    : 'bg-primary-soft text-primary'
+                                }`}
+                                title={`در حال تولید: ${toPersianDigits(backgroundGenJob.completed)} از ${toPersianDigits(backgroundGenJob.total)}`}
+                              >
+                                <Loader2 className="w-3 h-3 animate-spin shrink-0" />
+                                <span>
+                                  {toPersianDigits(backgroundGenJob.completed)}/
+                                  {toPersianDigits(backgroundGenJob.total)}
+                                </span>
+                              </span>
+                            ) : item.stepLabel ? (
                               <span
                                 className={`text-[10px] shrink-0 ${
                                   active ? 'text-white/85' : 'text-text-muted'
@@ -355,7 +397,7 @@ export function AppShell({
                               >
                                 {item.stepLabel}
                               </span>
-                            )}
+                            ) : null}
                           </Link>
                         );
                       })}
@@ -420,6 +462,21 @@ export function AppShell({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            {backgroundGenJob.running && (
+              <Link
+                href="/studio"
+                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-primary-soft border border-primary/30 text-primary text-[11.5px] font-bold tabular-nums whitespace-nowrap hover:bg-primary-tint transition-colors"
+                title={`در حال تولید: ${backgroundGenJob.currentTitle}`}
+              >
+                <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                <span className="hidden xs:inline">در حال تولید:</span>
+                <span>
+                  {toPersianDigits(backgroundGenJob.completed)} از{' '}
+                  {toPersianDigits(backgroundGenJob.total)}
+                </span>
+              </Link>
+            )}
+
             {headerAction && <div className="hidden sm:flex items-center">{headerAction}</div>}
 
             <Link

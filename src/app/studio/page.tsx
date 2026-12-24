@@ -23,6 +23,8 @@ import {
   ChevronDown,
   ChevronUp,
   Send,
+  FolderDown,
+  ArrowLeft,
 } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { SafeImage } from '@/components/shared/SafeImage';
@@ -30,20 +32,53 @@ import { VisibilityRingGauge } from '@/components/shared/Charts';
 import { WizardBottomBar } from '@/components/shared/WizardNav';
 import { useApp } from '@/context/AppContext';
 import type {
+  ContentPageType,
   PublishChannelId,
   StudioInlineImage,
   TopicFolder,
   TopicItem,
+  WordCountMode,
   WordRangeOption,
 } from '@/types';
 import { formatJalaliKey, getTodayJalaliTehran } from '@/utils/jalali';
 import { formatNumber, parseNumericInput, toPersianDigits } from '@/utils/format';
 import { generateEditorialCoverDataUrl } from '@/utils/aiCover';
+import { downloadManualPublishZip } from '@/utils/manualPublishZip';
+
+const PAGE_TYPE_WORD_RECOMMENDATIONS: Array<{
+  type: ContentPageType;
+  label: string;
+  rangeLabel: string;
+  rangeValue: WordRangeOption;
+  defaultCustom: number;
+}> = [
+  {
+    type: 'product',
+    label: 'صفحه محصول فروشگاهی',
+    rangeLabel: '۴۵۰ تا ۸۰۰ کلمه',
+    rangeValue: '450-800',
+    defaultCustom: 650,
+  },
+  {
+    type: 'blog',
+    label: 'مقاله وبلاگی / راهنمای خرید',
+    rangeLabel: '۱٬۲۰۰ تا ۱٬۸۰۰ کلمه',
+    rangeValue: '1200-1800',
+    defaultCustom: 1500,
+  },
+  {
+    type: 'pillar',
+    label: 'پیلار جامع / مقاله مرجع',
+    rangeLabel: '۲٬۲۰۰+ کلمه',
+    rangeValue: '2200+',
+    defaultCustom: 2400,
+  },
+];
 
 const WORD_RANGE_OPTIONS: Array<{ value: WordRangeOption; label: string; hint: string }> = [
-  { value: '800', label: '۸۰۰ کلمه', hint: 'کوتاه و سریع' },
-  { value: '1200-1500', label: '۱٬۲۰۰ تا ۱٬۵۰۰', hint: 'پیش‌فرض سئو و GEO' },
-  { value: '2200+', label: '۲٬۲۰۰+ کلمه', hint: 'جامع و مرجع' },
+  { value: '450-800', label: '۴۵۰ تا ۸۰۰ کلمه', hint: 'صفحه محصول فروشگاهی' },
+  { value: '1200-1800', label: '۱٬۲۰۰ تا ۱٬۸۰۰ کلمه', hint: 'مقاله وبلاگی / راهنمای خرید' },
+  { value: '2200+', label: '۲٬۲۰۰+ کلمه', hint: 'پیلار جامع / مقاله مرجع' },
   { value: 'custom', label: 'دلخواه', hint: 'تعیین عدد دقیق' },
 ];
 
@@ -56,9 +91,10 @@ export default function StudioPage() {
   const router = useRouter();
   const {
     state,
+    backgroundGenJob,
+    startBackgroundGeneration,
     updateStudioDoc,
     loadTopicIntoStudio,
-    updateTopicItem,
     setSelectedTopicIds,
     toggleTopicSelection,
     toggleFolderTopicsSelection,
@@ -72,6 +108,7 @@ export default function StudioPage() {
   const [mode, setMode] = useState<GenerationMode>('selective');
   const [workspaceTab, setWorkspaceTab] = useState<StudioWorkspaceTab>('text');
   const [selectorExpanded, setSelectorExpanded] = useState(true);
+  const [downloadingZip, setDownloadingZip] = useState(false);
 
   const [selectedTargets, setSelectedTargets] = useState<Record<GenKey, boolean>>({
     article: true,
@@ -80,20 +117,6 @@ export default function StudioPage() {
     seoLlms: true,
   });
   const [busyKey, setBusyKey] = useState<GenKey | 'batch' | null>(null);
-
-  // Per-topic live generation state (queued -> generating -> ready)
-  const [topicStatuses, setTopicStatuses] = useState<Record<string, TopicGenStatus>>({});
-  const [batchProgress, setBatchProgress] = useState<{
-    running: boolean;
-    completed: number;
-    total: number;
-    currentTitle: string;
-  }>({ running: false, completed: 0, total: 0, currentTitle: '' });
-
-  // Auto-all progress state
-  const [autoRunning, setAutoRunning] = useState(false);
-  const [autoProgressIndex, setAutoProgressIndex] = useState(0);
-  const [autoCurrentTitle, setAutoCurrentTitle] = useState('');
   const timersRef = useRef<number[]>([]);
 
   useEffect(() => {
@@ -103,7 +126,14 @@ export default function StudioPage() {
     };
   }, []);
 
-  const wordRange = doc.targetWordRange || '1200-1500';
+  const wordCountMode: WordCountMode = doc.wordCountMode ?? 'auto';
+  const contentPageType: ContentPageType = doc.contentPageType ?? 'blog';
+  const wordRange: WordRangeOption =
+    doc.targetWordRange === '800'
+      ? '450-800'
+      : doc.targetWordRange === '1200-1500'
+        ? '1200-1800'
+        : doc.targetWordRange || '1200-1800';
   const generatedFlags = doc.generatedFlags ?? {
     article: false,
     cover: false,
@@ -261,12 +291,14 @@ export default function StudioPage() {
   };
 
   const getEffectiveTopicStatus = (topicId: string, itemStatus: TopicItem['status']): TopicGenStatus => {
-    if (topicStatuses[topicId]) return topicStatuses[topicId];
+    if (backgroundGenJob.topicStatuses[topicId]) return backgroundGenJob.topicStatuses[topicId];
     if (itemStatus === 'published') return 'ready';
     return 'idle';
   };
 
   const handleLoadTopicForEditing = (folder: TopicFolder, item: TopicItem) => {
+    const inferredType: ContentPageType = item.type === 'pillar' ? 'pillar' : 'blog';
+    const rec = PAGE_TYPE_WORD_RECOMMENDATIONS.find((r) => r.type === inferredType);
     loadTopicIntoStudio(
       item.title,
       `${folder.parentCategory} > ${folder.title}`,
@@ -278,11 +310,45 @@ export default function StudioPage() {
         isReadyOrApproved: item.status === 'published' || Boolean(item.promptPack?.approved),
       }
     );
+    if (wordCountMode === 'auto' && rec) {
+      updateStudioDoc({
+        contentPageType: inferredType,
+        targetWordRange: rec.rangeValue,
+        customWordCount: rec.defaultCustom,
+      });
+    }
     notify(`مقاله «${item.title}» در ویرایشگر استودیو بارگذاری شد.`, 'info');
   };
 
+  const handleSelectPageType = (pageType: ContentPageType) => {
+    const rec = PAGE_TYPE_WORD_RECOMMENDATIONS.find((r) => r.type === pageType);
+    if (!rec) return;
+    updateStudioDoc({
+      contentPageType: pageType,
+      wordCountMode: 'auto',
+      targetWordRange: rec.rangeValue,
+      customWordCount: rec.defaultCustom,
+    });
+  };
+
+  const handleDownloadManualZip = async () => {
+    if (downloadingZip) return;
+    setDownloadingZip(true);
+    try {
+      const { filesCount } = await downloadManualPublishZip(state);
+      notify(
+        `بسته کامل انتشار دستی (ZIP) شامل ${formatNumber(filesCount)} فایل دانلود شد.`,
+        'success'
+      );
+    } catch {
+      notify('خطا در تولید فایل ZIP بسته انتشار دستی رخ داد.', 'error');
+    } finally {
+      setDownloadingZip(false);
+    }
+  };
+
   const runGenerate = (key: GenKey) => {
-    if (busyKey || autoRunning || batchProgress.running) return;
+    if (busyKey || backgroundGenJob.running) return;
     setBusyKey(key);
     const t = window.setTimeout(() => {
       if (key === 'article') {
@@ -320,101 +386,32 @@ export default function StudioPage() {
   };
 
   const runSelectedBatch = () => {
-    if (busyKey || autoRunning || batchProgress.running) return;
+    if (busyKey || backgroundGenJob.running) return;
     const keys = (Object.keys(selectedTargets) as GenKey[]).filter((k) => selectedTargets[k]);
     if (keys.length === 0) {
       notify('حداقل یک نوع خروجی (متن، تصویر یا سئو) را انتخاب کنید.', 'warning');
       return;
     }
 
-    // Case 1: One or more articles checked in Pillar->Cluster selector
+    // Case 1: One or more articles checked in Pillar->Cluster selector -> persistent background queue
     if (selectedTopicEntries.length > 0) {
-      setBusyKey('batch');
-      const total = selectedTopicEntries.length;
-
-      // Mark all selected items as "queued"
-      setTopicStatuses((prev) => {
-        const next = { ...prev };
-        selectedTopicEntries.forEach((entry) => {
-          next[entry.id] = 'queued';
-        });
-        return next;
+      startBackgroundGeneration({
+        mode: 'selective',
+        topics: selectedTopicEntries.map((entry) => ({
+          id: entry.id,
+          folderId: entry.folderId,
+          title: entry.title,
+          folderTitle: entry.folderTitle,
+          folderParent: entry.folderParent,
+          featuredImagePrompt: entry.item.promptPack?.featuredImagePrompt,
+        })),
+        targets: selectedTargets,
+        autoEnqueueOnFinish: false,
       });
-
-      setBatchProgress({
-        running: true,
-        completed: 0,
-        total,
-        currentTitle: selectedTopicEntries[0].title,
-      });
-
-      const stepMs = Math.max(320, Math.min(540, Math.round(2200 / Math.max(total, 1))));
-
-      selectedTopicEntries.forEach((entry, idx) => {
-        const startTimer = window.setTimeout(() => {
-          setTopicStatuses((prev) => ({ ...prev, [entry.id]: 'generating' }));
-          setBatchProgress({
-            running: true,
-            completed: idx,
-            total,
-            currentTitle: entry.title,
-          });
-        }, idx * stepMs + 40);
-        timersRef.current.push(startTimer);
-
-        const doneTimer = window.setTimeout(() => {
-          setTopicStatuses((prev) => ({ ...prev, [entry.id]: 'ready' }));
-          updateTopicItem(entry.folderId, entry.id, { status: 'published' }, true);
-
-          // Load last generated article into editor preview
-          if (idx === total - 1) {
-            let patch: Partial<typeof doc> = {
-              title: entry.title,
-              folderPath: `${entry.folderParent} > ${entry.folderTitle}`,
-            };
-            const nextFlags = { ...generatedFlags };
-            if (selectedTargets.article) {
-              patch = { ...patch, ...buildArticlePatchForTitle(entry.title) };
-              nextFlags.article = true;
-            }
-            if (selectedTargets.cover) {
-              patch = {
-                ...patch,
-                ...buildCoverPatchForTitle(entry.title, entry.item.promptPack?.featuredImagePrompt),
-              };
-              nextFlags.cover = true;
-            }
-            if (selectedTargets.inlineImages) {
-              patch = { ...patch, ...buildInlineImagesPatchForTitle(entry.title) };
-              nextFlags.inlineImages = true;
-            }
-            if (selectedTargets.seoLlms) {
-              patch = { ...patch, ...buildSeoLlmsPatchForTitle(entry.title) };
-              nextFlags.seoLlms = true;
-            }
-            updateStudioDoc({ ...patch, generatedFlags: nextFlags });
-            setBatchProgress({
-              running: false,
-              completed: total,
-              total,
-              currentTitle: entry.title,
-            });
-            setBusyKey(null);
-            notify(
-              `${formatNumber(total)} مقاله انتخاب‌شده با موفقیت تولید شد و آماده ارسال به صف انتشار است.`,
-              'success'
-            );
-          } else {
-            setBatchProgress({
-              running: true,
-              completed: idx + 1,
-              total,
-              currentTitle: entry.title,
-            });
-          }
-        }, (idx + 1) * stepMs);
-        timersRef.current.push(doneTimer);
-      });
+      notify(
+        `تولید ${formatNumber(selectedTopicEntries.length)} مقاله در پس‌زمینه شروع شد؛ می‌توانید بدون انتظار به زمان‌بندی و انتشار بروید.`,
+        'info'
+      );
       return;
     }
 
@@ -450,7 +447,9 @@ export default function StudioPage() {
     const targetList =
       selectedTopicEntries.length > 0
         ? selectedTopicEntries
-        : effectiveAutoTopics.filter((t) => topicStatuses[t.id] === 'ready');
+        : effectiveAutoTopics.filter(
+            (t) => backgroundGenJob.topicStatuses[t.id] === 'ready' || t.status === 'published'
+          );
 
     if (targetList.length === 0) {
       notify('ابتدا حداقل یک مقاله را انتخاب یا تولید کنید.', 'warning');
@@ -474,6 +473,9 @@ export default function StudioPage() {
         scheduledDateJalali: today,
         scheduledTime: slots[idx % Math.max(slots.length, 1)] || '14:00',
         status: 'ready' as const,
+        siteStatus: (state.publishSettings.publishMode === 'draft' ? 'draft' : 'published') as
+          | 'draft'
+          | 'published',
         attempts: 0,
         maxAttempts: 3,
         note: `تولیدشده از پوشه «${topic.folderTitle}»`,
@@ -488,89 +490,41 @@ export default function StudioPage() {
   };
 
   const handleRunAutoAll = () => {
-    if (autoRunning || busyKey || batchProgress.running) return;
-    setAutoRunning(true);
-    setAutoProgressIndex(0);
-    const total = effectiveAutoTopics.length;
-    const stepMs = Math.max(240, Math.min(480, Math.round(2400 / Math.max(total, 1))));
-
-    setTopicStatuses((prev) => {
-      const next = { ...prev };
-      effectiveAutoTopics.forEach((t) => {
-        next[t.id] = 'queued';
-      });
-      return next;
-    });
-
-    updateStudioDoc({
-      ...buildArticlePatchForTitle(doc.title),
-      ...buildCoverPatchForTitle(doc.title),
-      ...buildInlineImagesPatchForTitle(doc.title),
-      ...buildSeoLlmsPatchForTitle(doc.title),
-      generatedFlags: {
+    if (backgroundGenJob.running || busyKey) return;
+    startBackgroundGeneration({
+      mode: 'auto-all',
+      topics: effectiveAutoTopics.map((topic) => ({
+        id: topic.id,
+        folderId: topic.folderId,
+        title: topic.title,
+        folderTitle: topic.folderTitle,
+        folderParent: topic.folderParent,
+        featuredImagePrompt: topic.item?.promptPack?.featuredImagePrompt,
+      })),
+      targets: {
         article: true,
         cover: true,
         inlineImages: true,
         seoLlms: true,
       },
+      autoEnqueueOnFinish: true,
     });
-
-    effectiveAutoTopics.forEach((topic, idx) => {
-      const t = window.setTimeout(() => {
-        setAutoProgressIndex(idx + 1);
-        setAutoCurrentTitle(topic.title);
-        setTopicStatuses((prev) => ({ ...prev, [topic.id]: 'ready' }));
-        if (topic.folderId) {
-          updateTopicItem(topic.folderId, topic.id, { status: 'published' }, true);
-        }
-      }, (idx + 1) * stepMs);
-      timersRef.current.push(t);
-    });
-
-    const finishTimer = window.setTimeout(() => {
-      const today = formatJalaliKey(getTodayJalaliTehran());
-      const slots = state.publishSettings.scheduleSlots;
-      const defaultChannelId: PublishChannelId =
-        state.publishSettings.connectionType === 'custom-api' ? 'custom-api' : 'wordpress';
-      const defaultPlatform =
-        defaultChannelId === 'custom-api' ? 'سایت اختصاصی (API)' : 'وردپرس و ووکامرس';
-
-      const existingTitles = new Set(state.queue.map((q) => q.title));
-      const newItems = effectiveAutoTopics
-        .filter((topic) => !existingTitles.has(topic.title))
-        .map((topic, idx) => ({
-          title: topic.title,
-          channelId: defaultChannelId,
-          platform: defaultPlatform,
-          scheduledDateJalali: today,
-          scheduledTime: slots[idx % Math.max(slots.length, 1)] || '14:00',
-          status: 'ready' as const,
-          attempts: 0,
-          maxAttempts: 3,
-          note: `تولید خودکار از پوشه «${topic.folderTitle}»`,
-        }));
-
-      if (newItems.length > 0) {
-        enqueueBatchItems(newItems);
-      } else {
-        notify('همه مطالب در صف انتشار آماده هستند؛ انتقال به تنظیم انتشار...', 'success');
-      }
-
-      setAutoRunning(false);
-      router.push('/publishing');
-    }, (total + 1) * stepMs + 250);
-    timersRef.current.push(finishTimer);
+    notify(
+      `تولید خودکار ${formatNumber(effectiveAutoTopics.length)} مطلب در پس‌زمینه شروع شد؛ می‌توانید هم‌اکنون به صفحه انتشار بروید.`,
+      'info'
+    );
   };
 
-  const autoPercent =
-    effectiveAutoTopics.length > 0
-      ? Math.min(100, Math.round((autoProgressIndex / effectiveAutoTopics.length) * 100))
+  const bgPercent =
+    backgroundGenJob.total > 0
+      ? Math.min(100, Math.round((backgroundGenJob.completed / backgroundGenJob.total) * 100))
       : 0;
 
-  const batchPercent =
-    batchProgress.total > 0
-      ? Math.min(100, Math.round((batchProgress.completed / batchProgress.total) * 100))
-      : 0;
+  const hasReadyContent =
+    generatedFlags.article ||
+    generatedFlags.cover ||
+    (backgroundGenJob.completed > 0 && !backgroundGenJob.running) ||
+    allClusterTopics.some((t) => t.status === 'published');
 
   const generatorCards: Array<{
     key: GenKey;
@@ -645,48 +599,139 @@ export default function StudioPage() {
           </Link>
         </div>
 
-        <div className="flex flex-col gap-2">
-          <span className="text-[12px] font-bold text-text-primary">حجم هدف مقاله</span>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            {WORD_RANGE_OPTIONS.map((opt) => {
-              const active = wordRange === opt.value;
+        {/* Smart Word Count Recommendations (Auto vs Manual) */}
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span className="text-[12.5px] font-bold text-text-primary">
+                پیشنهاد هوشمند تعداد کلمات بر اساس نوع صفحه
+              </span>
+              <p className="text-[11.5px] text-text-secondary mt-0.5">
+                بر اساس نوع صفحه، بازه استاندارد سئو و GEO به‌صورت خودکار انتخاب می‌شود یا می‌توانید
+                تعداد کلمات را دستی تعیین کنید.
+              </p>
+            </div>
+
+            <div
+              className="inline-flex items-center rounded-xl border border-border bg-canvas p-1 text-[11.5px]"
+              role="group"
+              aria-label="حالت تعیین تعداد کلمات"
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  const rec =
+                    PAGE_TYPE_WORD_RECOMMENDATIONS.find((r) => r.type === contentPageType) ??
+                    PAGE_TYPE_WORD_RECOMMENDATIONS[1];
+                  updateStudioDoc({
+                    wordCountMode: 'auto',
+                    targetWordRange: rec.rangeValue,
+                    customWordCount: rec.defaultCustom,
+                  });
+                }}
+                className={`px-3 py-1.5 rounded-lg font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                  wordCountMode === 'auto'
+                    ? 'bg-primary text-on-primary shadow-xs'
+                    : 'text-text-secondary hover:text-text-primary'
+                }`}
+              >
+                پیشنهاد خودکار
+              </button>
+              <button
+                type="button"
+                onClick={() => updateStudioDoc({ wordCountMode: 'manual' })}
+                className={`px-3 py-1.5 rounded-lg font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                  wordCountMode === 'manual'
+                    ? 'bg-primary text-on-primary shadow-xs'
+                    : 'text-text-secondary hover:text-text-primary'
+                }`}
+              >
+                تعیین دستی
+              </button>
+            </div>
+          </div>
+
+          {/* 3 Page-Type Recommendation Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            {PAGE_TYPE_WORD_RECOMMENDATIONS.map((item) => {
+              const active = wordCountMode === 'auto' && contentPageType === item.type;
               return (
                 <button
-                  key={opt.value}
+                  key={item.type}
                   type="button"
-                  onClick={() => updateStudioDoc({ targetWordRange: opt.value })}
-                  className={`p-3 rounded-xl border text-right transition-colors cursor-pointer ${
+                  onClick={() => handleSelectPageType(item.type)}
+                  className={`p-3 rounded-xl border text-right transition-colors cursor-pointer flex items-center justify-between gap-2 ${
                     active
-                      ? 'bg-primary-soft border-primary text-primary'
-                      : 'bg-canvas border-border text-text-primary hover:border-border-strong'
+                      ? 'bg-primary-soft border-primary'
+                      : 'bg-canvas border-border hover:border-primary/45'
                   }`}
                 >
-                  <p className="text-[13px] font-bold tabular-nums">{opt.label}</p>
-                  <p className="text-[11px] text-text-secondary mt-0.5">{opt.hint}</p>
+                  <div className="min-w-0">
+                    <p
+                      className={`text-[12.5px] font-bold ${
+                        active ? 'text-primary' : 'text-text-primary'
+                      }`}
+                    >
+                      {item.label}
+                    </p>
+                    <p className="text-[11.5px] text-text-secondary mt-0.5 tabular-nums">
+                      پیشنهاد استاندارد: <strong className="text-text-primary">{item.rangeLabel}</strong>
+                    </p>
+                  </div>
+                  {active && <CheckCircle2 className="w-4 h-4 text-primary shrink-0" />}
                 </button>
               );
             })}
           </div>
-          {wordRange === 'custom' && (
-            <label className="flex items-center gap-2 text-[12px] text-text-secondary pt-1">
-              <span>تعداد کلمه دلخواه:</span>
-              <input
-                type="number"
-                min={300}
-                max={6000}
-                step={100}
-                value={doc.customWordCount || 1350}
-                onChange={(e) =>
-                  updateStudioDoc({
-                    customWordCount: Math.max(
-                      300,
-                      Math.round(parseNumericInput(e.target.value))
-                    ),
-                  })
-                }
-                className="w-28 px-3 py-1.5 rounded-lg border border-border bg-canvas text-[13px] font-bold tabular-nums text-text-primary focus:border-primary focus:outline-none"
-              />
-            </label>
+
+          {/* Manual Word Count Controls (shown when Manual mode is selected) */}
+          {wordCountMode === 'manual' && (
+            <div className="rounded-xl bg-canvas border border-border p-3 flex flex-col gap-2.5">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {WORD_RANGE_OPTIONS.map((opt) => {
+                  const active = wordRange === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() =>
+                        updateStudioDoc({ wordCountMode: 'manual', targetWordRange: opt.value })
+                      }
+                      className={`p-2.5 rounded-xl border text-right transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-primary-soft border-primary text-primary'
+                          : 'bg-surface border-border text-text-primary hover:border-border-strong'
+                      }`}
+                    >
+                      <p className="text-[12.5px] font-bold tabular-nums">{opt.label}</p>
+                      <p className="text-[10.5px] text-text-secondary mt-0.5">{opt.hint}</p>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {wordRange === 'custom' && (
+                <label className="flex items-center gap-2 text-[12px] text-text-secondary pt-0.5">
+                  <span>تعداد کلمه دلخواه:</span>
+                  <input
+                    type="number"
+                    min={300}
+                    max={6000}
+                    step={50}
+                    value={doc.customWordCount || 1500}
+                    onChange={(e) =>
+                      updateStudioDoc({
+                        customWordCount: Math.max(
+                          300,
+                          Math.round(parseNumericInput(e.target.value))
+                        ),
+                      })
+                    }
+                    className="w-28 px-3 py-1.5 rounded-lg border border-border bg-surface text-[13px] font-bold tabular-nums text-text-primary focus:border-primary focus:outline-none"
+                  />
+                </label>
+              )}
+            </div>
           )}
         </div>
       </section>
@@ -874,7 +919,7 @@ export default function StudioPage() {
             role="tab"
             aria-selected={mode === 'selective'}
             onClick={() => setMode('selective')}
-            disabled={autoRunning || batchProgress.running}
+            disabled={backgroundGenJob.running}
             className={`p-4 rounded-xl border text-right flex items-start gap-3 transition-colors cursor-pointer ${
               mode === 'selective'
                 ? 'bg-primary-soft border-primary'
@@ -899,7 +944,7 @@ export default function StudioPage() {
             role="tab"
             aria-selected={mode === 'auto-all'}
             onClick={() => setMode('auto-all')}
-            disabled={autoRunning || batchProgress.running}
+            disabled={backgroundGenJob.running}
             className={`p-4 rounded-xl border text-right flex items-start gap-3 transition-colors cursor-pointer ${
               mode === 'auto-all'
                 ? 'bg-geo-teal-soft border-geo-teal'
@@ -978,22 +1023,37 @@ export default function StudioPage() {
               })}
             </div>
 
-            {batchProgress.running && (
-              <div className="rounded-xl bg-primary-soft/50 border border-primary/35 p-3.5 flex flex-col gap-2">
-                <div className="flex items-center justify-between text-[12px] font-bold">
-                  <span className="text-text-primary truncate">
-                    در حال تولید: {batchProgress.currentTitle}
+            {/* Background Generation Live Progress Card + Navigate Away CTA */}
+            {backgroundGenJob.running && (
+              <div className="rounded-xl bg-primary-soft/55 border border-primary/35 p-4 flex flex-col gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] font-bold">
+                  <span className="text-text-primary truncate inline-flex items-center gap-1.5">
+                    <Loader2 className="w-4 h-4 animate-spin text-primary shrink-0" />
+                    <span>در حال تولید در پس‌زمینه: {backgroundGenJob.currentTitle}</span>
                   </span>
-                  <span className="text-primary tabular-nums shrink-0 mr-2">
-                    {formatNumber(batchProgress.completed)} از {formatNumber(batchProgress.total)} (
-                    {toPersianDigits(batchPercent)}٪)
+                  <span className="text-primary tabular-nums shrink-0">
+                    در حال تولید: {formatNumber(backgroundGenJob.completed)} از{' '}
+                    {formatNumber(backgroundGenJob.total)} ({toPersianDigits(bgPercent)}٪)
                   </span>
                 </div>
                 <div className="w-full h-2 rounded-full bg-surface overflow-hidden">
                   <div
                     className="h-full bg-primary transition-all duration-300"
-                    style={{ width: `${Math.max(10, batchPercent)}%` }}
+                    style={{ width: `${Math.max(8, bgPercent)}%` }}
                   />
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                  <span className="text-[11.5px] text-text-secondary">
+                    نیازی به ماندن در این صفحه نیست؛ پیشرفت تولید در نوار بالا و سایدبار نمایش داده
+                    می‌شود.
+                  </span>
+                  <Link
+                    href="/publishing"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-geo-teal hover:opacity-95 text-on-geo-teal text-[12px] font-bold transition-opacity whitespace-nowrap"
+                  >
+                    <span>رفتن به زمان‌بندی و انتشار (تولید در پس‌زمینه ادامه دارد)</span>
+                    <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
+                  </Link>
                 </div>
               </div>
             )}
@@ -1004,7 +1064,23 @@ export default function StudioPage() {
                 تصویر: <strong className="text-text-primary">{activeImageProvider}</strong>
               </p>
               <div className="flex flex-wrap items-center gap-2">
-                {selectedTopicEntries.length > 0 && !batchProgress.running && (
+                {hasReadyContent && !backgroundGenJob.running && (
+                  <button
+                    type="button"
+                    disabled={downloadingZip}
+                    onClick={() => void handleDownloadManualZip()}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-border bg-canvas hover:border-primary text-text-primary text-[12px] font-bold transition-colors cursor-pointer whitespace-nowrap disabled:opacity-60"
+                  >
+                    {downloadingZip ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-primary shrink-0" />
+                    ) : (
+                      <FolderDown className="w-3.5 h-3.5 text-primary shrink-0" />
+                    )}
+                    <span>دانلود کامل بسته انتشار دستی (ZIP)</span>
+                  </button>
+                )}
+
+                {selectedTopicEntries.length > 0 && !backgroundGenJob.running && (
                   <button
                     type="button"
                     onClick={handleEnqueueSelectedReady}
@@ -1018,10 +1094,10 @@ export default function StudioPage() {
                 <button
                   type="button"
                   onClick={runSelectedBatch}
-                  disabled={Boolean(busyKey)}
+                  disabled={Boolean(busyKey) || backgroundGenJob.running}
                   className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-hover disabled:opacity-60 text-on-primary text-[13px] font-bold cursor-pointer whitespace-nowrap"
                 >
-                  {busyKey === 'batch' ? (
+                  {busyKey === 'batch' || backgroundGenJob.running ? (
                     <Loader2 className="w-4 h-4 animate-spin" />
                   ) : (
                     <Sparkles className="w-4 h-4" />
@@ -1037,7 +1113,7 @@ export default function StudioPage() {
           </div>
         )}
 
-        {/* Mode B: Auto-All Batch Generation with Live Progress & Auto Redirect */}
+        {/* Mode B: Auto-All Background Queue Generation */}
         {mode === 'auto-all' && (
           <div className="rounded-xl bg-canvas border border-border p-4 sm:p-5 flex flex-col gap-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -1053,48 +1129,59 @@ export default function StudioPage() {
                   </span>
                 </div>
                 <p className="text-[12px] text-text-secondary leading-relaxed">
-                  برای تمام موضوعات درخت موضوعی، متن کامل، تصویر شاخص و تنظیمات سئو تولید شده و پس
-                  از افزودن خودکار به صف، مستقیم وارد گام تنظیم انتشار می‌شوید.
+                  تمام مطالب در صف پس‌زمینه تولید می‌شوند و بدون نیاز به انتظار در استودیو می‌توانید
+                  تنظیمات انتشار و زمان‌بندی را انجام دهید.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={handleRunAutoAll}
-                disabled={autoRunning}
+                disabled={backgroundGenJob.running || Boolean(busyKey)}
                 className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-geo-teal hover:opacity-95 disabled:opacity-70 text-on-geo-teal text-[13px] font-bold cursor-pointer whitespace-nowrap shrink-0"
               >
-                {autoRunning ? (
+                {backgroundGenJob.running ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
                 ) : (
                   <Rocket className="w-4 h-4" />
                 )}
                 <span>
-                  {autoRunning ? 'در حال تولید و ارسال به صف...' : 'شروع تولید خودکار همه'}
+                  {backgroundGenJob.running
+                    ? 'در حال تولید در پس‌زمینه...'
+                    : 'شروع تولید خودکار همه (در پس‌زمینه)'}
                 </span>
               </button>
             </div>
 
-            {autoRunning && (
-              <div className="rounded-xl bg-surface border border-geo-teal/35 p-4 flex flex-col gap-2.5">
-                <div className="flex items-center justify-between text-[12px] font-bold">
+            {backgroundGenJob.running && (
+              <div className="rounded-xl bg-surface border border-geo-teal/35 p-4 flex flex-col gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] font-bold">
                   <span className="text-text-primary truncate">
-                    در حال تولید: {autoCurrentTitle || effectiveAutoTopics[0]?.title}
+                    در حال تولید: {backgroundGenJob.currentTitle || effectiveAutoTopics[0]?.title}
                   </span>
-                  <span className="text-geo-teal tabular-nums shrink-0 mr-2">
-                    {formatNumber(autoProgressIndex)} از {formatNumber(effectiveAutoTopics.length)}{' '}
-                    ({toPersianDigits(autoPercent)}٪)
+                  <span className="text-geo-teal tabular-nums shrink-0">
+                    {formatNumber(backgroundGenJob.completed)} از{' '}
+                    {formatNumber(backgroundGenJob.total)} ({toPersianDigits(bgPercent)}٪)
                   </span>
                 </div>
-                <div className="w-full h-2.5 rounded-full bg-secondary overflow-hidden">
+                <div className="w-full h-2.5 rounded-full bg-surface-subtle overflow-hidden">
                   <div
                     className="h-full bg-geo-teal transition-all duration-300"
-                    style={{ width: `${Math.max(8, autoPercent)}%` }}
+                    style={{ width: `${Math.max(8, bgPercent)}%` }}
                   />
                 </div>
-                <p className="text-[11px] text-text-secondary">
-                  پس از تکمیل آخرین مقاله، همه موارد به صف انتشار افزوده شده و به گام ۶ منتقل
-                  می‌شوید.
-                </p>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-[11.5px] text-text-secondary">
+                    می‌توانید همین حالا به صفحه زمان‌بندی و انتشار بروید؛ تولید در پس‌زمینه متوقف
+                    نمی‌شود.
+                  </p>
+                  <Link
+                    href="/publishing"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[12px] font-bold whitespace-nowrap"
+                  >
+                    <span>رفتن به زمان‌بندی و انتشار (تولید در پس‌زمینه ادامه دارد)</span>
+                    <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
+                  </Link>
+                </div>
               </div>
             )}
           </div>

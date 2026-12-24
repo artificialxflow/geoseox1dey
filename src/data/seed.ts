@@ -18,6 +18,11 @@ export const DEMO_ADMIN_USER: AuthUser = {
 export const INITIAL_SEED_STATE: AppState = {
   authUser: null,
   activeProjectId: 'laptopmarket',
+  workflowProgress: {
+    brandBookCompleted: false,
+    keywordsCompleted: false,
+    clustersCompleted: false,
+  },
   projects: {
     laptopmarket: {
       id: 'laptopmarket',
@@ -365,8 +370,10 @@ export const INITIAL_SEED_STATE: AppState = {
       inlineImages: false,
       seoLlms: true,
     },
-    targetWordRange: '1200-1500',
-    customWordCount: 1350,
+    contentPageType: 'blog',
+    wordCountMode: 'auto',
+    targetWordRange: '1200-1800',
+    customWordCount: 1500,
     publishCadence: 'daily',
     directAnswer:
       'برای برنامه‌نویسی و دروس مهندسی با بودجه تا ۵۰ میلیون تومان، سری IdeaPad Slim 3 لنوو به‌خاطر کیبورد راحت‌تر و قابلیت ارتقای رم انتخاب مطمئن‌تری است؛ اما سری VivoBook OLED ایسوس برای کارهای گرافیکی و مطالعه طولانی نمایشگر باکیفیت‌تری ارائه می‌دهد.',
@@ -423,6 +430,7 @@ export const INITIAL_SEED_STATE: AppState = {
   },
   publishSettings: {
     connectionType: 'wordpress',
+    publishMode: 'draft',
     endpointUrl: 'https://laptopmarket.ir/wp-json/wp/v2',
     wpUsername: 'editor_laptopmarket',
     wpAppPasswordHint: 'xxxx xxxx xxxx 94k2',
@@ -566,6 +574,8 @@ export const INITIAL_SEED_STATE: AppState = {
       scheduledDateJalali: '1405/10/02',
       scheduledTime: '09:00',
       status: 'published',
+      siteStatus: 'published',
+      lastUpdatedOnSiteText: 'امروز، ساعت ۰۹:۰۵ به وقت تهران',
       attempts: 1,
       maxAttempts: 3,
       targetUrl: 'https://laptopmarket.ir/blog/student-laptop-guide-1405',
