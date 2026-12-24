@@ -75,6 +75,8 @@ export interface TopicPromptPack {
   slug: string;
   directAnswer: string;
   schemaEnabled: boolean;
+  includeInLlms?: boolean;
+  llmsOneLiner?: string;
   approved: boolean;
   updatedAtText?: string;
 }
@@ -165,6 +167,8 @@ export interface StudioDocument {
   hasFaq: boolean;
   hasComparisonTable: boolean;
   hasLlmsTxt: boolean;
+  llmsOneLiner?: string;
+  linkedTopicId?: string;
   lastSavedText: string;
 }
 
@@ -180,11 +184,17 @@ export type PublishChannelId =
   | 'eitaa'
   | 'rubika';
 
+export type ChannelStatus = 'unconfigured' | 'connected' | 'copy-pack';
+export type ChannelDeliveryMode = 'direct' | 'copy-pack';
+
 export interface ChannelConnection {
   id: PublishChannelId;
   name: string;
   group: 'direct' | 'marketplace' | 'social';
   connected: boolean;
+  status?: ChannelStatus;
+  mode?: ChannelDeliveryMode;
+  config?: Record<string, string>;
   handle: string;
   note: string;
 }
@@ -216,6 +226,10 @@ export interface PublishSettings {
   dailyQuota: number;
   scheduleSlots: string[];
   autoPublishActive: boolean;
+  llmsAutoPush: boolean;
+  llmsSyncStatus: 'synced' | 'pending';
+  llmsLastUpdatedText: string;
+  llmsLastPushedText?: string;
   channels: ChannelConnection[];
 }
 

@@ -153,14 +153,14 @@ export function FloatingRagAssistant() {
           className="fixed inset-x-3 bottom-36 max-h-[70vh] sm:static sm:inset-auto sm:mb-3 sm:w-[400px] sm:max-h-[75dvh] rounded-2xl bg-surface border border-border card-elevated-lg flex flex-col overflow-hidden"
         >
           {/* Header */}
-          <div className="bg-[#EA580C] text-white px-4 py-3 flex items-center justify-between gap-2 shrink-0">
+          <div className="bg-[#0F172A] text-white px-4 py-3 flex items-center justify-between gap-2 shrink-0 border-b border-emerald-400/20">
             <div className="flex items-center gap-2.5 min-w-0">
-              <span className="w-8 h-8 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
-                <Bot className="w-4.5 h-4.5" />
+              <span className="w-8 h-8 rounded-xl bg-white/10 ring-1 ring-emerald-400/35 flex items-center justify-center shrink-0">
+                <Bot className="w-4.5 h-4.5 text-white" />
               </span>
               <div className="min-w-0">
                 <p className="font-bold text-[13.5px] truncate">دستیار هوشمند جئوسئوایکس</p>
-                <p className="text-[11px] text-orange-100 truncate">
+                <p className="text-[11px] text-emerald-200 truncate">
                   حافظه زنده: {activeProject.name} ({toPersianDigits(memory.overallReadiness)}٪)
                 </p>
               </div>
@@ -363,14 +363,14 @@ export function FloatingRagAssistant() {
         </div>
       )}
 
-      {/* Floating Deep-Orange Trigger Button (High contrast on Emerald theme) */}
+      {/* Floating Deep Slate Navy Trigger Button (Harmonious on Emerald theme) */}
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
         aria-label={open ? 'بستن دستیار هوشمند' : 'باز کردن دستیار هوشمند و راهنما'}
         aria-expanded={open}
-        className={`inline-flex items-center gap-2 px-3.5 sm:px-4 py-3 rounded-full bg-[#EA580C] hover:bg-[#F97316] text-white font-bold text-[13px] shadow-lg transition-all cursor-pointer ${
-          open ? 'ring-4 ring-orange-200' : ''
+        className={`inline-flex items-center gap-2 px-3.5 sm:px-4 py-3 rounded-full bg-[#0F172A] hover:bg-[#1E293B] text-white font-bold text-[13px] shadow-lg transition-all cursor-pointer ${
+          open ? 'ring-4 ring-emerald-200/70' : 'ring-1 ring-emerald-400/40'
         }`}
       >
         {open ? <X className="w-4.5 h-4.5" /> : <Bot className="w-4.5 h-4.5" />}

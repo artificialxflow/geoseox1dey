@@ -25,6 +25,7 @@ import {
   LogIn,
   ShoppingCart,
   BookOpenText,
+  CalendarClock,
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import type { ProjectId, ProjectInfo } from '@/types';
@@ -53,13 +54,19 @@ const NAV_GROUPS: NavGroup[] = [
   },
   {
     id: 'wizard',
-    label: 'مسیر ۶ گام تولید محتوا',
+    label: 'مسیر تولید و انتشار',
     items: [
-      { href: '/setup', label: 'نوع سایت و کتابچه برند', stepLabel: 'گام ۱ و ۲', icon: SlidersHorizontal },
-      { href: '/keywords', label: 'کلیدواژه و سرچ کنسول', stepLabel: 'گام ۳', icon: SearchCheck },
-      { href: '/clusters', label: 'درخت موضوعی و پوشه‌ها', stepLabel: 'گام ۴', icon: FolderTree },
-      { href: '/studio', label: 'استودیوی تولید محتوا', stepLabel: 'گام ۵', icon: FileEdit },
-      { href: '/publishing', label: 'انتشار و کانال‌های ایرانی', stepLabel: 'گام ۶', icon: Send },
+      { href: '/setup', label: 'نوع سایت و کتابچه برند', stepLabel: 'گام ۱', icon: SlidersHorizontal },
+      { href: '/keywords', label: 'کلیدواژه و سرچ کنسول', stepLabel: 'گام ۲', icon: SearchCheck },
+      { href: '/clusters', label: 'درخت موضوعی و پرامپت‌ها', stepLabel: 'گام ۳', icon: FolderTree },
+      { href: '/studio', label: 'استودیوی تولید محتوا', stepLabel: 'گام ۴', icon: FileEdit },
+      { href: '/publishing', label: 'محل انتشار و اتصال کانال‌ها', stepLabel: 'گام ۵', icon: Send },
+      {
+        href: '/publishing#schedule',
+        label: 'زمان‌بندی، تأیید و گزارش صف',
+        stepLabel: 'گام ۶',
+        icon: CalendarClock,
+      },
     ],
   },
   {
@@ -76,7 +83,12 @@ const NAV_GROUPS: NavGroup[] = [
 
 function findGroupForPath(pathname: string): NavGroup['id'] {
   for (const group of NAV_GROUPS) {
-    if (group.items.some((item) => pathname.startsWith(item.href))) {
+    if (
+      group.items.some((item) => {
+        const baseHref = item.href.split('#')[0];
+        return pathname.startsWith(baseHref);
+      })
+    ) {
       return group.id;
     }
   }
@@ -106,6 +118,7 @@ export function AppShell({
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [openGroup, setOpenGroup] = useState<NavGroup['id'] | null>(() => findGroupForPath(pathname));
   const [activePopover, setActivePopover] = useState<'project' | 'notif' | 'user' | null>(null);
+  const [currentHash, setCurrentHash] = useState('');
 
   const projectRef = useRef<HTMLDivElement>(null);
   const notifRef = useRef<HTMLDivElement>(null);
@@ -115,7 +128,19 @@ export function AppShell({
     setOpenGroup(findGroupForPath(pathname));
     setSidebarOpen(false);
     setActivePopover(null);
+    setCurrentHash(typeof window !== 'undefined' ? window.location.hash : '');
   }, [pathname]);
+
+  useEffect(() => {
+    const syncHash = () => setCurrentHash(window.location.hash || '');
+    syncHash();
+    window.addEventListener('hashchange', syncHash);
+    window.addEventListener('popstate', syncHash);
+    return () => {
+      window.removeEventListener('hashchange', syncHash);
+      window.removeEventListener('popstate', syncHash);
+    };
+  }, []);
 
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
@@ -283,14 +308,35 @@ export function AppShell({
                     <div className="px-1.5 pb-1.5 flex flex-col gap-0.5">
                       {group.items.map((item) => {
                         const Icon = item.icon;
-                        const active =
-                          pathname === item.href ||
-                          (item.href !== '/' && pathname.startsWith(`${item.href}/`));
+                        const [baseHref, hashPart] = item.href.split('#');
+                        const itemHash = hashPart ? `#${hashPart}` : '';
+                        const active = itemHash
+                          ? pathname === baseHref && currentHash === itemHash
+                          : baseHref === '/publishing'
+                            ? pathname === '/publishing' && currentHash !== '#schedule'
+                            : pathname === baseHref ||
+                              (baseHref !== '/' && pathname.startsWith(`${baseHref}/`));
+
                         return (
                           <Link
                             key={item.href}
                             href={item.href}
-                            onClick={() => setSidebarOpen(false)}
+                            onClick={(e) => {
+                              setSidebarOpen(false);
+                              if (pathname === baseHref) {
+                                e.preventDefault();
+                                if (itemHash) {
+                                  window.history.replaceState(null, '', item.href);
+                                  setCurrentHash(itemHash);
+                                  const el = document.getElementById(hashPart);
+                                  el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                                } else {
+                                  window.history.replaceState(null, '', baseHref);
+                                  setCurrentHash('');
+                                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                                }
+                              }
+                            }}
                             className={`flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-[13px] transition-colors whitespace-nowrap ${
                               active
                                 ? 'bg-primary text-on-primary font-medium shadow-sm'

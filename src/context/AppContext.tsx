@@ -20,6 +20,8 @@ import type {
   BrandBook,
   CartPlanItem,
   CartServiceItem,
+  ChannelDeliveryMode,
+  ChannelStatus,
   CrmInteraction,
   KeywordItem,
   ProjectId,
@@ -37,8 +39,27 @@ import type {
   TopicPromptPack,
 } from '@/types';
 import { formatJalaliKey, getCurrentTehranTimeText, getTodayJalaliTehran } from '@/utils/jalali';
+import { normalizeChannelConnection, resolveChannelStatus } from '@/utils/channelConfig';
+import { cleanOneLineText } from '@/utils/llmsTxt';
 
 const STORAGE_KEY = 'geoseox_nextjs_proto_v2';
+
+function hasDirectSiteConnection(settings: PublishSettings): boolean {
+  return settings.channels.some(
+    (ch) => (ch.id === 'wordpress' || ch.id === 'custom-api') && resolveChannelStatus(ch) === 'connected'
+  );
+}
+
+function buildUpdatedLlmsPublishSettings(prevSettings: PublishSettings): PublishSettings {
+  const nowText = getCurrentTehranTimeText();
+  const autoPushReady = prevSettings.llmsAutoPush && hasDirectSiteConnection(prevSettings);
+  return {
+    ...prevSettings,
+    llmsLastUpdatedText: nowText,
+    llmsSyncStatus: autoPushReady ? 'synced' : 'pending',
+    llmsLastPushedText: autoPushReady ? nowText : prevSettings.llmsLastPushedText,
+  };
+}
 
 function makeId(prefix: string): string {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -108,14 +129,26 @@ export interface AppContextValue {
     title: string,
     folderPath?: string,
     promptPack?: TopicPromptPack,
-    researchSource?: ResearchSource
+    researchSource?: ResearchSource,
+    meta?: { topicId?: string; isPillar?: boolean; isReadyOrApproved?: boolean }
   ) => void;
   saveStudioToQueue: (scheduledDateJalali?: string, scheduledTime?: string) => void;
   publishStudioNow: () => void;
 
-  // Publishing (Step 6)
+  // Publishing (Step 5 & 6)
   updatePublishSettings: (patch: Partial<PublishSettings>) => void;
+  toggleLlmsAutoPush: (enabled: boolean) => void;
+  pushLlmsTxtNow: () => { ok: boolean; reason?: 'no-connection' };
   toggleChannelConnection: (channelId: PublishChannelId) => void;
+  updateChannelConfig: (
+    channelId: PublishChannelId,
+    payload: {
+      mode: ChannelDeliveryMode;
+      status: ChannelStatus;
+      config: Record<string, string>;
+      handle?: string;
+    }
+  ) => void;
   addQueueItem: (item: Omit<QueueItem, 'id'>) => void;
   enqueueBatchItems: (items: Array<Omit<QueueItem, 'id'>>) => void;
   updateQueueItem: (id: string, patch: Partial<Omit<QueueItem, 'id'>>) => void;
@@ -210,7 +243,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           publishSettings: {
             ...prev.publishSettings,
             ...(parsed.publishSettings ?? {}),
-            channels: parsed.publishSettings?.channels ?? prev.publishSettings.channels,
+            llmsAutoPush: parsed.publishSettings?.llmsAutoPush ?? prev.publishSettings.llmsAutoPush,
+            llmsSyncStatus:
+              parsed.publishSettings?.llmsSyncStatus ?? prev.publishSettings.llmsSyncStatus,
+            llmsLastUpdatedText:
+              parsed.publishSettings?.llmsLastUpdatedText ??
+              prev.publishSettings.llmsLastUpdatedText,
+            llmsLastPushedText:
+              parsed.publishSettings?.llmsLastPushedText ?? prev.publishSettings.llmsLastPushedText,
+            channels: (parsed.publishSettings?.channels ?? prev.publishSettings.channels).map(
+              normalizeChannelConnection
+            ),
           },
           cart: {
             plan: parsed.cart?.plan ?? prev.cart.plan,
@@ -478,6 +521,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setState((prev) => ({
         ...prev,
         folders: [next, ...prev.folders],
+        publishSettings: buildUpdatedLlmsPublishSettings(prev.publishSettings),
         activities: pushActivity(prev, `ایجاد پوشه موضوعی جدید «${folder.title}».`),
       }));
       notify('پوشه موضوعی جدید ایجاد شد.');
@@ -490,6 +534,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setState((prev) => ({
         ...prev,
         folders: prev.folders.map((f) => (f.id === id ? { ...f, ...patch } : f)),
+        publishSettings: buildUpdatedLlmsPublishSettings(prev.publishSettings),
       }));
       notify('پوشه موضوعی با موفقیت ویرایش شد.');
     },
@@ -505,6 +550,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           ...prev,
           folders: prev.folders.filter((f) => f.id !== id),
           selectedTopicIds: prev.selectedTopicIds.filter((tid) => !removedIds.has(tid)),
+          publishSettings: buildUpdatedLlmsPublishSettings(prev.publishSettings),
           activities: target
             ? pushActivity(prev, `حذف پوشه موضوعی «${target.title}».`)
             : prev.activities,
@@ -529,6 +575,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               }
             : f
         ),
+        publishSettings: buildUpdatedLlmsPublishSettings(prev.publishSettings),
         activities: pushActivity(prev, `افزودن عنوان «${item.title}» به درخت موضوعی.`),
       }));
       notify('عنوان جدید به پوشه افزوده شد.');
@@ -553,6 +600,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               }
             : f
         ),
+        publishSettings: buildUpdatedLlmsPublishSettings(prev.publishSettings),
       }));
       if (!silent) {
         notify('عنوان خوشه به‌روزرسانی شد.');
@@ -619,6 +667,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         return {
           ...prev,
           folders: [newFolder, ...updatedFolders],
+          publishSettings: buildUpdatedLlmsPublishSettings(prev.publishSettings),
           activities: pushActivity(
             prev,
             `ارتقای کلاستر «${targetItem.title}» به پیلار مستقل «${trimmedTitle}».`
@@ -646,6 +695,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             : f
         ),
         selectedTopicIds: prev.selectedTopicIds.filter((tid) => tid !== itemId),
+        publishSettings: buildUpdatedLlmsPublishSettings(prev.publishSettings),
       }));
       notify('عنوان از پوشه حذف شد.', 'info');
     },
@@ -755,6 +805,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           prev,
           `تغییر وضعیت گروهی ${topicIds.length} موضوع به «${labels[target]}».`
         ),
+        publishSettings: buildUpdatedLlmsPublishSettings(prev.publishSettings),
       }));
       notify(`وضعیت ${topicIds.length} مورد به «${labels[target]}» تغییر یافت.`);
     },
@@ -763,14 +814,70 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   // Studio
   const updateStudioDoc = useCallback((patch: Partial<StudioDocument>) => {
-    setState((prev) => ({
-      ...prev,
-      studioDoc: {
+    setState((prev) => {
+      const nextDoc: StudioDocument = {
         ...prev.studioDoc,
         ...patch,
         lastSavedText: 'همین لحظه ذخیره شد',
-      },
-    }));
+      };
+
+      const affectsLlms =
+        patch.hasLlmsTxt !== undefined ||
+        patch.llmsOneLiner !== undefined ||
+        patch.title !== undefined ||
+        patch.slug !== undefined ||
+        patch.directAnswer !== undefined ||
+        patch.metaDescription !== undefined ||
+        patch.markdownBody !== undefined;
+
+      // Keep matched TopicItem in folders synchronized with Studio llms.txt & SEO edits
+      const nextFolders = affectsLlms
+        ? prev.folders.map((folder) => ({
+            ...folder,
+            items: folder.items.map((item) => {
+              const matched =
+                (nextDoc.linkedTopicId && item.id === nextDoc.linkedTopicId) ||
+                item.title.trim() === prev.studioDoc.title.trim();
+              if (!matched) return item;
+
+              const existingPack: TopicPromptPack = item.promptPack ?? {
+                articlePrompt: nextDoc.articlePrompt || `مقاله تخصصی درباره «${nextDoc.title}»`,
+                featuredImagePrompt: nextDoc.imagePrompt || nextDoc.title,
+                inlineImagePrompts: nextDoc.inlineImagePrompts ?? [],
+                metaTitle: nextDoc.metaTitle || nextDoc.title,
+                metaDescription: nextDoc.metaDescription || '',
+                slug: nextDoc.slug || item.id,
+                directAnswer: nextDoc.directAnswer || '',
+                schemaEnabled: nextDoc.hasSchema,
+                approved: Boolean(nextDoc.promptsApproved),
+              };
+
+              return {
+                ...item,
+                promptPack: {
+                  ...existingPack,
+                  metaTitle: nextDoc.metaTitle || existingPack.metaTitle,
+                  metaDescription: nextDoc.metaDescription || existingPack.metaDescription,
+                  slug: nextDoc.slug || existingPack.slug,
+                  directAnswer: nextDoc.directAnswer || existingPack.directAnswer,
+                  schemaEnabled: nextDoc.hasSchema,
+                  includeInLlms: nextDoc.hasLlmsTxt,
+                  llmsOneLiner: nextDoc.llmsOneLiner ?? existingPack.llmsOneLiner,
+                },
+              };
+            }),
+          }))
+        : prev.folders;
+
+      return {
+        ...prev,
+        studioDoc: nextDoc,
+        folders: nextFolders,
+        publishSettings: affectsLlms
+          ? buildUpdatedLlmsPublishSettings(prev.publishSettings)
+          : prev.publishSettings,
+      };
+    });
   }, []);
 
   const loadTopicIntoStudio = useCallback(
@@ -778,38 +885,56 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       title: string,
       folderPath?: string,
       promptPack?: TopicPromptPack,
-      researchSource?: ResearchSource
+      researchSource?: ResearchSource,
+      meta?: { topicId?: string; isPillar?: boolean; isReadyOrApproved?: boolean }
     ) => {
-      setState((prev) => ({
-        ...prev,
-        studioDoc: {
-          ...prev.studioDoc,
-          id: makeId('doc'),
-          title,
-          folderPath: folderPath || prev.studioDoc.folderPath,
-          researchSource: researchSource ?? prev.studioDoc.researchSource ?? 'perplexity',
-          articlePrompt: promptPack?.articlePrompt ?? prev.studioDoc.articlePrompt,
-          imagePrompt: promptPack?.featuredImagePrompt ?? prev.studioDoc.imagePrompt,
-          inlineImagePrompts:
-            promptPack?.inlineImagePrompts ?? prev.studioDoc.inlineImagePrompts ?? [],
-          metaTitle: promptPack?.metaTitle || title,
-          metaDescription: promptPack?.metaDescription || prev.studioDoc.metaDescription,
-          slug: promptPack?.slug || prev.studioDoc.slug,
-          directAnswer: promptPack?.directAnswer || prev.studioDoc.directAnswer,
-          hasSchema: promptPack?.schemaEnabled ?? prev.studioDoc.hasSchema,
-          promptsApproved: promptPack?.approved ?? false,
-          generatedFlags: {
-            article: false,
-            cover: false,
-            inlineImages: false,
-            seoLlms: false,
+      setState((prev) => {
+        const defaultIncluded =
+          promptPack && typeof promptPack.includeInLlms === 'boolean'
+            ? promptPack.includeInLlms
+            : Boolean(meta?.isPillar || meta?.isReadyOrApproved || promptPack?.approved);
+
+        const defaultOneLiner =
+          promptPack?.llmsOneLiner?.trim() ||
+          cleanOneLineText(
+            promptPack?.directAnswer || promptPack?.metaDescription,
+            `راهنمای تخصصی درباره «${title}» در ${prev.projects[prev.activeProjectId].name}.`
+          );
+
+        return {
+          ...prev,
+          studioDoc: {
+            ...prev.studioDoc,
+            id: makeId('doc'),
+            linkedTopicId: meta?.topicId,
+            title,
+            folderPath: folderPath || prev.studioDoc.folderPath,
+            researchSource: researchSource ?? prev.studioDoc.researchSource ?? 'perplexity',
+            articlePrompt: promptPack?.articlePrompt ?? prev.studioDoc.articlePrompt,
+            imagePrompt: promptPack?.featuredImagePrompt ?? prev.studioDoc.imagePrompt,
+            inlineImagePrompts:
+              promptPack?.inlineImagePrompts ?? prev.studioDoc.inlineImagePrompts ?? [],
+            metaTitle: promptPack?.metaTitle || title,
+            metaDescription: promptPack?.metaDescription || prev.studioDoc.metaDescription,
+            slug: promptPack?.slug || prev.studioDoc.slug,
+            directAnswer: promptPack?.directAnswer || prev.studioDoc.directAnswer,
+            hasSchema: promptPack?.schemaEnabled ?? prev.studioDoc.hasSchema,
+            hasLlmsTxt: defaultIncluded,
+            llmsOneLiner: defaultOneLiner,
+            promptsApproved: promptPack?.approved ?? false,
+            generatedFlags: {
+              article: false,
+              cover: false,
+              inlineImages: false,
+              seoLlms: false,
+            },
+            inlineImages: [],
+            lastSavedText: promptPack?.approved
+              ? 'پرامپت‌های تأییدشده بارگذاری شد'
+              : 'بارگذاری‌شده از درخت موضوعی',
           },
-          inlineImages: [],
-          lastSavedText: promptPack?.approved
-            ? 'پرامپت‌های تأییدشده بارگذاری شد'
-            : 'بارگذاری‌شده از درخت موضوعی',
-        },
-      }));
+        };
+      });
       notify(`موضوع و پرامپت‌های «${title}» در استودیو بارگذاری شد.`, 'info');
     },
     [notify]
@@ -876,6 +1001,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           },
         },
         queue: [nextItem, ...prev.queue],
+        publishSettings: buildUpdatedLlmsPublishSettings(prev.publishSettings),
         activities: pushActivity(prev, `انتشار فوری مقاله «${nextItem.title}» روی ${proj.domain}.`),
       };
     });
@@ -894,11 +1020,63 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [notify]
   );
 
+  const toggleLlmsAutoPush = useCallback(
+    (enabled: boolean) => {
+      const nowText = getCurrentTehranTimeText();
+      setState((prev) => {
+        const connected = hasDirectSiteConnection(prev.publishSettings);
+        const shouldSyncNow = enabled && connected && prev.publishSettings.llmsSyncStatus === 'pending';
+        return {
+          ...prev,
+          publishSettings: {
+            ...prev.publishSettings,
+            llmsAutoPush: enabled,
+            llmsSyncStatus: shouldSyncNow ? 'synced' : prev.publishSettings.llmsSyncStatus,
+            llmsLastPushedText: shouldSyncNow ? nowText : prev.publishSettings.llmsLastPushedText,
+          },
+          activities: pushActivity(
+            prev,
+            enabled
+              ? 'فعال‌سازی ارسال خودکار فایل llms.txt به سایت پس از هر تغییر محتوا.'
+              : 'غیرفعال‌سازی ارسال خودکار فایل llms.txt.'
+          ),
+        };
+      });
+      notify(
+        enabled
+          ? 'ارسال خودکار (Push) فایل llms.txt به سایت فعال شد.'
+          : 'ارسال خودکار فایل llms.txt غیرفعال شد.',
+        'info'
+      );
+    },
+    [notify, pushActivity]
+  );
+
+  const pushLlmsTxtNow = useCallback((): { ok: boolean; reason?: 'no-connection' } => {
+    if (!hasDirectSiteConnection(state.publishSettings)) {
+      return { ok: false, reason: 'no-connection' };
+    }
+    const nowText = getCurrentTehranTimeText();
+    const targetDomain = state.projects[state.activeProjectId].domain;
+    setState((prev) => ({
+      ...prev,
+      publishSettings: {
+        ...prev.publishSettings,
+        llmsSyncStatus: 'synced',
+        llmsLastPushedText: nowText,
+        llmsLastUpdatedText: prev.publishSettings.llmsLastUpdatedText || nowText,
+      },
+      activities: pushActivity(prev, `ارسال فوری فایل واحد llms.txt به سایت ${targetDomain}.`),
+    }));
+    notify(`فایل واحد llms.txt با موفقیت به ${targetDomain} ارسال و همگام شد.`);
+    return { ok: true };
+  }, [notify, pushActivity, state.activeProjectId, state.projects, state.publishSettings]);
+
   const toggleChannelConnection = useCallback(
     (channelId: PublishChannelId) => {
       setState((prev) => {
         const channels = prev.publishSettings.channels.map((ch) =>
-          ch.id === channelId ? { ...ch, connected: !ch.connected } : ch
+          ch.id === channelId ? normalizeChannelConnection({ ...ch, connected: !ch.connected }) : ch
         );
         return {
           ...prev,
@@ -908,6 +1086,68 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       notify('وضعیت اتصال کانال به‌روزرسانی شد.', 'info');
     },
     [notify]
+  );
+
+  const updateChannelConfig = useCallback(
+    (
+      channelId: PublishChannelId,
+      payload: {
+        mode: ChannelDeliveryMode;
+        status: ChannelStatus;
+        config: Record<string, string>;
+        handle?: string;
+      }
+    ) => {
+      setState((prev) => {
+        const channels = prev.publishSettings.channels.map((ch) => {
+          if (ch.id !== channelId) return ch;
+          const next = normalizeChannelConnection({
+            ...ch,
+            mode: payload.mode,
+            status: payload.status,
+            config: payload.config,
+            handle: payload.handle !== undefined ? payload.handle : ch.handle,
+            connected: payload.status === 'connected',
+          });
+          return next;
+        });
+
+        // Keep top-level WordPress / Custom API settings synced when edited via modal
+        const nextSettings: PublishSettings = {
+          ...prev.publishSettings,
+          channels,
+        };
+        if (channelId === 'wordpress' && payload.status === 'connected') {
+          nextSettings.endpointUrl = payload.config.siteUrl || prev.publishSettings.endpointUrl;
+          nextSettings.wpUsername = payload.config.username || prev.publishSettings.wpUsername;
+          nextSettings.wpAppPasswordHint =
+            payload.config.appPassword || prev.publishSettings.wpAppPasswordHint;
+        }
+        if (channelId === 'custom-api' && payload.status === 'connected') {
+          nextSettings.endpointUrl = payload.config.endpointUrl || prev.publishSettings.endpointUrl;
+          nextSettings.apiKeyHint = payload.config.apiKey || prev.publishSettings.apiKeyHint;
+        }
+
+        const targetName =
+          prev.publishSettings.channels.find((c) => c.id === channelId)?.name ?? 'کانال';
+        const statusLabel =
+          payload.status === 'connected'
+            ? 'متصل'
+            : payload.status === 'copy-pack'
+              ? 'بسته آماده کپی'
+              : 'تنظیم‌نشده';
+
+        return {
+          ...prev,
+          publishSettings: nextSettings,
+          activities: pushActivity(
+            prev,
+            `به‌روزرسانی تنظیمات کانال «${targetName}» (وضعیت: ${statusLabel}).`
+          ),
+        };
+      });
+    },
+    [pushActivity]
   );
 
   const addQueueItem = useCallback(
@@ -978,6 +1218,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       return {
         ...prev,
         queue: nextQueue,
+        publishSettings: buildUpdatedLlmsPublishSettings(prev.publishSettings),
         activities: pushActivity(prev, 'موارد آماده در صف انتشار با موفقیت ارسال شدند.'),
       };
     });
@@ -1252,6 +1493,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         return {
           ...prev,
           folders: [...toAdd, ...prev.folders],
+          publishSettings: buildUpdatedLlmsPublishSettings(prev.publishSettings),
           activities: pushActivity(
             prev,
             `ساختار درختی هوشمند شامل ${toAdd.length} پوشه جدید پیشنهاد و افزوده شد.`
@@ -1568,7 +1810,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       saveStudioToQueue,
       publishStudioNow,
       updatePublishSettings,
+      toggleLlmsAutoPush,
+      pushLlmsTxtNow,
       toggleChannelConnection,
+      updateChannelConfig,
       addQueueItem,
       enqueueBatchItems,
       updateQueueItem,
@@ -1638,7 +1883,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       saveStudioToQueue,
       publishStudioNow,
       updatePublishSettings,
+      toggleLlmsAutoPush,
+      pushLlmsTxtNow,
       toggleChannelConnection,
+      updateChannelConfig,
       addQueueItem,
       enqueueBatchItems,
       updateQueueItem,

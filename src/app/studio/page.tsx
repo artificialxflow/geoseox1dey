@@ -8,10 +8,7 @@ import {
   Image as ImageIcon,
   FileText,
   Sparkles,
-  Copy,
-  RefreshCw,
   Loader2,
-  Bot,
   Wand2,
   ArrowRight,
   Images,
@@ -30,7 +27,7 @@ import {
 import { AppShell } from '@/components/layout/AppShell';
 import { SafeImage } from '@/components/shared/SafeImage';
 import { VisibilityRingGauge } from '@/components/shared/Charts';
-import { WizardStepper, WizardBottomBar } from '@/components/shared/WizardNav';
+import { WizardBottomBar } from '@/components/shared/WizardNav';
 import { useApp } from '@/context/AppContext';
 import type {
   PublishChannelId,
@@ -52,7 +49,7 @@ const WORD_RANGE_OPTIONS: Array<{ value: WordRangeOption; label: string; hint: s
 
 type GenKey = 'article' | 'cover' | 'inlineImages' | 'seoLlms';
 type GenerationMode = 'selective' | 'auto-all';
-type StudioWorkspaceTab = 'text' | 'images' | 'seo' | 'llms';
+type StudioWorkspaceTab = 'text' | 'images' | 'seo';
 type TopicGenStatus = 'idle' | 'queued' | 'generating' | 'ready';
 
 export default function StudioPage() {
@@ -83,7 +80,6 @@ export default function StudioPage() {
     seoLlms: true,
   });
   const [busyKey, setBusyKey] = useState<GenKey | 'batch' | null>(null);
-  const [llmsVersion, setLlmsVersion] = useState(1);
 
   // Per-topic live generation state (queued -> generating -> ready)
   const [topicStatuses, setTopicStatuses] = useState<Record<string, TopicGenStatus>>({});
@@ -170,45 +166,6 @@ export default function StudioPage() {
     state.aiSettings.providers.find((p) => p.id === state.aiSettings.defaultImageProviderId)?.label ||
     'GapGPT';
 
-  const llmsTxtContent = useMemo(
-    () =>
-      [
-        `# ${brandBook.siteName || activeProject.name}`,
-        `> ${(brandBook.siteDescription || activeProject.name).trim()}`,
-        '',
-        `Website: https://${activeProject.domain}`,
-        `SiteType: ${activeProject.siteType}`,
-        `Updated: ${formatJalaliKey(getTodayJalaliTehran())} (v${llmsVersion})`,
-        '',
-        '## Featured Article',
-        `- [${doc.title}](https://${activeProject.domain}/blog/${doc.slug || 'article'}): ${doc.directAnswer.trim() || doc.metaDescription}`,
-        '',
-        '## Topic Clusters',
-        ...state.folders
-          .slice(0, 6)
-          .map(
-            (f) => `- [${f.title}](https://${activeProject.domain}/blog/${f.id}): ${f.summary}`
-          ),
-        '',
-        '## Key Brand Advantages',
-        `- ${(brandBook.advantages || 'پشتیبانی، گارانتی و راهنمای تخصصی').trim()}`,
-      ].join('\n'),
-    [
-      brandBook.siteName,
-      brandBook.siteDescription,
-      brandBook.advantages,
-      activeProject.name,
-      activeProject.domain,
-      activeProject.siteType,
-      llmsVersion,
-      doc.title,
-      doc.slug,
-      doc.directAnswer,
-      doc.metaDescription,
-      state.folders,
-    ]
-  );
-
   const geoChecks = [
     {
       label: 'پاسخ کوتاه برای هوش مصنوعی آماده است',
@@ -294,12 +251,12 @@ export default function StudioPage() {
   };
 
   const buildSeoLlmsPatchForTitle = (title: string) => {
-    setLlmsVersion((v) => v + 1);
     return {
       metaTitle: `${title} | ${brandBook.siteName || activeProject.name}`,
       metaDescription: `بررسی تخصصی «${title}» همراه با پاسخ کوتاه، جدول مقایسه و راهنمای تصمیم‌گیری در ${brandBook.siteName || activeProject.name}.`,
       hasSchema: true,
       hasLlmsTxt: true,
+      llmsOneLiner: `راهنمای تخصصی و مقایسه معیارهای کلیدی «${title}» در ${brandBook.siteName || activeProject.name}.`,
     };
   };
 
@@ -314,7 +271,12 @@ export default function StudioPage() {
       item.title,
       `${folder.parentCategory} > ${folder.title}`,
       item.promptPack,
-      item.researchSource
+      item.researchSource,
+      {
+        topicId: item.id,
+        isPillar: item.type === 'pillar',
+        isReadyOrApproved: item.status === 'published' || Boolean(item.promptPack?.approved),
+      }
     );
     notify(`مقاله «${item.title}» در ویرایشگر استودیو بارگذاری شد.`, 'info');
   };
@@ -350,7 +312,7 @@ export default function StudioPage() {
           generatedFlags: { ...generatedFlags, seoLlms: true },
         });
         setWorkspaceTab('seo');
-        notify('تنظیمات سئو و فایل llms.txt با موفقیت تولید شد.', 'success');
+        notify('تنظیمات سئو و توضیح کوتاه llms.txt به‌روزرسانی شد.', 'success');
       }
       setBusyKey(null);
     }, 320);
@@ -600,15 +562,6 @@ export default function StudioPage() {
     timersRef.current.push(finishTimer);
   };
 
-  const handleCopyLlms = async () => {
-    try {
-      await navigator.clipboard.writeText(llmsTxtContent);
-      notify('متن فایل llms.txt در حافظه کپی شد.', 'success');
-    } catch {
-      notify('امکان کپی خودکار در مرورگر فراهم نشد.', 'info');
-    }
-  };
-
   const autoPercent =
     effectiveAutoTopics.length > 0
       ? Math.min(100, Math.round((autoProgressIndex / effectiveAutoTopics.length) * 100))
@@ -649,7 +602,7 @@ export default function StudioPage() {
     },
     {
       key: 'seoLlms',
-      title: 'سئو و llms.txt',
+      title: 'تنظیمات سئو',
       btnLabel: 'تولید سئو',
       done: generatedFlags.seoLlms,
       icon: Settings2,
@@ -661,11 +614,10 @@ export default function StudioPage() {
 
   return (
     <AppShell
-      title="تولید محتوا، تصاویر و llms.txt"
-      stepText="گام ۵ از ۶"
+      title="استودیوی تولید محتوا، تصاویر و سئو"
+      stepText="گام ۴ از ۶"
       subtitle="مقاله‌های دلخواه را از درخت پیلار و کلاستر انتخاب کنید، تولید گروهی یا خودکار را اجرا کنید و خروجی را ویرایش کنید"
     >
-      <WizardStepper currentStep={4} />
 
       {/* Top Bar: Active Topic + Word Count Range */}
       <section className="bg-surface border border-border rounded-2xl p-4 sm:p-5 card-elevated flex flex-col gap-4">
@@ -1149,10 +1101,10 @@ export default function StudioPage() {
         )}
       </section>
 
-      {/* Focused 4-Tab Content Workspace */}
+      {/* Focused 3-Tab Content Workspace */}
       <section className="bg-surface border border-border rounded-2xl p-4 sm:p-6 card-elevated flex flex-col gap-5">
         <div
-          className="grid grid-cols-2 sm:grid-cols-4 gap-2 p-1.5 rounded-xl bg-canvas border border-border"
+          className="grid grid-cols-3 gap-2 p-1.5 rounded-xl bg-canvas border border-border"
           role="tablist"
           aria-label="بخش‌های خروجی مقاله"
         >
@@ -1161,7 +1113,6 @@ export default function StudioPage() {
               { id: 'text', label: 'متن مقاله', icon: FileText },
               { id: 'images', label: 'تصاویر', icon: Images },
               { id: 'seo', label: 'تنظیمات سئو', icon: Settings2 },
-              { id: 'llms', label: 'فایل llms.txt', icon: Bot },
             ] as const
           ).map((tab) => {
             const Icon = tab.icon;
@@ -1366,14 +1317,39 @@ export default function StudioPage() {
                   />
                   <span>سؤالات متداول (FAQ)</span>
                 </label>
-                <label className="inline-flex items-center gap-2 cursor-pointer text-text-primary">
+              </div>
+
+              {/* Simple 2-Control Site-Wide llms.txt Participation */}
+              <div className="rounded-xl border border-border bg-canvas/85 p-3.5 flex flex-col gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="inline-flex items-center gap-2.5 cursor-pointer text-[12.5px] font-bold text-text-primary">
+                    <input
+                      type="checkbox"
+                      checked={doc.hasLlmsTxt}
+                      onChange={(e) => updateStudioDoc({ hasLlmsTxt: e.target.checked })}
+                      className="accent-primary w-4 h-4 shrink-0"
+                    />
+                    <span>درج در فایل llms.txt کل سایت</span>
+                  </label>
+                  <Link
+                    href="/publishing#llms-manager"
+                    className="text-[11px] font-bold text-primary hover:underline whitespace-nowrap"
+                  >
+                    مدیریت فایل واحد در انتشار ←
+                  </Link>
+                </div>
+
+                <label className="flex flex-col gap-1">
+                  <span className="text-[11.5px] font-bold text-text-secondary">
+                    توضیح کوتاه برای هوش مصنوعی (۱ خط)
+                  </span>
                   <input
-                    type="checkbox"
-                    checked={doc.hasLlmsTxt}
-                    onChange={(e) => updateStudioDoc({ hasLlmsTxt: e.target.checked })}
-                    className="accent-primary w-4 h-4"
+                    type="text"
+                    value={doc.llmsOneLiner ?? ''}
+                    onChange={(e) => updateStudioDoc({ llmsOneLiner: e.target.value })}
+                    placeholder="یک جمله خلاصه و دقیق درباره این صفحه برای درج در فایل llms.txt سایت..."
+                    className="px-3 py-2 rounded-xl border border-border bg-surface text-[12.5px] text-text-primary placeholder:text-text-secondary focus:border-primary focus:outline-none"
                   />
-                  <span>درج در llms.txt</span>
                 </label>
               </div>
             </div>
@@ -1416,45 +1392,6 @@ export default function StudioPage() {
                 </p>
               </div>
             </div>
-          </div>
-        )}
-
-        {/* Tab 4: llms.txt */}
-        {workspaceTab === 'llms' && (
-          <div className="flex flex-col gap-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-[13px] text-text-secondary">
-                این فایل به موتورهای هوش مصنوعی کمک می‌کند برند، خوشه‌های محتوایی و مقالات مرجع شما
-                را دقیق‌تر بشناسند.
-              </p>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setLlmsVersion((v) => v + 1);
-                    notify('نسخه جدید فایل llms.txt ساخته شد.', 'info');
-                  }}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border bg-canvas text-[12px] font-bold text-text-primary hover:border-primary cursor-pointer"
-                >
-                  <RefreshCw className="w-3.5 h-3.5" />
-                  <span>به‌روزرسانی</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleCopyLlms}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[12px] font-bold cursor-pointer"
-                >
-                  <Copy className="w-3.5 h-3.5" />
-                  <span>کپی llms.txt</span>
-                </button>
-              </div>
-            </div>
-            <pre
-              dir="ltr"
-              className="text-left text-[12px] leading-relaxed p-4 rounded-xl bg-canvas border border-border overflow-x-auto text-text-primary font-mono"
-            >
-              {llmsTxtContent}
-            </pre>
           </div>
         )}
       </section>

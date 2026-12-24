@@ -26,13 +26,14 @@ import {
   Radio,
   Check,
   FolderTree,
+  FolderDown,
 } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { Modal } from '@/components/shared/Modal';
 import { Drawer } from '@/components/shared/Drawer';
 import { ConfirmDeleteModal } from '@/components/shared/ConfirmDeleteModal';
 import { ClusterTreeGraph } from '@/components/shared/ClusterTreeGraph';
-import { WizardStepper, WizardBottomBar } from '@/components/shared/WizardNav';
+import { WizardBottomBar } from '@/components/shared/WizardNav';
 import { useApp } from '@/context/AppContext';
 import type {
   CoverageLevel,
@@ -44,6 +45,7 @@ import type {
   TopicPromptPack,
 } from '@/types';
 import { formatNumber } from '@/utils/format';
+import { downloadManualPublishZip } from '@/utils/manualPublishZip';
 
 type StatusFilter = 'all' | 'ready' | 'approved' | 'review';
 
@@ -189,8 +191,9 @@ export default function ClustersPage() {
   const [newInlinePrompt, setNewInlinePrompt] = useState('');
   const [quietSavedText, setQuietSavedText] = useState<string>('');
 
-  // Full-screen Map Overlay
+  // Full-screen Map Overlay & Manual ZIP Export
   const [mapModalOpen, setMapModalOpen] = useState(false);
+  const [downloadingZip, setDownloadingZip] = useState(false);
 
   // Smart Suggestions (per-pillar)
   const [suggestingTree, setSuggestingTree] = useState(false);
@@ -735,7 +738,13 @@ export default function ClustersPage() {
             brandBook.siteName || activeProject.name,
             leadEntry.item.researchSource ?? defaultSource
           ),
-        leadEntry.item.researchSource ?? defaultSource
+        leadEntry.item.researchSource ?? defaultSource,
+        {
+          topicId: leadEntry.item.id,
+          isPillar: leadEntry.item.type === 'pillar',
+          isReadyOrApproved:
+            leadEntry.item.status === 'published' || Boolean(leadEntry.item.promptPack?.approved),
+        }
       );
     }
 
@@ -762,7 +771,7 @@ export default function ClustersPage() {
         <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-border">
           <div className="min-w-0">
             <span className="text-[11px] font-bold text-geo-teal">
-              {activeEditorInfo.item.type === 'pillar' ? 'صفحه پیلار' : 'کلاستر زیرمجموعه'} ·{' '}
+              {activeEditorInfo.item.type === 'pillar' ? 'سطح ۱: پیلار' : 'سطح ۲: کلاستر'} ·{' '}
               {activeEditorInfo.folder.title}
             </span>
             <h3 className="font-bold text-[14px] text-text-primary leading-snug break-words mt-0.5">
@@ -935,18 +944,32 @@ export default function ClustersPage() {
     );
   };
 
+  const handleDownloadManualZip = async () => {
+    if (downloadingZip) return;
+    setDownloadingZip(true);
+    try {
+      const { filesCount } = await downloadManualPublishZip(state);
+      notify(
+        `بسته کامل انتشار دستی (ZIP) شامل ${formatNumber(filesCount)} فایل دانلود شد.`,
+        'success'
+      );
+    } catch {
+      notify('خطا در ساخت فایل ZIP بسته انتشار دستی رخ داد.', 'error');
+    } finally {
+      setDownloadingZip(false);
+    }
+  };
+
   return (
     <AppShell
       title="درخت موضوعی و پرامپت‌ها"
-      stepText="گام ۴ از ۶"
-      subtitle="ساختار ۳ سطحی پیلار، کلاستر و زیرموضوع را مدیریت کنید، پرامپت‌ها را ویرایش کنید و نقشه بزرگ لینک داخلی را ببینید"
+      stepText="گام ۳ از ۶"
+      subtitle="ساختار ۳ سطحی پیلار، کلاستر و زیرموضوع را مدیریت کنید، پرامپت‌ها را ویرایش کنید و بسته انتشار دستی یا نقشه را دریافت کنید"
     >
-      <WizardStepper currentStep={3} />
-
       {/* Top Action & Filter Toolbar */}
       <section className="bg-surface border border-border rounded-2xl p-4 card-elevated flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
-          {/* Primary visual action: Full-Screen Map Overlay */}
+          {/* Primary visual action: Full-Screen Map Overlay & Complete Manual ZIP */}
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
@@ -955,6 +978,20 @@ export default function ClustersPage() {
             >
               <Maximize2 className="w-4 h-4 shrink-0" />
               <span>نمایش نقشه بزرگ</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={downloadingZip}
+              onClick={() => void handleDownloadManualZip()}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-geo-teal hover:opacity-95 text-on-geo-teal text-[12px] font-bold shadow-xs transition-opacity cursor-pointer whitespace-nowrap disabled:opacity-60"
+            >
+              {downloadingZip ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+              ) : (
+                <FolderDown className="w-3.5 h-3.5 shrink-0" />
+              )}
+              <span>دانلود کامل بسته انتشار دستی (ZIP)</span>
             </button>
 
             <button
@@ -1230,6 +1267,9 @@ export default function ClustersPage() {
                           )}
                         </button>
                         <div className="min-w-0">
+                          <span className="inline-block text-[10px] font-bold text-primary mb-0.5">
+                            سطح ۱: پیلار
+                          </span>
                           <p className="font-bold text-[13px] text-text-primary leading-snug break-words">
                             {folder.title}
                           </p>
@@ -1400,8 +1440,8 @@ export default function ClustersPage() {
                         />
                       </div>
                       <div className="min-w-0">
-                        <span className="text-[10.5px] font-bold text-primary">
-                          سطح ۱ · صفحه اصلی پیلار
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-primary-soft text-primary text-[10px] font-bold mb-1">
+                          سطح ۱: پیلار
                         </span>
                         <p className="font-bold text-[13px] text-text-primary leading-snug break-words">
                           {pItem.title}
@@ -1470,6 +1510,9 @@ export default function ClustersPage() {
                                 />
                               </div>
                               <div className="min-w-0">
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-geo-teal-soft text-on-geo-teal-soft text-[10px] font-bold mb-1">
+                                  سطح ۲: کلاستر
+                                </span>
                                 <p className="font-bold text-[13px] text-text-primary leading-snug break-words">
                                   {cluster.title}
                                 </p>
@@ -1599,9 +1642,12 @@ export default function ClustersPage() {
                                   key={`${cluster.id}-sub-${sIdx}`}
                                   className="flex items-center justify-between gap-2 text-[11.5px] text-text-secondary bg-surface/85 border border-border/80 rounded-lg px-2.5 py-1.5"
                                 >
-                                  <span className="inline-flex items-center gap-1.5 min-w-0">
+                                  <span className="inline-flex items-center gap-1.5 min-w-0 flex-wrap">
                                     <CornerDownLeft className="w-3 h-3 text-geo-teal shrink-0" />
-                                    <span className="truncate">{sub}</span>
+                                    <span className="px-1.5 py-0.5 rounded bg-surface-subtle text-text-secondary text-[9.5px] font-bold shrink-0">
+                                      سطح ۳: زیرموضوع
+                                    </span>
+                                    <span className="truncate text-text-primary font-medium">{sub}</span>
                                   </span>
                                   <button
                                     type="button"

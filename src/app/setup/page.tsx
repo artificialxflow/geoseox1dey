@@ -11,7 +11,7 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
-import { WizardStepper, WizardBottomBar } from '@/components/shared/WizardNav';
+import { WizardBottomBar } from '@/components/shared/WizardNav';
 import { useApp } from '@/context/AppContext';
 import type { BrandBook, SiteType } from '@/types';
 
@@ -117,10 +117,9 @@ export default function SetupPage() {
   return (
     <AppShell
       title="نوع سایت و کتابچه برند"
-      stepText="گام ۱ و ۲ از ۶"
+      stepText="گام ۱ از ۶"
       subtitle={`پروژه فعال: ${activeProject.name} (${activeProject.domain})`}
     >
-      <WizardStepper currentStep={1} />
 
       {/* Step 1: 3 Equal-Height Clean Site Type Cards */}
       <section className="bg-surface border border-border rounded-2xl p-5 sm:p-6 card-elevated flex flex-col gap-4">

@@ -13,14 +13,27 @@ import {
   Loader2,
   CheckCircle2,
   Check,
+  Download,
+  FileSpreadsheet,
+  Info,
+  BarChart3,
+  X,
 } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
-import { WizardStepper, WizardBottomBar } from '@/components/shared/WizardNav';
+import { WizardBottomBar } from '@/components/shared/WizardNav';
 import { Modal } from '@/components/shared/Modal';
 import { ConfirmDeleteModal } from '@/components/shared/ConfirmDeleteModal';
 import { useApp } from '@/context/AppContext';
 import type { KeywordIntent, KeywordItem, KeywordSource, KeywordStatus } from '@/types';
 import { difficultyMeta, formatNumber, parseNumericInput, toPersianDigits } from '@/utils/format';
+import {
+  GSC_TEMPLATES,
+  downloadGscTemplate,
+  parseGscCsvFiles,
+  type GscChartSummary,
+  type GscParsedFileReport,
+  type GscTemplateKind,
+} from '@/utils/gscCsv';
 
 type InputMethod = 'ai' | 'csv' | 'preset';
 
@@ -58,8 +71,8 @@ const METHOD_CARDS: Array<{
   },
   {
     id: 'csv',
-    title: 'ورود فایل سرچ کنسول CSV',
-    desc: 'خروجی Queries سرچ کنسول گوگل را بارگذاری و مستقیم تحلیل کنید.',
+    title: 'ورود فایل سرچ کنسول (CSV)',
+    desc: 'قالب استاندارد Queries، Pages و Chart را دانلود یا چند فایل CSV را هم‌زمان آپلود کنید.',
     icon: Upload,
   },
   {
@@ -225,16 +238,18 @@ export default function KeywordsPage() {
   } = useApp();
 
   // Only show the panel for the selected method
-  const [selectedMethod, setSelectedMethod] = useState<InputMethod | null>(null);
+  const [selectedMethod, setSelectedMethod] = useState<InputMethod | null>('csv');
 
   // Method 1: AI state
   const [aiPrompt, setAiPrompt] = useState('');
   const [aiLoading, setAiLoading] = useState(false);
   const [aiSuggestions, setAiSuggestions] = useState<Array<Omit<KeywordItem, 'id'>>>([]);
 
-  // Method 2: CSV state
-  const [csvFileName, setCsvFileName] = useState('');
+  // Method 2: Multi-file GSC CSV state
+  const [csvReports, setCsvReports] = useState<GscParsedFileReport[]>([]);
   const [csvParsed, setCsvParsed] = useState<Array<Omit<KeywordItem, 'id'>>>([]);
+  const [emptyFileNotice, setEmptyFileNotice] = useState<string | null>(null);
+  const [chartSummary, setChartSummary] = useState<GscChartSummary | null>(null);
 
   // Analysis Table Filter & CRUD Modal
   const [search, setSearch] = useState('');
@@ -267,61 +282,84 @@ export default function KeywordsPage() {
     }, 280);
   };
 
-  const handleCsvUpload = (file: File | undefined) => {
-    if (!file) return;
-    setCsvFileName(file.name);
-    const reader = new FileReader();
-    reader.onload = () => {
-      const text = String(reader.result || '');
-      const lines = text
-        .split(/\r?\n/)
-        .map((l) => l.trim())
-        .filter(Boolean);
-      const parsed: Array<Omit<KeywordItem, 'id'>> = [];
-      lines.slice(0, 20).forEach((line, idx) => {
-        const cols = line.split(/[,\t;]+/).map((c) => c.replace(/^"|"$/g, '').trim());
-        const query = cols[0];
-        if (!query || query.toLowerCase() === 'query' || query.toLowerCase() === 'top queries') {
-          return;
-        }
-        const impressions = Number(cols[2] || cols[1] || 0);
-        const vol =
-          Number.isFinite(impressions) && impressions > 0 ? Math.round(impressions) : 1400 + idx * 350;
-        parsed.push({
-          keyword: query,
-          volume: vol,
-          difficulty: Math.min(68, 22 + (idx % 6) * 7),
-          intent: idx % 3 === 0 ? 'تجاری' : idx % 3 === 1 ? 'اطلاعاتی' : 'تراکنشی',
-          category: 'سرچ کنسول گوگل',
-          status: 'نیاز به محتوا',
-          selected: true,
-          source: 'gsc',
-        });
-      });
-      if (parsed.length === 0) {
-        notify('فایل CSV معتبر نبود؛ لطفاً فایل خروجی Queries سرچ کنسول را انتخاب کنید.', 'warning');
-        return;
-      }
-      setCsvParsed(parsed);
-      notify(`${toPersianDigits(parsed.length)} عبارت از فایل CSV خوانده شد.`, 'info');
-    };
-    reader.readAsText(file, 'utf-8');
+  const handleDownloadTemplate = (kind: GscTemplateKind) => {
+    downloadGscTemplate(kind);
+    notify(`فایل نمونه ${GSC_TEMPLATES[kind].fileName} با فرمت سرچ کنسول دانلود شد.`, 'success');
+  };
+
+  const handleMultiCsvUpload = async (fileList: FileList | null) => {
+    if (!fileList || fileList.length === 0) return;
+    const filesArray = Array.from(fileList);
+    const loaded = await Promise.all(
+      filesArray.map(
+        (file) =>
+          new Promise<{ name: string; text: string }>((resolve) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve({ name: file.name, text: String(reader.result || '') });
+            reader.onerror = () => resolve({ name: file.name, text: '' });
+            reader.readAsText(file, 'utf-8');
+          })
+      )
+    );
+
+    const result = parseGscCsvFiles(loaded);
+    setCsvReports(result.reports);
+
+    if (result.chartSummary) {
+      setChartSummary(result.chartSummary);
+    }
+
+    if (result.keywords.length > 0) {
+      setCsvParsed(result.keywords);
+    } else {
+      setCsvParsed([]);
+    }
+
+    if (result.emptyFiles.length > 0 && result.keywords.length === 0 && !result.chartSummary) {
+      setEmptyFileNotice(
+        'این فایل داده‌ای ندارد (۰ عبارت)؛ می‌توانید از Pages.csv، ایده با هوش مصنوعی یا لیست آماده استفاده کنید.'
+      );
+      notify(
+        'این فایل داده‌ای ندارد (۰ عبارت)؛ می‌توانید از Pages.csv، ایده با هوش مصنوعی یا لیست آماده استفاده کنید.',
+        'info'
+      );
+      return;
+    }
+
+    if (result.emptyFiles.length > 0) {
+      setEmptyFileNotice(
+        `فایل ${result.emptyFiles.join('، ')} داده‌ای ندارد (۰ عبارت)؛ سایر فایل‌های معتبر پردازش شدند.`
+      );
+    } else {
+      setEmptyFileNotice(null);
+    }
+
+    if (result.keywords.length > 0 && result.chartSummary) {
+      notify(
+        `${toPersianDigits(result.keywords.length)} موضوع استخراج و کارت خلاصه آمار سرچ کنسول به‌روزرسانی شد.`,
+        'success'
+      );
+    } else if (result.keywords.length > 0) {
+      notify(
+        `${toPersianDigits(result.keywords.length)} عبارت/موضوع از فایل‌های سرچ کنسول خوانده شد.`,
+        'success'
+      );
+    } else if (result.chartSummary) {
+      notify('آمار فایل Chart.csv خوانده شد و در کارت خلاصه آمار نمایش داده می‌شود.', 'success');
+    }
   };
 
   const handleLoadSampleGsc = () => {
     syncSearchConsole();
-    const mapped: Array<Omit<KeywordItem, 'id'>> = state.gscOpportunities.map((op) => ({
-      keyword: op.query,
-      volume: op.impressions,
-      difficulty: Math.round(op.avgPosition * 3 + 18),
-      intent: 'تجاری',
-      category: 'فرصت سرچ کنسول',
-      status: 'نیاز به محتوا',
-      selected: true,
-      source: 'gsc',
-    }));
-    setCsvFileName('gsc-sample-queries.csv');
-    setCsvParsed(mapped);
+    const sampleResult = parseGscCsvFiles([
+      { name: 'Queries.csv', text: GSC_TEMPLATES.queries.content },
+      { name: 'Pages.csv', text: GSC_TEMPLATES.pages.content },
+      { name: 'Chart.csv', text: GSC_TEMPLATES.chart.content },
+    ]);
+    setCsvReports(sampleResult.reports);
+    setCsvParsed(sampleResult.keywords);
+    setChartSummary(sampleResult.chartSummary);
+    setEmptyFileNotice(null);
   };
 
   const openAddModal = () => {
@@ -367,20 +405,18 @@ export default function KeywordsPage() {
 
   return (
     <AppShell
-      title="کلیدواژه و تحلیل فرصت‌ها"
-      stepText="گام ۳ از ۶"
-      subtitle="یک روش ورودی انتخاب کنید، نتایج ۳ معیاره را بررسی کنید و به خوشه‌بندی بروید"
+      title="کلیدواژه و سرچ کنسول"
+      stepText="گام ۲ از ۶"
+      subtitle="فایل‌های سرچ کنسول گوگل را آپلود کنید یا با هوش مصنوعی و لیست آماده کلیدواژه‌ها را تحلیل نمایید"
     >
-      <WizardStepper currentStep={2} />
-
-      {/* Step 3A: Select ONE of 3 Input Methods */}
+      {/* Step 2A: Select ONE of 3 Input Methods */}
       <section className="bg-surface border border-border rounded-2xl p-5 sm:p-6 card-elevated flex flex-col gap-4">
         <div>
           <h2 className="font-bold text-[16px] text-text-primary">
             ۱. روش دریافت کلیدواژه را انتخاب کنید
           </h2>
           <p className="text-[13px] text-text-secondary mt-0.5">
-            با کلیک روی هر کارت، فقط پنل همان روش باز می‌شود.
+            با کلیک روی هر کارت، پنل همان روش باز می‌شود.
           </p>
         </div>
 
@@ -482,21 +518,30 @@ export default function KeywordsPage() {
         )}
 
         {selectedMethod === 'csv' && (
-          <div className="rounded-2xl bg-canvas border border-border p-4 sm:p-5 flex flex-col gap-3.5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="text-[13px] text-text-secondary">
-                فایل <strong className="text-text-primary">Queries.csv</strong> خروجی سرچ کنسول گوگل
-                را انتخاب کنید یا نمونه آماده را بارگذاری نمایید.
+          <div className="rounded-2xl bg-canvas border border-border p-4 sm:p-5 flex flex-col gap-4">
+            {/* Upload Bar (Supports Multi-File Upload) */}
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div className="text-[13px] text-text-secondary leading-relaxed">
+                می‌توانید یک فایل یا{' '}
+                <strong className="text-text-primary">هم‌زمان چند فایل CSV</strong> خروجی گوگل سرچ
+                کنسول (<code className="text-text-primary font-mono text-[12px]">Queries.csv</code>،{' '}
+                <code className="text-text-primary font-mono text-[12px]">Pages.csv</code> و{' '}
+                <code className="text-text-primary font-mono text-[12px]">Chart.csv</code>) را انتخاب
+                کنید.
               </div>
               <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <label className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[12.5px] font-bold cursor-pointer whitespace-nowrap">
                   <Upload className="w-4 h-4" />
-                  <span>انتخاب فایل CSV</span>
+                  <span>آپلود فایل یا چند فایل CSV</span>
                   <input
                     type="file"
                     accept=".csv,text/csv"
+                    multiple
                     className="hidden"
-                    onChange={(e) => handleCsvUpload(e.target.files?.[0])}
+                    onChange={(e) => {
+                      void handleMultiCsvUpload(e.target.files);
+                      e.target.value = '';
+                    }}
                   />
                 </label>
                 <button
@@ -504,25 +549,107 @@ export default function KeywordsPage() {
                   onClick={handleLoadSampleGsc}
                   className="px-3.5 py-2 rounded-xl border border-border bg-surface hover:bg-surface-subtle text-[12.5px] font-medium text-text-primary cursor-pointer whitespace-nowrap"
                 >
-                  بارگذاری نمونه سرچ کنسول
+                  بارگذاری نمونه ۳ فایلی سرچ کنسول
                 </button>
               </div>
             </div>
 
-            {csvFileName && csvParsed.length > 0 && (
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-border">
-                <span className="text-[12.5px] text-text-primary">
-                  فایل <strong dir="ltr">{csvFileName}</strong> · {formatNumber(csvParsed.length)} عبارت
-                  استخراج شد
-                </span>
+            {/* Downloadable Real GSC Templates */}
+            <div className="rounded-xl bg-surface border border-border p-3.5 flex flex-col gap-2.5">
+              <div className="flex items-center gap-1.5 text-[12px] font-bold text-text-primary">
+                <FileSpreadsheet className="w-4 h-4 text-primary shrink-0" />
+                <span>دانلود فایل نمونه (Template) با فرمت دقیق Google Search Console</span>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+                {(['queries', 'pages', 'chart'] as GscTemplateKind[]).map((kind) => {
+                  const tpl = GSC_TEMPLATES[kind];
+                  return (
+                    <div
+                      key={kind}
+                      className="rounded-xl bg-canvas border border-border p-3 flex flex-col justify-between gap-2"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-bold text-[12.5px] text-text-primary" dir="ltr">
+                          {tpl.fileName}
+                        </p>
+                        <p
+                          className="text-[10.5px] text-text-secondary font-mono truncate mt-0.5"
+                          dir="ltr"
+                          title={tpl.header}
+                        >
+                          {tpl.header}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleDownloadTemplate(kind)}
+                        className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary-soft hover:bg-primary-tint text-on-primary-soft text-[11.5px] font-bold transition-colors cursor-pointer"
+                      >
+                        <Download className="w-3.5 h-3.5 shrink-0" />
+                        <span>دانلود {tpl.fileName}</span>
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Graceful Empty File Notice (Zero-Row CSV) */}
+            {emptyFileNotice && (
+              <div className="rounded-xl bg-warning-soft/65 border border-warning/35 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-start gap-2 text-[12.5px] text-on-warning-soft leading-relaxed">
+                  <Info className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>{emptyFileNotice}</span>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedMethod('ai')}
+                    className="px-2.5 py-1.5 rounded-lg bg-surface border border-border text-[11.5px] font-bold text-text-primary hover:border-primary cursor-pointer"
+                  >
+                    ایده با هوش مصنوعی
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedMethod('preset')}
+                    className="px-2.5 py-1.5 rounded-lg bg-surface border border-border text-[11.5px] font-bold text-text-primary hover:border-primary cursor-pointer"
+                  >
+                    لیست آماده
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Uploaded Files Summary & Add to Analysis Table */}
+            {csvReports.length > 0 && csvParsed.length > 0 && (
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-border">
+                <div className="flex flex-wrap items-center gap-2 text-[12px]">
+                  {csvReports.map((rep) => (
+                    <span
+                      key={rep.fileName}
+                      className={`px-2.5 py-1 rounded-lg border text-[11.5px] font-bold ${
+                        rep.emptyData
+                          ? 'bg-warning-soft/60 border-warning/30 text-on-warning-soft'
+                          : 'bg-primary-soft border-primary/25 text-on-primary-soft'
+                      }`}
+                    >
+                      <span dir="ltr">{rep.fileName}</span> (
+                      {formatNumber(rep.rowsCount)} ردیف)
+                    </span>
+                  ))}
+                  <span className="text-text-secondary">
+                    · مجموع <strong className="text-text-primary">{formatNumber(csvParsed.length)}</strong>{' '}
+                    موضوع آماده افزودن
+                  </span>
+                </div>
                 <button
                   type="button"
                   onClick={() => {
                     addKeywordsBulk(csvParsed);
                     setCsvParsed([]);
-                    setCsvFileName('');
+                    setCsvReports([]);
                   }}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-geo-teal text-on-geo-teal text-[12px] font-bold cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-geo-teal text-on-geo-teal text-[12px] font-bold cursor-pointer shrink-0"
                 >
                   <Check className="w-3.5 h-3.5" />
                   <span>افزودن به جدول تحلیل</span>
@@ -556,7 +683,66 @@ export default function KeywordsPage() {
         )}
       </section>
 
-      {/* Step 3B: Focused 3-Metric Analysis Table (Volume, Difficulty, Intent) */}
+      {/* Compact GSC Chart.csv Summary Card */}
+      {chartSummary && (
+        <section className="bg-surface border border-primary/30 rounded-2xl p-4 sm:p-5 card-elevated flex flex-col gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="w-8 h-8 rounded-xl bg-primary-soft text-primary flex items-center justify-center shrink-0">
+                <BarChart3 className="w-4 h-4" />
+              </span>
+              <div>
+                <h2 className="font-bold text-[14.5px] text-text-primary">
+                  خلاصه آمار سرچ کنسول ({chartSummary.fileName})
+                </h2>
+                <p className="text-[11.5px] text-text-secondary tabular-nums">
+                  بازه {toPersianDigits(chartSummary.daysCount)} روزه:{' '}
+                  <span dir="ltr">
+                    {chartSummary.startDate} → {chartSummary.endDate}
+                  </span>
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setChartSummary(null)}
+              aria-label="بستن کارت آمار سرچ کنسول"
+              className="p-1.5 rounded-lg border border-border bg-canvas text-text-secondary hover:text-text-primary cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="rounded-xl bg-canvas border border-border p-3">
+              <span className="text-[11px] text-text-secondary">مجموع کلیک (Clicks)</span>
+              <p className="font-bold text-[18px] text-primary tabular-nums mt-0.5">
+                {formatNumber(chartSummary.totalClicks)}
+              </p>
+            </div>
+            <div className="rounded-xl bg-canvas border border-border p-3">
+              <span className="text-[11px] text-text-secondary">مجموع نمایش (Impressions)</span>
+              <p className="font-bold text-[18px] text-text-primary tabular-nums mt-0.5">
+                {formatNumber(chartSummary.totalImpressions)}
+              </p>
+            </div>
+            <div className="rounded-xl bg-canvas border border-border p-3">
+              <span className="text-[11px] text-text-secondary">نرخ کلیک میانگین (CTR)</span>
+              <p className="font-bold text-[18px] text-geo-teal tabular-nums mt-0.5">
+                {toPersianDigits(chartSummary.avgCtrPct)}٪
+              </p>
+            </div>
+            <div className="rounded-xl bg-canvas border border-border p-3">
+              <span className="text-[11px] text-text-secondary">میانگین رتبه (Position)</span>
+              <p className="font-bold text-[18px] text-text-primary tabular-nums mt-0.5">
+                {toPersianDigits(chartSummary.avgPosition)}
+              </p>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Step 2B: Focused 3-Metric Analysis Table (Volume, Difficulty, Intent) */}
       <section className="bg-surface border border-border rounded-2xl p-5 sm:p-6 card-elevated flex flex-col gap-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
@@ -613,8 +799,8 @@ export default function KeywordsPage() {
               <thead className="bg-canvas border-b border-border text-[12px] text-text-secondary">
                 <tr>
                   <th className="px-4 py-3 font-bold w-10">انتخاب</th>
-                  <th className="px-4 py-3 font-bold">عبارت کلیدی</th>
-                  <th className="px-4 py-3 font-bold">حجم جست‌وجو</th>
+                  <th className="px-4 py-3 font-bold">عبارت کلیدی / موضوع</th>
+                  <th className="px-4 py-3 font-bold">حجم / نمایش</th>
                   <th className="px-4 py-3 font-bold">دشواری</th>
                   <th className="px-4 py-3 font-bold">هدف جست‌وجو</th>
                   <th className="px-4 py-3 font-bold text-left">عملیات</th>
@@ -634,7 +820,10 @@ export default function KeywordsPage() {
                           className="accent-primary w-4 h-4 cursor-pointer"
                         />
                       </td>
-                      <td className="px-4 py-3 font-medium text-text-primary">{kw.keyword}</td>
+                      <td className="px-4 py-3">
+                        <p className="font-medium text-text-primary">{kw.keyword}</p>
+                        <p className="text-[11px] text-text-muted">{kw.category}</p>
+                      </td>
                       <td className="px-4 py-3 tabular-nums font-bold text-text-primary">
                         {formatNumber(kw.volume)}
                       </td>
@@ -685,7 +874,7 @@ export default function KeywordsPage() {
         prevHref="/setup"
         prevLabel="گام قبلی (برند)"
         onNext={() => router.push('/clusters')}
-        nextLabel="تأیید و رفتن به خوشه‌بندی"
+        nextLabel="تأیید و رفتن به درخت موضوعی"
         helperText={`${formatNumber(selectedCount)} کلیدواژه انتخاب‌شده آماده ساخت پیلار و کلاستر است.`}
       />
 

@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import type { TopicFolder, TopicItem, ToastMessage } from '@/types';
 import { toPersianDigits } from '@/utils/format';
+import { buildTopicTreeExportSvg, renderSvgToPngBlob } from '@/utils/topicTreeSvg';
 
 interface ClusterTreeGraphProps {
   projectName: string;
@@ -72,42 +73,6 @@ function getItemStatusMeta(item?: TopicItem): {
     exportBg: '#FEF3C7',
     exportText: '#92400E',
   };
-}
-
-function escapeXml(str: string): string {
-  return str
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&apos;');
-}
-
-function wrapPersianLines(text: string, maxChars: number, maxLines = 3): string[] {
-  const words = text.trim().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return [''];
-  const lines: string[] = [];
-  let current = '';
-
-  for (const word of words) {
-    const candidate = current ? `${current} ${word}` : word;
-    if (candidate.length <= maxChars) {
-      current = candidate;
-    } else {
-      if (current) lines.push(current);
-      current = word.length > maxChars ? `${word.slice(0, maxChars - 1)}…` : word;
-    }
-  }
-  if (current) lines.push(current);
-
-  if (lines.length > maxLines) {
-    const clipped = lines.slice(0, maxLines);
-    const last = clipped[maxLines - 1];
-    clipped[maxLines - 1] =
-      last.length >= maxChars ? `${last.slice(0, maxChars - 1)}…` : `${last}…`;
-    return clipped;
-  }
-  return lines;
 }
 
 export function ClusterTreeGraph({
@@ -241,213 +206,10 @@ export function ClusterTreeGraph({
     };
   }, [recomputeEdges]);
 
-  // Crisp multi-line wrapped SVG generator for downloads (zero text clipping/overflow)
-  const buildExportSvg = useCallback((): { svgText: string; width: number; height: number } => {
-    const svgW = 1280;
-    const padX = 44;
-    const padY = 44;
-    const rootW = 240;
-    const pillarW = 300;
-    const clusterW = 370;
-
-    const rootX = svgW - padX - rootW;
-    const pillarX = rootX - 108 - pillarW;
-    const clusterX = pillarX - 118 - clusterW;
-
-    const clusterGap = 18;
-    const groupGap = 32;
-    const lineH = 22;
-
-    interface ExportClusterLayout {
-      id: string;
-      lines: string[];
-      badge: string;
-      badgeBg: string;
-      badgeText: string;
-      x: number;
-      y: number;
-      w: number;
-      h: number;
-    }
-
-    interface ExportPillarLayout {
-      id: string;
-      titleLines: string[];
-      badge: string;
-      badgeBg: string;
-      badgeText: string;
-      x: number;
-      y: number;
-      w: number;
-      h: number;
-      clusters: ExportClusterLayout[];
-    }
-
-    const laidOutPillars: ExportPillarLayout[] = [];
-    let cursorY = padY + 46;
-
-    normalizedFolders.forEach(({ folder, pillarItem, clusterItems }) => {
-      const pLines = wrapPersianLines(folder.title, 28, 3);
-      const pMeta = getItemStatusMeta(pillarItem);
-      const pH = Math.max(82, 46 + pLines.length * lineH);
-
-      const clusterLayouts: ExportClusterLayout[] = [];
-      let clusterY = cursorY;
-
-      clusterItems.forEach((cl) => {
-        const cLines = wrapPersianLines(cl.title, 36, 3);
-        const cMeta = getItemStatusMeta(cl);
-        const cH = Math.max(66, 36 + cLines.length * lineH);
-        clusterLayouts.push({
-          id: cl.id,
-          lines: cLines,
-          badge: cMeta.label,
-          badgeBg: cMeta.exportBg,
-          badgeText: cMeta.exportText,
-          x: clusterX,
-          y: clusterY,
-          w: clusterW,
-          h: cH,
-        });
-        clusterY += cH + clusterGap;
-      });
-
-      const clustersBlockH =
-        clusterLayouts.length > 0 ? clusterY - cursorY - clusterGap : pH;
-      const groupH = Math.max(pH, clustersBlockH);
-      const pY = cursorY + (groupH - pH) / 2;
-
-      if (clusterLayouts.length > 0 && clustersBlockH < groupH) {
-        const offset = (groupH - clustersBlockH) / 2;
-        clusterLayouts.forEach((cl) => {
-          cl.y += offset;
-        });
-      }
-
-      laidOutPillars.push({
-        id: folder.id,
-        titleLines: pLines,
-        badge: pMeta.label,
-        badgeBg: pMeta.exportBg,
-        badgeText: pMeta.exportText,
-        x: pillarX,
-        y: pY,
-        w: pillarW,
-        h: pH,
-        clusters: clusterLayouts,
-      });
-
-      cursorY += groupH + groupGap;
-    });
-
-    const totalH = Math.max(460, cursorY - groupGap + padY);
-    const rootH = 124;
-    const rootY = Math.max(padY + 46, (totalH - rootH) / 2);
-
-    const parts: string[] = [];
-    parts.push(
-      `<svg xmlns="http://www.w3.org/2000/svg" width="${svgW}" height="${totalH}" viewBox="0 0 ${svgW} ${totalH}" direction="rtl">`
-    );
-    parts.push(`
-      <defs>
-        <marker id="exp-arrow-primary" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-          <path d="M 0 1 L 8 5 L 0 9 z" fill="#059669" />
-        </marker>
-        <marker id="exp-arrow-teal" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-          <path d="M 0 1 L 8 5 L 0 9 z" fill="#0F766E" />
-        </marker>
-      </defs>
-      <rect width="100%" height="100%" fill="#F2F7F5" />
-      <text x="${svgW - padX}" y="${padY + 12}" text-anchor="end" font-family="Shabnam, Tahoma, sans-serif" font-size="16" font-weight="700" fill="#10231C">${escapeXml(`نقشه درخت موضوعی و لینک‌سازی داخلی — ${projectName}`)}</text>
-      <text x="${padX}" y="${padY + 12}" text-anchor="start" font-family="Shabnam, Tahoma, sans-serif" font-size="12" fill="#526A61">${escapeXml(projectDomain)}</text>
-    `);
-
-    laidOutPillars.forEach((p) => {
-      const rStartX = rootX;
-      const rStartY = rootY + rootH / 2;
-      const pEndX = p.x + p.w;
-      const pEndY = p.y + p.h / 2;
-      const midX = (rStartX + pEndX) / 2;
-      parts.push(
-        `<path d="M ${rStartX} ${rStartY} C ${midX} ${rStartY}, ${midX} ${pEndY}, ${pEndX} ${pEndY}" fill="none" stroke="#059669" stroke-width="2" marker-end="url(#exp-arrow-primary)" />`
-      );
-
-      p.clusters.forEach((cl) => {
-        const pcStartX = p.x;
-        const pcStartY = p.y + p.h / 2 - 4;
-        const pcEndX = cl.x + cl.w;
-        const pcEndY = cl.y + cl.h / 2 - 4;
-        const pcMid = (pcStartX + pcEndX) / 2;
-        parts.push(
-          `<path d="M ${pcStartX} ${pcStartY} C ${pcMid} ${pcStartY}, ${pcMid} ${pcEndY}, ${pcEndX} ${pcEndY}" fill="none" stroke="#9EC4B6" stroke-width="1.6" />`
-        );
-
-        const ilStartX = cl.x + cl.w;
-        const ilStartY = cl.y + cl.h / 2 + 8;
-        const ilEndX = p.x;
-        const ilEndY = p.y + p.h / 2 + 10;
-        parts.push(
-          `<path d="M ${ilStartX} ${ilStartY} C ${pcMid} ${ilStartY + 12}, ${pcMid} ${ilEndY + 12}, ${ilEndX} ${ilEndY}" fill="none" stroke="#0F766E" stroke-width="1.3" stroke-dasharray="5 4" marker-end="url(#exp-arrow-teal)" />`
-        );
-      });
-    });
-
-    parts.push(`
-      <g>
-        <rect x="${rootX}" y="${rootY}" width="${rootW}" height="${rootH}" rx="16" fill="#059669" />
-        <text x="${rootX + rootW - 18}" y="${rootY + 32}" text-anchor="end" font-family="Shabnam, Tahoma, sans-serif" font-size="11" font-weight="600" fill="#D1FAE5">سایت مرجع (ریشه)</text>
-        <text x="${rootX + rootW - 18}" y="${rootY + 62}" text-anchor="end" font-family="Shabnam, Tahoma, sans-serif" font-size="16" font-weight="700" fill="#FFFFFF">${escapeXml(projectName)}</text>
-        <text x="${rootX + rootW - 18}" y="${rootY + 86}" text-anchor="end" font-family="Shabnam, Tahoma, sans-serif" font-size="11.5" fill="#ECFDF5">${escapeXml(projectDomain)}</text>
-        <text x="${rootX + rootW - 18}" y="${rootY + 108}" text-anchor="end" font-family="Shabnam, Tahoma, sans-serif" font-size="11" fill="#D1FAE5">${escapeXml(`${toPersianDigits(folders.length)} پیلار • ${toPersianDigits(totalClusters)} کلاستر`)}</text>
-      </g>
-    `);
-
-    laidOutPillars.forEach((p) => {
-      const pTspans = p.titleLines
-        .map(
-          (line, idx) =>
-            `<tspan x="${p.x + p.w - 16}" dy="${idx === 0 ? 0 : lineH}">${escapeXml(line)}</tspan>`
-        )
-        .join('');
-
-      parts.push(`
-        <g>
-          <rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" rx="14" fill="#FFFFFF" stroke="#059669" stroke-width="1.8" />
-          <rect x="${p.x + p.w - 66}" y="${p.y + 12}" width="52" height="20" rx="6" fill="#ECFDF5" />
-          <text x="${p.x + p.w - 40}" y="${p.y + 26}" text-anchor="middle" font-family="Shabnam, Tahoma, sans-serif" font-size="10.5" font-weight="700" fill="#059669">پیلار</text>
-          <rect x="${p.x + 14}" y="${p.y + 12}" width="88" height="20" rx="6" fill="${p.badgeBg}" />
-          <text x="${p.x + 58}" y="${p.y + 26}" text-anchor="middle" font-family="Shabnam, Tahoma, sans-serif" font-size="10" font-weight="700" fill="${p.badgeText}">${escapeXml(p.badge)}</text>
-          <text x="${p.x + p.w - 16}" y="${p.y + 52}" text-anchor="end" font-family="Shabnam, Tahoma, sans-serif" font-size="13" font-weight="700" fill="#10231C">${pTspans}</text>
-        </g>
-      `);
-
-      p.clusters.forEach((cl) => {
-        const cTspans = cl.lines
-          .map(
-            (line, idx) =>
-              `<tspan x="${cl.x + cl.w - 14}" dy="${idx === 0 ? 0 : lineH}">${escapeXml(line)}</tspan>`
-          )
-          .join('');
-        parts.push(`
-          <g>
-            <rect x="${cl.x}" y="${cl.y}" width="${cl.w}" height="${cl.h}" rx="12" fill="#FFFFFF" stroke="#D6E4DE" stroke-width="1.2" />
-            <rect x="${cl.x + 12}" y="${cl.y + 10}" width="86" height="19" rx="5" fill="${cl.badgeBg}" />
-            <text x="${cl.x + 55}" y="${cl.y + 23}" text-anchor="middle" font-family="Shabnam, Tahoma, sans-serif" font-size="9.5" font-weight="700" fill="${cl.badgeText}">${escapeXml(cl.badge)}</text>
-            <text x="${cl.x + cl.w - 14}" y="${cl.y + 23}" text-anchor="end" font-family="Shabnam, Tahoma, sans-serif" font-size="10" font-weight="600" fill="#0F766E">کلاستر ← پیلار</text>
-            <text x="${cl.x + cl.w - 14}" y="${cl.y + 45}" text-anchor="end" font-family="Shabnam, Tahoma, sans-serif" font-size="12" font-weight="500" fill="#10231C">${cTspans}</text>
-          </g>
-        `);
-      });
-    });
-
-    parts.push('</svg>');
-    return { svgText: parts.join('\n'), width: svgW, height: totalH };
-  }, [folders.length, normalizedFolders, projectDomain, projectName, totalClusters]);
-
   const handleDownloadSvg = () => {
     setExporting('svg');
     try {
-      const { svgText } = buildExportSvg();
+      const { svgText } = buildTopicTreeExportSvg(projectName, projectDomain, folders);
       const blob = new Blob([svgText], { type: 'image/svg+xml;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -463,42 +225,27 @@ export function ClusterTreeGraph({
     }
   };
 
-  const handleDownloadPng = () => {
+  const handleDownloadPng = async () => {
     setExporting('png');
     try {
-      const { svgText, width, height } = buildExportSvg();
-      const svgBlob = new Blob([svgText], { type: 'image/svg+xml;charset=utf-8' });
-      const url = URL.createObjectURL(svgBlob);
-      const img = new window.Image();
-      img.onload = () => {
-        const scale = 2;
-        const canvas = document.createElement('canvas');
-        canvas.width = width * scale;
-        canvas.height = height * scale;
-        const ctx = canvas.getContext('2d');
-        if (ctx) {
-          ctx.fillStyle = '#F2F7F5';
-          ctx.fillRect(0, 0, canvas.width, canvas.height);
-          ctx.scale(scale, scale);
-          ctx.drawImage(img, 0, 0, width, height);
-          const pngUrl = canvas.toDataURL('image/png');
-          const a = document.createElement('a');
-          a.href = pngUrl;
-          a.download = `geoseox-topic-tree-${Date.now()}.png`;
-          document.body.appendChild(a);
-          a.click();
-          a.remove();
-          onNotify?.('تصویر باکیفیت PNG نقشه درختی با موفقیت دانلود شد.', 'success');
-        }
-        URL.revokeObjectURL(url);
-        setExporting(null);
-      };
-      img.onerror = () => {
-        URL.revokeObjectURL(url);
-        setExporting(null);
-      };
-      img.src = url;
-    } catch {
+      const { svgText, width, height } = buildTopicTreeExportSvg(
+        projectName,
+        projectDomain,
+        folders
+      );
+      const pngBlob = await renderSvgToPngBlob(svgText, width, height, 2);
+      if (pngBlob) {
+        const pngUrl = URL.createObjectURL(pngBlob);
+        const a = document.createElement('a');
+        a.href = pngUrl;
+        a.download = `geoseox-topic-tree-${Date.now()}.png`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(pngUrl);
+        onNotify?.('تصویر باکیفیت PNG نقشه درختی با موفقیت دانلود شد.', 'success');
+      }
+    } finally {
       setExporting(null);
     }
   };
@@ -711,9 +458,9 @@ export function ClusterTreeGraph({
                     className="w-[265px] shrink-0 text-right rounded-2xl bg-surface border-2 border-primary/80 p-3.5 card-elevated hover:border-primary hover:bg-primary-soft/20 transition-all cursor-pointer group"
                   >
                     <div className="flex items-center justify-between gap-2 mb-2">
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-primary-soft text-primary text-[11px] font-bold">
-                        <FolderTree className="w-3 h-3" />
-                        پیلار اصلی
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-primary-soft text-primary text-[10.5px] font-bold whitespace-nowrap">
+                        <FolderTree className="w-3 h-3 shrink-0" />
+                        سطح ۱: پیلار
                       </span>
                       <span
                         className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-bold ${pStatus.pillClass}`}
@@ -757,9 +504,14 @@ export function ClusterTreeGraph({
                             className="w-full text-right rounded-xl bg-surface border border-border px-3.5 py-2.5 card-elevated hover:border-primary hover:bg-primary-soft/20 transition-all cursor-pointer group"
                           >
                             <div className="flex items-center justify-between gap-2 mb-1">
-                              <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-geo-teal">
-                                <Link2 className="w-3 h-3" />
-                                کلاستر (لینک به پیلار)
+                              <span className="inline-flex items-center gap-1.5 text-[10.5px] font-bold text-geo-teal whitespace-nowrap">
+                                <span className="px-1.5 py-0.5 rounded bg-geo-teal-soft text-on-geo-teal-soft">
+                                  سطح ۲: کلاستر
+                                </span>
+                                <span className="inline-flex items-center gap-0.5 text-[10px] font-medium text-text-secondary">
+                                  <Link2 className="w-3 h-3" />
+                                  لینک ← پیلار
+                                </span>
                               </span>
                               <span
                                 className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-bold shrink-0 ${cStatus.pillClass}`}
@@ -771,14 +523,17 @@ export function ClusterTreeGraph({
                               {cluster.title}
                             </p>
                             {cluster.subtopics && cluster.subtopics.length > 0 && (
-                              <div className="mt-2 pt-1.5 border-t border-border/70 flex flex-wrap gap-1">
+                              <div className="mt-2 pt-1.5 border-t border-border/70 flex flex-col gap-1">
                                 {cluster.subtopics.map((sub, sIdx) => (
-                                  <span
+                                  <div
                                     key={`${cluster.id}-sub-${sIdx}`}
-                                    className="px-2 py-0.5 rounded-md bg-canvas border border-border text-[10.5px] text-text-secondary"
+                                    className="flex items-center gap-1.5 px-2 py-1 rounded-md bg-canvas border border-border text-[10.5px] text-text-primary"
                                   >
-                                    {sub}
-                                  </span>
+                                    <span className="px-1.5 py-0.5 rounded bg-surface-subtle text-text-secondary text-[9.5px] font-bold shrink-0">
+                                      سطح ۳: زیرموضوع
+                                    </span>
+                                    <span className="truncate">{sub}</span>
+                                  </div>
                                 ))}
                               </div>
                             )}
