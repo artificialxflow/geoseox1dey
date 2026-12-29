@@ -184,6 +184,10 @@ export function AdminAiTab() {
             از همین درگاه ارسال می‌شوند، مگر اینکه در گزینه‌های پیشرفته ارائه‌دهندهٔ جایگزین انتخاب
             کنید.
           </p>
+          <p className="text-[11px] text-text-muted leading-relaxed">
+            پیش‌نمایش محلی: کلیدهای رابط برنامه‌نویسی (API) به‌صورت ماسک‌شده فقط در مرورگر شما ذخیره
+            می‌شوند و در نسخهٔ نهایی به سرور امن منتقل خواهند شد.
+          </p>
         </div>
 
         {/* Scannable Capability-to-Model Table */}
@@ -470,7 +474,7 @@ export function AdminAiTab() {
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5 min-w-0">
                       <KeyRound className="w-3.5 h-3.5 text-text-secondary shrink-0" />
-                      <h4 className="font-bold text-[13px] text-text-primary truncate">
+                      <h4 className="font-bold text-[13px] text-text-primary leading-snug">
                         {p.label}
                       </h4>
                     </div>

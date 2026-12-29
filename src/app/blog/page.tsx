@@ -52,7 +52,8 @@ export default function BlogIndexPage() {
                 راهنمای کاربردی سئو و دیده‌شدن در هوش مصنوعی
               </h1>
               <p className="text-[14px] text-text-secondary leading-relaxed">
-                مقالات کوتاه و عملی درباره درخت موضوعی، کتابچه برند، llms.txt و افزایش فروش آنلاین.
+                مقالات کوتاه و عملی درباره درخت موضوعی، کتابچه برند، فایل راهنمای هوش مصنوعی (llms.txt)
+                و افزایش فروش آنلاین.
               </p>
             </div>
 
@@ -69,7 +70,7 @@ export default function BlogIndexPage() {
               </div>
 
               <div
-                className="flex items-center gap-1 p-1 bg-canvas border border-border rounded-xl overflow-x-auto max-w-full"
+                className="flex flex-wrap items-center gap-1.5 p-1.5 bg-canvas border border-border rounded-xl max-w-full"
                 role="tablist"
                 aria-label="دسته‌بندی مقالات"
               >

@@ -35,6 +35,7 @@ import {
   RefreshCw,
   ExternalLink,
   Search,
+  Info,
 } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { Modal } from '@/components/shared/Modal';
@@ -155,21 +156,31 @@ export default function PublishingPage() {
     note: '',
   });
 
-  // Smooth scroll when landing directly on /publishing#schedule, #llms-manager, or #published-manager
+  // Smooth scroll & auto-expand when navigating to /publishing#channels, #schedule, #llms-manager, or #published-manager
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const hash = window.location.hash;
-    if (hash === '#llms-manager') {
-      setAdvancedOpen(true);
-    }
-    if (hash === '#schedule' || hash === '#llms-manager' || hash === '#published-manager') {
-      window.setTimeout(() => {
-        const el = document.getElementById(hash.slice(1));
-        if (el) {
-          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
-      }, 140);
-    }
+    const syncHash = () => {
+      const hash = window.location.hash;
+      if (hash === '#channels' || hash === '#llms-manager' || hash === '#published-manager') {
+        setAdvancedOpen(true);
+      }
+      if (
+        hash === '#channels' ||
+        hash === '#schedule' ||
+        hash === '#llms-manager' ||
+        hash === '#published-manager'
+      ) {
+        window.setTimeout(() => {
+          const el = document.getElementById(hash.slice(1));
+          if (el) {
+            el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
+        }, 160);
+      }
+    };
+    syncHash();
+    window.addEventListener('hashchange', syncHash);
+    return () => window.removeEventListener('hashchange', syncHash);
   }, []);
 
   const llmsBundle = useMemo(() => buildSiteLlmsTxt(state), [state]);
@@ -226,6 +237,32 @@ export default function PublishingPage() {
 
   const wpChannel = settings.channels.find((c) => c.id === 'wordpress') ?? null;
   const apiChannel = settings.channels.find((c) => c.id === 'custom-api') ?? null;
+
+  const hasDirectSiteConnection =
+    (wpChannel ? resolveChannelStatus(wpChannel) === 'connected' : false) ||
+    (apiChannel ? resolveChannelStatus(apiChannel) === 'connected' : false);
+
+  const llmsUnified: {
+    state: 'synced' | 'pending' | 'zip-ready';
+    label: string;
+    detail: string;
+  } = hasDirectSiteConnection
+    ? settings.llmsSyncStatus === 'synced'
+      ? {
+          state: 'synced',
+          label: 'همگام با سایت',
+          detail: 'فایل راهنمای هوش مصنوعی روی سایت متصل شما به‌روز است.',
+        }
+      : {
+          state: 'pending',
+          label: 'تغییر جدید',
+          detail: 'صفحات جدید اضافه شده‌اند و آماده ارسال به سایت متصل هستند.',
+        }
+    : {
+        state: 'zip-ready',
+        label: 'آماده دانلود ZIP',
+        detail: 'اتصال مستقیم سایت فعال نیست؛ این فایل همراه بسته فشرده (ZIP) آماده دانلود است.',
+      };
 
   const destinationLabel =
     deliveryTab === 'wordpress'
@@ -523,7 +560,7 @@ export default function PublishingPage() {
           </div>
         </div>
 
-        {/* Calm Compact llms.txt Summary & Auto-Sync Switch (Default ON) */}
+        {/* Unified 3-State llms.txt Summary & Auto-Sync Switch (Default ON) */}
         <div className="rounded-xl bg-canvas border border-border p-3.5 sm:p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="flex items-start gap-2.5 min-w-0">
             <span className="w-8 h-8 rounded-xl bg-primary-soft text-primary flex items-center justify-center shrink-0 mt-0.5">
@@ -534,21 +571,26 @@ export default function PublishingPage() {
                 <span className="font-bold text-text-primary">
                   فایل راهنمای هوش مصنوعی سایت (<span dir="ltr">llms.txt</span>)
                 </span>
-                {settings.llmsSyncStatus === 'synced' ? (
-                  <span className="inline-flex items-center gap-1 text-[11.5px] font-bold text-primary">
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    همگام با سایت
+                {llmsUnified.state === 'synced' ? (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-primary-soft text-primary border border-primary/25 text-[11px] font-bold">
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                    <span>{llmsUnified.label}</span>
+                  </span>
+                ) : llmsUnified.state === 'pending' ? (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-warning-soft text-on-warning-soft border border-warning/30 text-[11px] font-bold">
+                    <Clock3 className="w-3.5 h-3.5 text-warning shrink-0" />
+                    <span>{llmsUnified.label}</span>
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 text-[11.5px] font-bold text-on-warning-soft">
-                    <Clock3 className="w-3.5 h-3.5 text-warning" />
-                    دارای تغییرات جدید — آماده ارسال
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-geo-teal-soft text-on-geo-teal-soft border border-geo-teal/25 text-[11px] font-bold">
+                    <FolderDown className="w-3.5 h-3.5 shrink-0" />
+                    <span>{llmsUnified.label}</span>
                   </span>
                 )}
               </div>
-              <p className="text-[11.5px] text-text-secondary mt-0.5 tabular-nums">
+              <p className="text-[11.5px] text-text-secondary mt-1 tabular-nums leading-relaxed">
                 {formatNumber(llmsBundle.includedCount)} از {formatNumber(llmsBundle.totalCount)}{' '}
-                صفحه در این نقشه ثبت شده است تا چت‌بات‌های هوش مصنوعی سایت شما را دقیق بشناسند.
+                صفحه در این فایل راهنما ثبت شده است — {llmsUnified.detail}
               </p>
             </div>
           </div>
@@ -576,575 +618,7 @@ export default function PublishingPage() {
       </section>
 
       {/* =========================================================
-          COLLAPSIBLE ADVANCED: 10 Channels, WordPress/API, Draft Mode, Full llms.txt Manager
-         ========================================================= */}
-      <CollapsibleAdvanced
-        title="تنظیمات پیشرفته (اتصال ۱۰ کانال، رابط برنامه‌نویسی API، کپی‌پک دستی و متن llms.txt)"
-        subtitle="اتصال مستقیم وردپرس و ووکامرس، درگاه اختصاصی (API)، پیام‌رسان‌ها و مارکت‌پلیس‌های ایرانی، حالت پیش‌نویس و ویرایش کامل llms.txt"
-        badgeText="تنظیم دستی (اختیاری)"
-        open={advancedOpen}
-        onToggle={setAdvancedOpen}
-      >
-      <section className="bg-canvas border border-border rounded-2xl p-4 sm:p-5 flex flex-col gap-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 border-b border-border">
-          <div>
-            <h2 className="font-bold text-[16px] text-text-primary">
-              محل انتشار و روش تحویل محتوا
-            </h2>
-            <p className="text-[12.5px] text-text-secondary mt-0.5">
-              اتصال مستقیم وردپرس و ووکامرس، رابط برنامه‌نویسی اختصاصی (API) یا دانلود بسته فشرده دستی (ZIP)
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={scrollToSchedule}
-            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-border bg-surface hover:border-primary text-[12px] font-bold text-text-primary cursor-pointer whitespace-nowrap shrink-0"
-          >
-            <CalendarClock className="w-4 h-4 text-primary" />
-            <span>رفتن به زمان‌بندی و صف</span>
-          </button>
-        </div>
-
-        {/* 3 Delivery Method Cards */}
-        <div
-          className="grid grid-cols-1 md:grid-cols-3 gap-3"
-          role="tablist"
-          aria-label="روش تحویل محتوا"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={deliveryTab === 'wordpress'}
-            onClick={() => setDeliveryTab('wordpress')}
-            className={`p-4 rounded-xl border text-right flex items-center gap-3 transition-colors cursor-pointer ${
-              deliveryTab === 'wordpress'
-                ? 'bg-primary-soft border-primary'
-                : 'bg-canvas border-border hover:border-border-strong'
-            }`}
-          >
-            <span className="w-10 h-10 rounded-xl bg-surface border border-border flex items-center justify-center shrink-0">
-              <Globe className="w-5 h-5 text-primary" />
-            </span>
-            <div className="min-w-0">
-              <p className="font-bold text-[14px] text-text-primary">وردپرس و ووکامرس</p>
-              <p className="text-[11px] text-text-secondary mt-0.5">
-                ارسال مستقیم با رمز عبور اپلیکیشن
-              </p>
-            </div>
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={deliveryTab === 'custom-api'}
-            onClick={() => setDeliveryTab('custom-api')}
-            className={`p-4 rounded-xl border text-right flex items-center gap-3 transition-colors cursor-pointer ${
-              deliveryTab === 'custom-api'
-                ? 'bg-geo-teal-soft border-geo-teal'
-                : 'bg-canvas border-border hover:border-border-strong'
-            }`}
-          >
-            <span className="w-10 h-10 rounded-xl bg-surface border border-border flex items-center justify-center shrink-0">
-              <Code2 className="w-5 h-5 text-geo-teal" />
-            </span>
-            <div className="min-w-0">
-              <p className="font-bold text-[14px] text-text-primary">درگاه اختصاصی (API)</p>
-              <p className="text-[11px] text-text-secondary mt-0.5">
-                ارسال JSON استاندارد به سایت اختصاصی
-              </p>
-            </div>
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={deliveryTab === 'manual-download'}
-            onClick={() => setDeliveryTab('manual-download')}
-            className={`p-4 rounded-xl border text-right flex items-center gap-3 transition-colors cursor-pointer ${
-              deliveryTab === 'manual-download'
-                ? 'bg-primary-soft border-primary'
-                : 'bg-canvas border-border hover:border-border-strong'
-            }`}
-          >
-            <span className="w-10 h-10 rounded-xl bg-surface border border-border flex items-center justify-center shrink-0">
-              <FolderDown className="w-5 h-5 text-primary" />
-            </span>
-            <div className="min-w-0">
-              <p className="font-bold text-[14px] text-text-primary">دانلود بسته انتشار دستی (ZIP)</p>
-              <p className="text-[11px] text-text-secondary mt-0.5">
-                نقشه SVG/PNG، llms.txt، مقالات و تصاویر
-              </p>
-            </div>
-          </button>
-        </div>
-
-        {/* Active Delivery Panel */}
-        {deliveryTab === 'wordpress' && wpChannel && (
-          <div className="rounded-xl bg-canvas border border-border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="font-bold text-[14px] text-text-primary">اتصال مستقیم وردپرس و ووکامرس</p>
-                <span
-                  className={`px-2 py-0.5 rounded-md border text-[11px] font-bold ${
-                    getChannelStatusMeta(resolveChannelStatus(wpChannel)).badgeClass
-                  }`}
-                >
-                  {getChannelStatusMeta(resolveChannelStatus(wpChannel)).label}
-                </span>
-              </div>
-              <p className="text-[12px] text-text-secondary mt-1 truncate" dir="ltr">
-                {wpChannel.config?.siteUrl || 'نشانی سایت هنوز ثبت نشده است (/wp-json/wp/v2)'}
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => setActiveChannelModal(wpChannel)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[12px] font-bold cursor-pointer"
-              >
-                <Settings2 className="w-3.5 h-3.5" />
-                <span>تنظیمات اتصال وردپرس</span>
-              </button>
-              <button
-                type="button"
-                onClick={handleTestPublish}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-geo-teal bg-geo-teal-soft text-on-geo-teal-soft hover:bg-geo-teal hover:text-on-geo-teal text-[12px] font-bold transition-colors cursor-pointer"
-              >
-                <Play className="w-3.5 h-3.5" />
-                <span>انتشار تستی</span>
-              </button>
-            </div>
-          </div>
-        )}
-
-        {deliveryTab === 'custom-api' && apiChannel && (
-          <div className="rounded-xl bg-canvas border border-border p-4 flex flex-col gap-3">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <p className="font-bold text-[14px] text-text-primary">درگاه اتصال اختصاصی (API)</p>
-                  <span
-                    className={`px-2 py-0.5 rounded-md border text-[11px] font-bold ${
-                      getChannelStatusMeta(resolveChannelStatus(apiChannel)).badgeClass
-                    }`}
-                  >
-                    {getChannelStatusMeta(resolveChannelStatus(apiChannel)).label}
-                  </span>
-                </div>
-                <p className="text-[12px] text-text-secondary mt-1 truncate" dir="ltr">
-                  {apiChannel.config?.endpointUrl || 'آدرس وب‌هوک و کلید امنیتی هنوز ثبت نشده است'}
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setActiveChannelModal(apiChannel)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[12px] font-bold cursor-pointer"
-                >
-                  <Settings2 className="w-3.5 h-3.5" />
-                  <span>تنظیمات اتصال API</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleDownloadOpenApiSpec}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-geo-teal text-on-geo-teal text-[12px] font-bold cursor-pointer"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  <span>دانلود JSON استاندارد</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleCopyText(samplePayload, 'نمونه JSON')}
-                  className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl border border-border bg-surface text-[12px] font-bold text-text-secondary hover:text-primary cursor-pointer"
-                >
-                  <Copy className="w-3.5 h-3.5" />
-                  <span>کپی</span>
-                </button>
-                {apiService && (
-                  <button
-                    type="button"
-                    onClick={() => setQuoteOpen(true)}
-                    className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-primary-soft text-primary text-[12px] font-bold cursor-pointer"
-                  >
-                    <ClipboardCheck className="w-3.5 h-3.5" />
-                    <span>سفارش پیاده‌سازی اتصال</span>
-                  </button>
-                )}
-              </div>
-            </div>
-            <pre
-              dir="ltr"
-              className="text-left text-[11px] leading-relaxed p-3 rounded-lg bg-surface border border-border overflow-x-auto text-text-primary font-mono"
-            >
-              {samplePayload}
-            </pre>
-          </div>
-        )}
-
-        {deliveryTab === 'manual-download' && (
-          <div className="rounded-xl bg-canvas border border-primary/30 p-4 sm:p-5 flex flex-col gap-3.5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex flex-col gap-1">
-                <p className="font-bold text-[15px] text-text-primary flex items-center gap-2">
-                  <PackageCheck className="w-5 h-5 text-primary shrink-0" />
-                  <span>بسته کامل خوشه‌بندی‌شده برای انتشار دستی (ZIP)</span>
-                </p>
-                <p className="text-[12px] text-text-secondary tabular-nums leading-relaxed">
-                  شامل {formatNumber(state.folders.length)} پوشه پیلار و{' '}
-                  {formatNumber(totalClusterArticles)} مقاله، نقشه درختی{' '}
-                  <code className="font-mono text-text-primary">SVG + PNG</code>، فایل{' '}
-                  <code className="font-mono text-text-primary">llms.txt</code>، نقشه لینک داخلی JSON،
-                  جدول اکسل متادیتا CSV، تصاویر کاور و راهنمای فارسی{' '}
-                  <code className="font-mono text-text-primary">README.fa.md</code>.
-                </p>
-              </div>
-              <button
-                type="button"
-                disabled={downloadingZip}
-                onClick={() => void handleDownloadManualZip()}
-                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[12.5px] font-bold cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-60"
-              >
-                {downloadingZip ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  <Download className="w-4 h-4" />
-                )}
-                <span>دانلود کامل بسته انتشار دستی (ZIP)</span>
-              </button>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11.5px] text-text-secondary">
-              <div className="rounded-lg bg-surface border border-border px-3 py-2 font-mono" dir="ltr">
-                00-map/topic-tree.svg &amp; .png
-              </div>
-              <div className="rounded-lg bg-surface border border-border px-3 py-2 font-mono" dir="ltr">
-                00-seo/llms.txt + links + csv
-              </div>
-              <div className="rounded-lg bg-surface border border-border px-3 py-2 font-mono" dir="ltr">
-                clusters/[pillar]/pillar.md + images/
-              </div>
-            </div>
-          </div>
-        )}
-
-        {testResult && (
-          <div className="rounded-xl bg-primary-soft border border-primary/30 p-3.5 flex items-start gap-2.5 text-[12.5px] text-on-primary-soft font-medium">
-            <CheckCircle2 className="w-4 h-4 text-primary shrink-0 mt-0.5" />
-            <span>{testResult}</span>
-          </div>
-        )}
-
-        {/* Site Delivery Mode: Draft vs Direct Publish */}
-        <div className="rounded-xl bg-canvas border border-border p-4 flex flex-col gap-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 className="font-bold text-[14px] text-text-primary">
-                وضعیت پیش‌فرض ارسال مطالب به سایت
-              </h3>
-              <p className="text-[12px] text-text-secondary mt-0.5">
-                مشخص کنید مطالب پس از ارسال از استودیو یا صف زمان‌بندی، پیش‌نویس شوند یا مستقیم منتشر گردند.
-              </p>
-            </div>
-            <span
-              className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold whitespace-nowrap ${
-                activePublishMode === 'draft'
-                  ? 'bg-warning-soft text-on-warning-soft border-warning/30'
-                  : 'bg-primary-soft text-primary border-primary/30'
-              }`}
-            >
-              حالت فعال: {activePublishMode === 'draft' ? 'پیش‌نویس (Draft)' : 'انتشار مستقیم (Publish)'}
-            </span>
-          </div>
-
-          <div
-            className="grid grid-cols-1 md:grid-cols-2 gap-3"
-            role="radiogroup"
-            aria-label="وضعیت ارسال مطالب به سایت"
-          >
-            <button
-              type="button"
-              role="radio"
-              aria-checked={activePublishMode === 'draft'}
-              onClick={() => handleSelectPublishMode('draft')}
-              className={`p-3.5 rounded-xl border text-right flex items-start gap-3 transition-colors cursor-pointer ${
-                activePublishMode === 'draft'
-                  ? 'bg-primary-soft border-primary'
-                  : 'bg-surface border-border hover:border-border-strong'
-              }`}
-            >
-              <span
-                className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 mt-0.5 ${
-                  activePublishMode === 'draft'
-                    ? 'bg-primary text-on-primary border-primary'
-                    : 'bg-canvas text-text-secondary border-border'
-                }`}
-              >
-                <FilePenLine className="w-4.5 h-4.5" />
-              </span>
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <p className="font-bold text-[13.5px] text-text-primary">
-                    ذخیره به‌عنوان پیش‌نویس (Draft)
-                  </p>
-                  <span className="px-2 py-0.5 rounded-md bg-surface border border-border text-[10px] font-bold text-text-secondary">
-                    پیشنهادی برای بازبینی
-                  </span>
-                </div>
-                <p className="text-[11.5px] text-text-secondary mt-1 leading-relaxed">
-                  مطالب روی وردپرس یا سایت به‌صورت پیش‌نویس ذخیره می‌شوند تا پیش از نمایش عمومی بررسی و تأیید شوند.
-                </p>
-              </div>
-            </button>
-
-            <button
-              type="button"
-              role="radio"
-              aria-checked={activePublishMode === 'publish'}
-              onClick={() => handleSelectPublishMode('publish')}
-              className={`p-3.5 rounded-xl border text-right flex items-start gap-3 transition-colors cursor-pointer ${
-                activePublishMode === 'publish'
-                  ? 'bg-primary-soft border-primary'
-                  : 'bg-surface border-border hover:border-border-strong'
-              }`}
-            >
-              <span
-                className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 mt-0.5 ${
-                  activePublishMode === 'publish'
-                    ? 'bg-primary text-on-primary border-primary'
-                    : 'bg-canvas text-text-secondary border-border'
-                }`}
-              >
-                <FileCheck2 className="w-4.5 h-4.5" />
-              </span>
-              <div className="min-w-0">
-                <p className="font-bold text-[13.5px] text-text-primary">
-                  انتشار مستقیم (Publish)
-                </p>
-                <p className="text-[11.5px] text-text-secondary mt-1 leading-relaxed">
-                  مطالب بلافاصله پس از ارسال به‌صورت عمومی در سایت منتشر و برای خزش گوگل و هوش مصنوعی آماده می‌شوند.
-                </p>
-              </div>
-            </button>
-          </div>
-        </div>
-
-        {/* Authentic 10-Channel Connection Cards (Truthful 3-State Badges) */}
-        <div className="flex flex-col gap-3 pt-4 border-t border-border">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 className="font-bold text-[15px] text-text-primary">
-                اتصال واقعی کانال‌های انتشار (وب، پیام‌رسان‌ها و مارکت‌پلیس‌ها)
-              </h3>
-              <p className="text-[12px] text-text-secondary mt-0.5">
-                هیچ کانالی بدون ثبت کلید یا پیکربندی واقعی وضعیت «متصل» نمی‌گیرد. برای هر کانال روی
-                «تنظیمات اتصال» کلیک کنید.
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold tabular-nums">
-              <span className="px-2.5 py-1 rounded-lg bg-primary-tint text-on-primary-soft border border-primary/30">
-                متصل: {formatNumber(channelSummary.connected)}
-              </span>
-              <span className="px-2.5 py-1 rounded-lg bg-geo-teal-soft text-on-geo-teal-soft border border-geo-teal/30">
-                بسته آماده کپی: {formatNumber(channelSummary.copyPack)}
-              </span>
-              <span className="px-2.5 py-1 rounded-lg bg-surface-subtle text-text-secondary border border-border">
-                تنظیم‌نشده: {formatNumber(channelSummary.unconfigured)}
-              </span>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {settings.channels.map((ch) => {
-              const status = resolveChannelStatus(ch);
-              const meta = getChannelStatusMeta(status);
-              const spec = CHANNEL_SPECS[ch.id];
-              return (
-                <div
-                  key={ch.id}
-                  className={`p-4 rounded-xl border flex flex-col justify-between gap-3 transition-colors ${meta.cardClass}`}
-                >
-                  <div className="flex flex-col gap-1.5">
-                    <div className="flex items-start justify-between gap-2">
-                      <p className="font-bold text-[13.5px] text-text-primary leading-snug">
-                        {spec.title}
-                      </p>
-                      <span
-                        className={`px-2 py-0.5 rounded-md border text-[10.5px] font-bold whitespace-nowrap shrink-0 ${meta.badgeClass}`}
-                      >
-                        {meta.label}
-                      </span>
-                    </div>
-                    <p className="text-[11.5px] text-text-secondary leading-relaxed line-clamp-2">
-                      {ch.note}
-                    </p>
-                    <p className="text-[11px] text-text-muted truncate" dir="ltr">
-                      {status === 'unconfigured' ? 'کلید یا مقصد ثبت نشده' : ch.handle}
-                    </p>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => setActiveChannelModal(ch)}
-                    className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-border bg-surface hover:border-primary hover:text-primary text-text-primary text-[12px] font-bold transition-colors cursor-pointer"
-                  >
-                    <Settings2 className="w-3.5 h-3.5 shrink-0" />
-                    <span>تنظیمات اتصال</span>
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      {/* =========================================================
-          UNIFIED SITE-WIDE llms.txt MANAGER & AUTO-SYNC
-         ========================================================= */}
-      <section
-        id="llms-manager"
-        className="scroll-mt-20 bg-surface border border-border rounded-2xl p-4 sm:p-6 card-elevated flex flex-col gap-4"
-      >
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 border-b border-border">
-          <div className="flex items-start gap-2.5 min-w-0">
-            <span className="w-9 h-9 rounded-xl bg-primary-soft text-primary flex items-center justify-center shrink-0 mt-0.5">
-              <Bot className="w-4.5 h-4.5" />
-            </span>
-            <div className="min-w-0">
-              <h2 className="font-bold text-[16px] text-text-primary">
-                مدیریت واحد فایل <span dir="ltr">llms.txt</span> کل سایت
-              </h2>
-              <p className="text-[12px] text-text-secondary mt-0.5 leading-relaxed">
-                تمام پیلارها و مقاله‌های تیک‌خورده به‌صورت خودکار با فرمت استاندارد Markdown تجمیع و
-                در بسته ZIP و ارسال مستقیم به سایت به‌روزرسانی می‌شوند.
-              </p>
-            </div>
-          </div>
-
-          <Link
-            href="/studio"
-            className="text-[12px] font-bold text-primary hover:underline whitespace-nowrap shrink-0"
-          >
-            ویرایش صفحات درج‌شده در استودیو ←
-          </Link>
-        </div>
-
-        {/* Compact Status Strip */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-          <div className="rounded-xl bg-canvas border border-border px-3.5 py-3 flex flex-col gap-1">
-            <span className="text-[11px] text-text-secondary">تعداد صفحات درج‌شده</span>
-            <p className="font-bold text-[15px] text-text-primary tabular-nums">
-              {formatNumber(llmsBundle.includedCount)} از {formatNumber(llmsBundle.totalCount)} صفحه
-            </p>
-          </div>
-
-          <div className="rounded-xl bg-canvas border border-border px-3.5 py-3 flex flex-col gap-1">
-            <span className="text-[11px] text-text-secondary">زمان آخرین تغییر</span>
-            <p className="font-bold text-[13px] text-text-primary tabular-nums truncate">
-              {settings.llmsLastUpdatedText || 'همین لحظه'}
-            </p>
-          </div>
-
-          <div className="rounded-xl bg-canvas border border-border px-3.5 py-3 flex flex-col gap-1">
-            <span className="text-[11px] text-text-secondary">وضعیت همگام‌سازی</span>
-            {settings.llmsSyncStatus === 'synced' ? (
-              <p className="inline-flex items-center gap-1.5 font-bold text-[13px] text-primary">
-                <CheckCircle2 className="w-4 h-4 shrink-0" />
-                <span>همگام با سایت</span>
-              </p>
-            ) : (
-              <p className="inline-flex items-center gap-1.5 font-bold text-[13px] text-on-warning-soft">
-                <Clock3 className="w-4 h-4 text-warning shrink-0" />
-                <span>دارای تغییرات جدید — آماده ارسال</span>
-              </p>
-            )}
-          </div>
-        </div>
-
-        {/* Auto-Push Switch + Immediate Actions */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pt-1">
-          <label className="inline-flex items-center gap-3 cursor-pointer text-[12.5px] font-bold text-text-primary">
-            <button
-              type="button"
-              role="switch"
-              aria-checked={settings.llmsAutoPush}
-              aria-label="ارسال خودکار فایل llms.txt به سایت"
-              onClick={() => toggleLlmsAutoPush(!settings.llmsAutoPush)}
-              className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
-                settings.llmsAutoPush ? 'bg-primary' : 'bg-border-strong'
-              }`}
-            >
-              <span
-                className={`inline-block h-4.5 w-4.5 rounded-full bg-white shadow-xs transition-transform ${
-                  settings.llmsAutoPush ? '-translate-x-5.5' : '-translate-x-1'
-                }`}
-              />
-            </button>
-            <span>ارسال خودکار (Push) به سایت پس از هر تولید/تغییر محتوا</span>
-          </label>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={handlePushLlmsNow}
-              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[12px] font-bold transition-colors cursor-pointer whitespace-nowrap"
-            >
-              <UploadCloud className="w-4 h-4 shrink-0" />
-              <span>ارسال فوری llms.txt به سایت</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleDownloadLlms}
-              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-border bg-canvas hover:border-primary text-text-primary text-[12px] font-bold transition-colors cursor-pointer whitespace-nowrap"
-            >
-              <Download className="w-3.5 h-3.5 text-primary shrink-0" />
-              <span>دانلود فایل llms.txt</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setLlmsPreviewOpen((prev) => !prev)}
-              aria-expanded={llmsPreviewOpen}
-              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-border bg-surface hover:bg-surface-subtle text-text-secondary hover:text-text-primary text-[12px] font-bold transition-colors cursor-pointer whitespace-nowrap"
-            >
-              <span>{llmsPreviewOpen ? 'بستن پیش‌نمایش' : 'پیش‌نمایش Markdown'}</span>
-              {llmsPreviewOpen ? (
-                <ChevronUp className="w-3.5 h-3.5 shrink-0" />
-              ) : (
-                <ChevronDown className="w-3.5 h-3.5 shrink-0" />
-              )}
-            </button>
-          </div>
-        </div>
-
-        {/* Collapsible Unified Markdown Preview */}
-        {llmsPreviewOpen && (
-          <div className="rounded-xl border border-border bg-canvas p-3.5 flex flex-col gap-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
-              <span className="font-mono text-text-secondary truncate" dir="ltr">
-                https://{activeProject.domain}/llms.txt
-              </span>
-              <button
-                type="button"
-                onClick={() => handleCopyText(llmsBundle.content, 'متن فایل llms.txt')}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-border bg-surface hover:border-primary text-text-primary font-bold cursor-pointer whitespace-nowrap"
-              >
-                <Copy className="w-3.5 h-3.5 text-primary" />
-                <span>کپی متن llms.txt</span>
-              </button>
-            </div>
-            <pre
-              dir="auto"
-              className="text-right text-[11.5px] leading-relaxed p-3.5 rounded-lg bg-surface border border-border overflow-x-auto max-h-80 text-text-primary font-mono whitespace-pre-wrap break-words"
-            >
-              {llmsBundle.content}
-            </pre>
-          </div>
-        )}
-      </section>
-      </CollapsibleAdvanced>
-
-      {/* =========================================================
-          SECTION 2 — گام ۶ (#schedule): زمان‌بندی، تأیید و گزارش صف
+          SIMPLE MODE — صف و زمان‌بندی یکپارچه (#schedule)
          ========================================================= */}
       <section
         id="schedule"
@@ -1152,18 +626,16 @@ export default function PublishingPage() {
       >
         <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5 border-b border-border">
           <div>
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-geo-teal-soft text-on-geo-teal-soft text-[11px] font-bold mb-1.5">
-              گام ۶ از ۶
-            </span>
-            <h2 className="font-bold text-[17px] text-text-primary flex items-center gap-2">
-              <CalendarClock className="w-5 h-5 text-primary" />
-              <span>زمان‌بندی، تأیید و گزارش صف انتشار</span>
+            <h2 className="font-bold text-[16.5px] text-text-primary flex items-center gap-2">
+              <CalendarClock className="w-5 h-5 text-primary shrink-0" />
+              <span>صف و زمان‌بندی انتشار</span>
             </h2>
             <p className="text-[12.5px] text-text-secondary mt-0.5">
-              دوره انتشار به وقت تهران، تقویم شمسی و وضعیت تک‌تک مطالب در صف را مدیریت کنید.
+              ریتم انتشار به وقت تهران، تقویم شمسی و وضعیت مطالب آماده در صف را در همین کادر مدیریت
+              کنید.
             </p>
           </div>
-          <label className="inline-flex items-center gap-2 text-[13px] font-bold text-text-primary cursor-pointer">
+          <label className="inline-flex items-center gap-2 text-[12.5px] font-bold text-text-primary cursor-pointer">
             <input
               type="checkbox"
               checked={settings.autoPublishActive}
@@ -1267,6 +739,15 @@ export default function PublishingPage() {
           </div>
         </div>
 
+        {/* Quiet 1-line Prototype Transparency Notice */}
+        <p className="text-[11.5px] text-text-muted flex items-start sm:items-center gap-1.5 px-1">
+          <Info className="w-3.5 h-3.5 text-primary shrink-0 mt-0.5 sm:mt-0" />
+          <span>
+            پیش‌نمایش محلی مرورگر: در این نسخهٔ نمایشی، اجرای صف و زمان‌بندی فقط داخل مرورگر شما
+            شبیه‌سازی می‌شود و ارسال سروری یا زمان‌بند خودکار سرور اجرا نمی‌گردد.
+          </span>
+        </p>
+
         {/* Queue Toolbar & List */}
         <div className="flex flex-col gap-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -1307,10 +788,10 @@ export default function PublishingPage() {
               <button
                 type="button"
                 onClick={handleSimpleConfirmAndPublish}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[12px] font-bold cursor-pointer shadow-xs"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-primary/40 bg-primary-soft text-primary hover:bg-primary hover:text-on-primary text-[12px] font-bold cursor-pointer transition-colors"
               >
                 <Send className="w-3.5 h-3.5" />
-                <span>اجرای صف انتشار</span>
+                <span>اجرای فوری صف</span>
               </button>
             </div>
           </div>
@@ -1344,7 +825,9 @@ export default function PublishingPage() {
                 >
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h4 className="font-bold text-[14px] text-text-primary">{item.title}</h4>
+                      <h4 className="font-bold text-[14px] text-text-primary leading-snug">
+                        {item.title}
+                      </h4>
                       <span
                         className={`text-[11px] font-bold ${
                           item.status === 'published'
@@ -1437,133 +920,711 @@ export default function PublishingPage() {
       </section>
 
       {/* =========================================================
-          SECTION 3 — مدیریت مطالب منتشرشده روی سایت (Update / Delete)
+          COLLAPSIBLE ADVANCED: 10 Channels (#channels), WP/API, Draft Mode,
+          Full llms.txt Manager (#llms-manager), Published Items (#published-manager)
          ========================================================= */}
-      <section
-        id="published-manager"
-        className="scroll-mt-20 bg-surface border border-border rounded-2xl p-4 sm:p-6 card-elevated flex flex-col gap-4"
+      <CollapsibleAdvanced
+        title="تنظیمات پیشرفته (اتصال ۱۰ کانال، وردپرس/API، حالت پیش‌نویس، متن llms.txt و مطالب منتشرشده)"
+        subtitle="اتصال مستقیم وردپرس و ووکامرس، درگاه اختصاصی (رابط برنامه‌نویسی API)، پیام‌رسان‌ها و مارکت‌پلیس‌های ایرانی، کپی‌پک دستی و ویرایش کامل llms.txt"
+        badgeText="تنظیم دستی (اختیاری)"
+        open={advancedOpen}
+        onToggle={setAdvancedOpen}
       >
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 border-b border-border">
-          <div className="min-w-0">
-            <h2 className="font-bold text-[16.5px] text-text-primary flex items-center gap-2">
-              <FileCheck2 className="w-5 h-5 text-primary shrink-0" />
-              <span>مدیریت مطالب منتشرشده روی سایت</span>
-            </h2>
-            <p className="text-[12.5px] text-text-secondary mt-0.5">
-              وضعیت مطالب ارسال‌شده را بین پیش‌نویس (Draft) و انتشار عمومی (Publish) تغییر دهید،
-              عنوان یا لینک را به‌روزرسانی مجدد کنید یا حذف نمایید.
-            </p>
+        <section
+          id="channels"
+          className="scroll-mt-20 bg-canvas border border-border rounded-2xl p-4 sm:p-5 flex flex-col gap-5"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 border-b border-border">
+            <div>
+              <h2 className="font-bold text-[16px] text-text-primary">
+                محل انتشار و اتصال کانال‌ها (گام ۵)
+              </h2>
+              <p className="text-[12.5px] text-text-secondary mt-0.5">
+                اتصال مستقیم وردپرس و ووکامرس، رابط برنامه‌نویسی اختصاصی (API) یا دانلود بسته فشرده
+                دستی (ZIP)
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={scrollToSchedule}
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-border bg-surface hover:border-primary text-[12px] font-bold text-text-primary cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <CalendarClock className="w-4 h-4 text-primary" />
+              <span>بازگشت به صف و زمان‌بندی</span>
+            </button>
           </div>
-          <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold tabular-nums shrink-0">
-            <span className="px-2.5 py-1 rounded-lg bg-primary-soft text-primary border border-primary/30">
-              منتشرشده عمومی: {formatNumber(publishedBreakdown.live)}
-            </span>
-            <span className="px-2.5 py-1 rounded-lg bg-warning-soft text-on-warning-soft border border-warning/30">
-              پیش‌نویس: {formatNumber(publishedBreakdown.drafts)}
-            </span>
+
+          {/* 3 Delivery Method Cards */}
+          <div
+            className="grid grid-cols-1 md:grid-cols-3 gap-3"
+            role="tablist"
+            aria-label="روش تحویل محتوا"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={deliveryTab === 'wordpress'}
+              onClick={() => setDeliveryTab('wordpress')}
+              className={`p-4 rounded-xl border text-right flex items-center gap-3 transition-colors cursor-pointer ${
+                deliveryTab === 'wordpress'
+                  ? 'bg-primary-soft border-primary'
+                  : 'bg-canvas border-border hover:border-border-strong'
+              }`}
+            >
+              <span className="w-10 h-10 rounded-xl bg-surface border border-border flex items-center justify-center shrink-0">
+                <Globe className="w-5 h-5 text-primary" />
+              </span>
+              <div className="min-w-0">
+                <p className="font-bold text-[14px] text-text-primary">وردپرس و ووکامرس</p>
+                <p className="text-[11px] text-text-secondary mt-0.5">
+                  ارسال مستقیم با رمز عبور اپلیکیشن
+                </p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={deliveryTab === 'custom-api'}
+              onClick={() => setDeliveryTab('custom-api')}
+              className={`p-4 rounded-xl border text-right flex items-center gap-3 transition-colors cursor-pointer ${
+                deliveryTab === 'custom-api'
+                  ? 'bg-geo-teal-soft border-geo-teal'
+                  : 'bg-canvas border-border hover:border-border-strong'
+              }`}
+            >
+              <span className="w-10 h-10 rounded-xl bg-surface border border-border flex items-center justify-center shrink-0">
+                <Code2 className="w-5 h-5 text-geo-teal" />
+              </span>
+              <div className="min-w-0">
+                <p className="font-bold text-[14px] text-text-primary">درگاه اختصاصی (API)</p>
+                <p className="text-[11px] text-text-secondary mt-0.5">
+                  ارسال بسته ساخت‌یافته (JSON) به سایت اختصاصی
+                </p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={deliveryTab === 'manual-download'}
+              onClick={() => setDeliveryTab('manual-download')}
+              className={`p-4 rounded-xl border text-right flex items-center gap-3 transition-colors cursor-pointer ${
+                deliveryTab === 'manual-download'
+                  ? 'bg-primary-soft border-primary'
+                  : 'bg-canvas border-border hover:border-border-strong'
+              }`}
+            >
+              <span className="w-10 h-10 rounded-xl bg-surface border border-border flex items-center justify-center shrink-0">
+                <FolderDown className="w-5 h-5 text-primary" />
+              </span>
+              <div className="min-w-0">
+                <p className="font-bold text-[14px] text-text-primary">دانلود بسته انتشار دستی (ZIP)</p>
+                <p className="text-[11px] text-text-secondary mt-0.5">
+                  نقشه SVG/PNG، فایل راهنمای llms.txt، مقالات و تصاویر
+                </p>
+              </div>
+            </button>
           </div>
-        </div>
 
-        {publishedSiteItems.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-border-strong bg-canvas p-7 text-center text-[13px] text-text-secondary">
-            هنوز مطلبی به سایت ارسال نشده است. پس از اجرای صف انتشار یا انتشار فوری از استودیو، مطالب
-            اینجا قابل ویرایش، تغییر وضعیت و حذف خواهند بود.
-          </div>
-        ) : (
-          <div className="flex flex-col gap-2.5">
-            {publishedSiteItems.map((item) => {
-              const isDraft = item.siteStatus === 'draft';
-              return (
-                <div
-                  key={item.id}
-                  className="p-3.5 sm:p-4 rounded-xl bg-canvas border border-border flex flex-col lg:flex-row lg:items-center justify-between gap-3"
-                >
-                  <div className="min-w-0 flex flex-col gap-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="font-bold text-[14px] text-text-primary leading-snug">
-                        {item.title}
-                      </h3>
-                      <span
-                        className={`px-2 py-0.5 rounded-md border text-[11px] font-bold whitespace-nowrap ${
-                          isDraft
-                            ? 'bg-warning-soft text-on-warning-soft border-warning/30'
-                            : 'bg-primary-soft text-primary border-primary/30'
-                        }`}
-                      >
-                        {isDraft ? 'پیش‌نویس روی سایت (Draft)' : 'منتشرشده عمومی (Publish)'}
-                      </span>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-text-secondary tabular-nums">
-                      <span>{item.platform}</span>
-                      <span>
-                        آخرین به‌روزرسانی:{' '}
-                        <strong className="text-text-primary">
-                          {item.lastUpdatedOnSiteText ||
-                            `${formatJalaliDisplay(item.scheduledDateJalali)} · ${toPersianDigits(item.scheduledTime)}`}
-                        </strong>
-                      </span>
-                    </div>
-
-                    {item.targetUrl && (
-                      <p
-                        className="text-[11.5px] text-primary font-mono truncate flex items-center gap-1 max-w-full"
-                        dir="ltr"
-                      >
-                        <ExternalLink className="w-3 h-3 shrink-0" />
-                        <span className="truncate">{item.targetUrl}</span>
-                      </p>
-                    )}
-
-                    {item.note && (
-                      <p className="text-[11.5px] text-text-secondary">
-                        یادداشت: {item.note}
-                      </p>
-                    )}
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => openEditPublished(item)}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-primary/40 bg-primary-soft text-primary hover:bg-primary hover:text-on-primary text-[12px] font-bold transition-colors cursor-pointer whitespace-nowrap"
-                    >
-                      <RefreshCw className="w-3.5 h-3.5 shrink-0" />
-                      <span>به‌روزرسانی / ویرایش</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setDeletingQueue(item)}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border bg-surface text-error hover:bg-error-soft hover:border-error/30 text-[12px] font-bold transition-colors cursor-pointer whitespace-nowrap"
-                    >
-                      <Trash2 className="w-3.5 h-3.5 shrink-0" />
-                      <span>حذف</span>
-                    </button>
-                  </div>
+          {/* Active Delivery Panel */}
+          {deliveryTab === 'wordpress' && wpChannel && (
+            <div className="rounded-xl bg-surface border border-border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="font-bold text-[14px] text-text-primary">اتصال مستقیم وردپرس و ووکامرس</p>
+                  <span
+                    className={`px-2 py-0.5 rounded-md border text-[11px] font-bold ${
+                      getChannelStatusMeta(resolveChannelStatus(wpChannel)).badgeClass
+                    }`}
+                  >
+                    {getChannelStatusMeta(resolveChannelStatus(wpChannel)).label}
+                  </span>
                 </div>
-              );
-            })}
-          </div>
-        )}
+                <p className="text-[12px] text-text-secondary mt-1 break-all" dir="ltr">
+                  {wpChannel.config?.siteUrl || 'نشانی سایت هنوز ثبت نشده است (/wp-json/wp/v2)'}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setActiveChannelModal(wpChannel)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[12px] font-bold cursor-pointer"
+                >
+                  <Settings2 className="w-3.5 h-3.5" />
+                  <span>تنظیمات اتصال وردپرس</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleTestPublish}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-geo-teal bg-geo-teal-soft text-on-geo-teal-soft hover:bg-geo-teal hover:text-on-geo-teal text-[12px] font-bold transition-colors cursor-pointer"
+                >
+                  <Play className="w-3.5 h-3.5" />
+                  <span>انتشار تستی</span>
+                </button>
+              </div>
+            </div>
+          )}
 
-        {/* Bottom Prev / Next Bar */}
-        <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-border">
-          <Link
-            href="/studio"
-            className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl border border-border bg-canvas hover:bg-surface-subtle text-[13px] font-bold text-text-primary"
-          >
-            <ArrowRight className="w-4 h-4" />
-            <span>گام قبلی (استودیوی محتوا)</span>
-          </Link>
-          <Link
-            href="/dashboard"
-            className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[13px] font-bold shadow-sm"
-          >
-            <LayoutDashboard className="w-4 h-4" />
-            <span>پایان و بازگشت به داشبورد</span>
-          </Link>
-        </div>
-      </section>
+          {deliveryTab === 'custom-api' && apiChannel && (
+            <div className="rounded-xl bg-surface border border-border p-4 flex flex-col gap-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="font-bold text-[14px] text-text-primary">درگاه اتصال اختصاصی (API)</p>
+                    <span
+                      className={`px-2 py-0.5 rounded-md border text-[11px] font-bold ${
+                        getChannelStatusMeta(resolveChannelStatus(apiChannel)).badgeClass
+                      }`}
+                    >
+                      {getChannelStatusMeta(resolveChannelStatus(apiChannel)).label}
+                    </span>
+                  </div>
+                  <p className="text-[12px] text-text-secondary mt-1 break-all" dir="ltr">
+                    {apiChannel.config?.endpointUrl || 'آدرس وب‌هوک و کلید امنیتی هنوز ثبت نشده است'}
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setActiveChannelModal(apiChannel)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[12px] font-bold cursor-pointer"
+                  >
+                    <Settings2 className="w-3.5 h-3.5" />
+                    <span>تنظیمات اتصال API</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDownloadOpenApiSpec}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-geo-teal text-on-geo-teal text-[12px] font-bold cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>دانلود JSON استاندارد</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleCopyText(samplePayload, 'نمونه JSON')}
+                    className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl border border-border bg-canvas text-[12px] font-bold text-text-secondary hover:text-primary cursor-pointer"
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                    <span>کپی</span>
+                  </button>
+                  {apiService && (
+                    <button
+                      type="button"
+                      onClick={() => setQuoteOpen(true)}
+                      className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-primary-soft text-primary text-[12px] font-bold cursor-pointer"
+                    >
+                      <ClipboardCheck className="w-3.5 h-3.5" />
+                      <span>سفارش پیاده‌سازی اتصال</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+              <pre
+                dir="ltr"
+                className="text-left text-[11px] leading-relaxed p-3 rounded-lg bg-canvas border border-border overflow-x-auto text-text-primary font-mono"
+              >
+                {samplePayload}
+              </pre>
+            </div>
+          )}
+
+          {deliveryTab === 'manual-download' && (
+            <div className="rounded-xl bg-surface border border-primary/30 p-4 sm:p-5 flex flex-col gap-3.5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex flex-col gap-1">
+                  <p className="font-bold text-[15px] text-text-primary flex items-center gap-2">
+                    <PackageCheck className="w-5 h-5 text-primary shrink-0" />
+                    <span>بسته کامل خوشه‌بندی‌شده برای انتشار دستی (ZIP)</span>
+                  </p>
+                  <p className="text-[12px] text-text-secondary tabular-nums leading-relaxed">
+                    شامل {formatNumber(state.folders.length)} پوشه پیلار و{' '}
+                    {formatNumber(totalClusterArticles)} مقاله، نقشه درختی{' '}
+                    <code className="font-mono text-text-primary">SVG + PNG</code>، فایل راهنمای{' '}
+                    <code className="font-mono text-text-primary">llms.txt</code>، نقشه لینک داخلی
+                    (JSON)، جدول اکسل متادیتا (CSV)، تصاویر کاور و راهنمای فارسی{' '}
+                    <code className="font-mono text-text-primary">README.fa.md</code>.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={downloadingZip}
+                  onClick={() => void handleDownloadManualZip()}
+                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[12.5px] font-bold cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-60"
+                >
+                  {downloadingZip ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Download className="w-4 h-4" />
+                  )}
+                  <span>دانلود کامل بسته انتشار دستی (ZIP)</span>
+                </button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11.5px] text-text-secondary">
+                <div className="rounded-lg bg-canvas border border-border px-3 py-2 font-mono" dir="ltr">
+                  00-map/topic-tree.svg &amp; .png
+                </div>
+                <div className="rounded-lg bg-canvas border border-border px-3 py-2 font-mono" dir="ltr">
+                  00-seo/llms.txt + links + csv
+                </div>
+                <div className="rounded-lg bg-canvas border border-border px-3 py-2 font-mono" dir="ltr">
+                  clusters/[pillar]/pillar.md + images/
+                </div>
+              </div>
+            </div>
+          )}
+
+          {testResult && (
+            <div className="rounded-xl bg-primary-soft border border-primary/30 p-3.5 flex items-start gap-2.5 text-[12.5px] text-on-primary-soft font-medium">
+              <CheckCircle2 className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+              <span>{testResult}</span>
+            </div>
+          )}
+
+          {/* Site Delivery Mode: Draft vs Direct Publish */}
+          <div className="rounded-xl bg-surface border border-border p-4 flex flex-col gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="font-bold text-[14px] text-text-primary">
+                  وضعیت پیش‌فرض ارسال مطالب به سایت
+                </h3>
+                <p className="text-[12px] text-text-secondary mt-0.5">
+                  مشخص کنید مطالب پس از ارسال از استودیو یا صف زمان‌بندی، پیش‌نویس شوند یا مستقیم منتشر گردند.
+                </p>
+              </div>
+              <span
+                className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold whitespace-nowrap ${
+                  activePublishMode === 'draft'
+                    ? 'bg-warning-soft text-on-warning-soft border-warning/30'
+                    : 'bg-primary-soft text-primary border-primary/30'
+                }`}
+              >
+                حالت فعال: {activePublishMode === 'draft' ? 'پیش‌نویس (Draft)' : 'انتشار مستقیم (Publish)'}
+              </span>
+            </div>
+
+            <div
+              className="grid grid-cols-1 md:grid-cols-2 gap-3"
+              role="radiogroup"
+              aria-label="وضعیت ارسال مطالب به سایت"
+            >
+              <button
+                type="button"
+                role="radio"
+                aria-checked={activePublishMode === 'draft'}
+                onClick={() => handleSelectPublishMode('draft')}
+                className={`p-3.5 rounded-xl border text-right flex items-start gap-3 transition-colors cursor-pointer ${
+                  activePublishMode === 'draft'
+                    ? 'bg-primary-soft border-primary'
+                    : 'bg-canvas border-border hover:border-border-strong'
+                }`}
+              >
+                <span
+                  className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 mt-0.5 ${
+                    activePublishMode === 'draft'
+                      ? 'bg-primary text-on-primary border-primary'
+                      : 'bg-surface text-text-secondary border-border'
+                  }`}
+                >
+                  <FilePenLine className="w-4.5 h-4.5" />
+                </span>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <p className="font-bold text-[13.5px] text-text-primary">
+                      ذخیره به‌عنوان پیش‌نویس (Draft)
+                    </p>
+                    <span className="px-2 py-0.5 rounded-md bg-surface border border-border text-[10px] font-bold text-text-secondary">
+                      پیشنهادی برای بازبینی
+                    </span>
+                  </div>
+                  <p className="text-[11.5px] text-text-secondary mt-1 leading-relaxed">
+                    مطالب روی وردپرس یا سایت به‌صورت پیش‌نویس ذخیره می‌شوند تا پیش از نمایش عمومی بررسی و تأیید شوند.
+                  </p>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                role="radio"
+                aria-checked={activePublishMode === 'publish'}
+                onClick={() => handleSelectPublishMode('publish')}
+                className={`p-3.5 rounded-xl border text-right flex items-start gap-3 transition-colors cursor-pointer ${
+                  activePublishMode === 'publish'
+                    ? 'bg-primary-soft border-primary'
+                    : 'bg-canvas border-border hover:border-border-strong'
+                }`}
+              >
+                <span
+                  className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 mt-0.5 ${
+                    activePublishMode === 'publish'
+                      ? 'bg-primary text-on-primary border-primary'
+                      : 'bg-surface text-text-secondary border-border'
+                  }`}
+                >
+                  <FileCheck2 className="w-4.5 h-4.5" />
+                </span>
+                <div className="min-w-0">
+                  <p className="font-bold text-[13.5px] text-text-primary">
+                    انتشار مستقیم (Publish)
+                  </p>
+                  <p className="text-[11.5px] text-text-secondary mt-1 leading-relaxed">
+                    مطالب بلافاصله پس از ارسال به‌صورت عمومی در سایت منتشر و برای خزش گوگل و هوش مصنوعی آماده می‌شوند.
+                  </p>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          {/* Authentic 10-Channel Connection Cards (Truthful 3-State Badges) */}
+          <div className="flex flex-col gap-3 pt-4 border-t border-border">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="font-bold text-[15px] text-text-primary">
+                  اتصال واقعی ۱۰ کانال انتشار (وب، پیام‌رسان‌ها و مارکت‌پلیس‌ها)
+                </h3>
+                <p className="text-[12px] text-text-secondary mt-0.5">
+                  هیچ کانالی بدون ثبت کلید یا پیکربندی واقعی وضعیت «متصل» نمی‌گیرد. برای هر کانال روی
+                  «تنظیمات اتصال» کلیک کنید.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold tabular-nums">
+                <span className="px-2.5 py-1 rounded-lg bg-primary-tint text-on-primary-soft border border-primary/30">
+                  متصل: {formatNumber(channelSummary.connected)}
+                </span>
+                <span className="px-2.5 py-1 rounded-lg bg-geo-teal-soft text-on-geo-teal-soft border border-geo-teal/30">
+                  بسته آماده کپی: {formatNumber(channelSummary.copyPack)}
+                </span>
+                <span className="px-2.5 py-1 rounded-lg bg-surface-subtle text-text-secondary border border-border">
+                  تنظیم‌نشده: {formatNumber(channelSummary.unconfigured)}
+                </span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {settings.channels.map((ch) => {
+                const status = resolveChannelStatus(ch);
+                const meta = getChannelStatusMeta(status);
+                const spec = CHANNEL_SPECS[ch.id];
+                return (
+                  <div
+                    key={ch.id}
+                    className={`p-4 rounded-xl border flex flex-col justify-between gap-3 transition-colors ${meta.cardClass}`}
+                  >
+                    <div className="flex flex-col gap-1.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="font-bold text-[13.5px] text-text-primary leading-snug">
+                          {spec.title}
+                        </p>
+                        <span
+                          className={`px-2 py-0.5 rounded-md border text-[10.5px] font-bold whitespace-nowrap shrink-0 ${meta.badgeClass}`}
+                        >
+                          {meta.label}
+                        </span>
+                      </div>
+                      <p className="text-[11.5px] text-text-secondary leading-relaxed line-clamp-2">
+                        {ch.note}
+                      </p>
+                      <p className="text-[11px] text-text-muted break-all" dir="ltr">
+                        {status === 'unconfigured' ? 'کلید یا مقصد ثبت نشده' : ch.handle}
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setActiveChannelModal(ch)}
+                      className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-border bg-surface hover:border-primary hover:text-primary text-text-primary text-[12px] font-bold transition-colors cursor-pointer"
+                    >
+                      <Settings2 className="w-3.5 h-3.5 shrink-0" />
+                      <span>تنظیمات اتصال</span>
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        {/* =========================================================
+            UNIFIED SITE-WIDE llms.txt MANAGER & AUTO-SYNC
+           ========================================================= */}
+        <section
+          id="llms-manager"
+          className="scroll-mt-20 bg-surface border border-border rounded-2xl p-4 sm:p-6 flex flex-col gap-4"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 border-b border-border">
+            <div className="flex items-start gap-2.5 min-w-0">
+              <span className="w-9 h-9 rounded-xl bg-primary-soft text-primary flex items-center justify-center shrink-0 mt-0.5">
+                <Bot className="w-4.5 h-4.5" />
+              </span>
+              <div className="min-w-0">
+                <h2 className="font-bold text-[16px] text-text-primary">
+                  مدیریت واحد فایل راهنمای هوش مصنوعی (<span dir="ltr">llms.txt</span>)
+                </h2>
+                <p className="text-[12px] text-text-secondary mt-0.5 leading-relaxed">
+                  تمام پیلارها و مقاله‌های تیک‌خورده به‌صورت خودکار با فرمت استاندارد Markdown تجمیع و
+                  در بسته فشرده (ZIP) و ارسال مستقیم به سایت به‌روزرسانی می‌شوند.
+                </p>
+              </div>
+            </div>
+
+            <Link
+              href="/studio"
+              className="text-[12px] font-bold text-primary hover:underline whitespace-nowrap shrink-0"
+            >
+              ویرایش صفحات درج‌شده در استودیو ←
+            </Link>
+          </div>
+
+          {/* Compact Status Strip (Unified 3-State) */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div className="rounded-xl bg-canvas border border-border px-3.5 py-3 flex flex-col gap-1">
+              <span className="text-[11px] text-text-secondary">تعداد صفحات درج‌شده</span>
+              <p className="font-bold text-[15px] text-text-primary tabular-nums">
+                {formatNumber(llmsBundle.includedCount)} از {formatNumber(llmsBundle.totalCount)} صفحه
+              </p>
+            </div>
+
+            <div className="rounded-xl bg-canvas border border-border px-3.5 py-3 flex flex-col gap-1">
+              <span className="text-[11px] text-text-secondary">زمان آخرین تغییر</span>
+              <p className="font-bold text-[13px] text-text-primary tabular-nums leading-snug">
+                {settings.llmsLastUpdatedText || 'همین لحظه'}
+              </p>
+            </div>
+
+            <div className="rounded-xl bg-canvas border border-border px-3.5 py-3 flex flex-col gap-1">
+              <span className="text-[11px] text-text-secondary">وضعیت همگام‌سازی</span>
+              {llmsUnified.state === 'synced' ? (
+                <p className="inline-flex items-center gap-1.5 font-bold text-[13px] text-primary">
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                  <span>{llmsUnified.label}</span>
+                </p>
+              ) : llmsUnified.state === 'pending' ? (
+                <p className="inline-flex items-center gap-1.5 font-bold text-[13px] text-on-warning-soft">
+                  <Clock3 className="w-4 h-4 text-warning shrink-0" />
+                  <span>{llmsUnified.label}</span>
+                </p>
+              ) : (
+                <p className="inline-flex items-center gap-1.5 font-bold text-[13px] text-geo-teal">
+                  <FolderDown className="w-4 h-4 shrink-0" />
+                  <span>{llmsUnified.label}</span>
+                </p>
+              )}
+            </div>
+          </div>
+
+          {/* Auto-Push Switch + Immediate Actions */}
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pt-1">
+            <label className="inline-flex items-center gap-3 cursor-pointer text-[12.5px] font-bold text-text-primary">
+              <button
+                type="button"
+                role="switch"
+                aria-checked={settings.llmsAutoPush}
+                aria-label="ارسال خودکار فایل llms.txt به سایت"
+                onClick={() => toggleLlmsAutoPush(!settings.llmsAutoPush)}
+                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+                  settings.llmsAutoPush ? 'bg-primary' : 'bg-border-strong'
+                }`}
+              >
+                <span
+                  className={`inline-block h-4.5 w-4.5 rounded-full bg-white shadow-xs transition-transform ${
+                    settings.llmsAutoPush ? '-translate-x-5.5' : '-translate-x-1'
+                  }`}
+                />
+              </button>
+              <span>ارسال خودکار (Push) به سایت پس از هر تولید یا تغییر محتوا</span>
+            </label>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={handlePushLlmsNow}
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[12px] font-bold transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <UploadCloud className="w-4 h-4 shrink-0" />
+                <span>ارسال فوری llms.txt به سایت</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleDownloadLlms}
+                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-border bg-canvas hover:border-primary text-text-primary text-[12px] font-bold transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <Download className="w-3.5 h-3.5 text-primary shrink-0" />
+                <span>دانلود فایل llms.txt</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setLlmsPreviewOpen((prev) => !prev)}
+                aria-expanded={llmsPreviewOpen}
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-border bg-surface hover:bg-surface-subtle text-text-secondary hover:text-text-primary text-[12px] font-bold transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <span>{llmsPreviewOpen ? 'بستن پیش‌نمایش' : 'پیش‌نمایش Markdown'}</span>
+                {llmsPreviewOpen ? (
+                  <ChevronUp className="w-3.5 h-3.5 shrink-0" />
+                ) : (
+                  <ChevronDown className="w-3.5 h-3.5 shrink-0" />
+                )}
+              </button>
+            </div>
+          </div>
+
+          {/* Collapsible Unified Markdown Preview */}
+          {llmsPreviewOpen && (
+            <div className="rounded-xl border border-border bg-canvas p-3.5 flex flex-col gap-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
+                <span className="font-mono text-text-secondary break-all" dir="ltr">
+                  https://{activeProject.domain}/llms.txt
+                </span>
+                <button
+                  type="button"
+                  onClick={() => handleCopyText(llmsBundle.content, 'متن فایل llms.txt')}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-border bg-surface hover:border-primary text-text-primary font-bold cursor-pointer whitespace-nowrap"
+                >
+                  <Copy className="w-3.5 h-3.5 text-primary" />
+                  <span>کپی متن llms.txt</span>
+                </button>
+              </div>
+              <pre
+                dir="auto"
+                className="text-right text-[11.5px] leading-relaxed p-3.5 rounded-lg bg-surface border border-border overflow-x-auto max-h-80 text-text-primary font-mono whitespace-pre-wrap break-words"
+              >
+                {llmsBundle.content}
+              </pre>
+            </div>
+          )}
+        </section>
+
+        {/* =========================================================
+            مدیریت مطالب منتشرشده روی سایت (#published-manager)
+           ========================================================= */}
+        <section
+          id="published-manager"
+          className="scroll-mt-20 bg-surface border border-border rounded-2xl p-4 sm:p-6 flex flex-col gap-4"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 border-b border-border">
+            <div className="min-w-0">
+              <h2 className="font-bold text-[16px] text-text-primary flex items-center gap-2">
+                <FileCheck2 className="w-5 h-5 text-primary shrink-0" />
+                <span>مدیریت مطالب منتشرشده روی سایت</span>
+              </h2>
+              <p className="text-[12.5px] text-text-secondary mt-0.5">
+                وضعیت مطالب ارسال‌شده را بین پیش‌نویس (Draft) و انتشار عمومی (Publish) تغییر دهید،
+                عنوان یا لینک را به‌روزرسانی مجدد کنید یا حذف نمایید.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold tabular-nums shrink-0">
+              <span className="px-2.5 py-1 rounded-lg bg-primary-soft text-primary border border-primary/30">
+                منتشرشده عمومی: {formatNumber(publishedBreakdown.live)}
+              </span>
+              <span className="px-2.5 py-1 rounded-lg bg-warning-soft text-on-warning-soft border border-warning/30">
+                پیش‌نویس: {formatNumber(publishedBreakdown.drafts)}
+              </span>
+            </div>
+          </div>
+
+          {publishedSiteItems.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-border-strong bg-canvas p-7 text-center text-[13px] text-text-secondary">
+              هنوز مطلبی به سایت ارسال نشده است. پس از اجرای صف انتشار یا انتشار فوری از استودیو، مطالب
+              اینجا قابل ویرایش، تغییر وضعیت و حذف خواهند بود.
+            </div>
+          ) : (
+            <div className="flex flex-col gap-2.5">
+              {publishedSiteItems.map((item) => {
+                const isDraft = item.siteStatus === 'draft';
+                return (
+                  <div
+                    key={item.id}
+                    className="p-3.5 sm:p-4 rounded-xl bg-canvas border border-border flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0 flex flex-col gap-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="font-bold text-[14px] text-text-primary leading-snug">
+                          {item.title}
+                        </h3>
+                        <span
+                          className={`px-2 py-0.5 rounded-md border text-[11px] font-bold whitespace-nowrap ${
+                            isDraft
+                              ? 'bg-warning-soft text-on-warning-soft border-warning/30'
+                              : 'bg-primary-soft text-primary border-primary/30'
+                          }`}
+                        >
+                          {isDraft ? 'پیش‌نویس روی سایت (Draft)' : 'منتشرشده عمومی (Publish)'}
+                        </span>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-text-secondary tabular-nums">
+                        <span>{item.platform}</span>
+                        <span>
+                          آخرین به‌روزرسانی:{' '}
+                          <strong className="text-text-primary">
+                            {item.lastUpdatedOnSiteText ||
+                              `${formatJalaliDisplay(item.scheduledDateJalali)} · ${toPersianDigits(item.scheduledTime)}`}
+                          </strong>
+                        </span>
+                      </div>
+
+                      {item.targetUrl && (
+                        <p
+                          className="text-[11.5px] text-primary font-mono break-all flex items-center gap-1 max-w-full"
+                          dir="ltr"
+                        >
+                          <ExternalLink className="w-3 h-3 shrink-0" />
+                          <span>{item.targetUrl}</span>
+                        </p>
+                      )}
+
+                      {item.note && (
+                        <p className="text-[11.5px] text-text-secondary">
+                          یادداشت: {item.note}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => openEditPublished(item)}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-primary/40 bg-primary-soft text-primary hover:bg-primary hover:text-on-primary text-[12px] font-bold transition-colors cursor-pointer whitespace-nowrap"
+                      >
+                        <RefreshCw className="w-3.5 h-3.5 shrink-0" />
+                        <span>به‌روزرسانی / ویرایش</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeletingQueue(item)}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border bg-surface text-error hover:bg-error-soft hover:border-error/30 text-[12px] font-bold transition-colors cursor-pointer whitespace-nowrap"
+                      >
+                        <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                        <span>حذف</span>
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      </CollapsibleAdvanced>
+
+      {/* Bottom Prev / Next Bar */}
+      <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3 pt-2">
+        <Link
+          href="/studio"
+          className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl border border-border bg-surface hover:bg-surface-subtle text-[13px] font-bold text-text-primary"
+        >
+          <ArrowRight className="w-4 h-4" />
+          <span>گام قبلی (استودیوی محتوا)</span>
+        </Link>
+        <Link
+          href="/dashboard"
+          className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl border border-primary/35 bg-primary-soft text-primary hover:bg-primary hover:text-on-primary text-[13px] font-bold transition-colors"
+        >
+          <LayoutDashboard className="w-4 h-4" />
+          <span>پایان و بازگشت به داشبورد</span>
+        </Link>
+      </div>
 
       {/* Authentic Per-Channel Config Modal */}
       <ChannelConfigModal

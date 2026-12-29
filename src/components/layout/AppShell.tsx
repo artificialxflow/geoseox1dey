@@ -34,6 +34,7 @@ import type { ProjectId, ProjectInfo } from '@/types';
 import { toPersianDigits } from '@/utils/format';
 import { SafeImage } from '@/components/shared/SafeImage';
 import { PWAInstallButton } from '@/components/pwa/PWAInstallButton';
+import { PersistentSixStepStepper } from '@/components/layout/PersistentSixStepStepper';
 import { dispatchOpenAssistant } from '@/utils/ragEngine';
 
 interface NavGroup {
@@ -63,10 +64,15 @@ const NAV_GROUPS: NavGroup[] = [
       { href: '/keywords', label: 'کلیدواژه و سرچ کنسول', stepLabel: 'گام ۲', icon: SearchCheck },
       { href: '/clusters', label: 'درخت موضوعی و پرامپت‌ها', stepLabel: 'گام ۳', icon: FolderTree },
       { href: '/studio', label: 'استودیوی تولید محتوا', stepLabel: 'گام ۴', icon: FileEdit },
-      { href: '/publishing', label: 'محل انتشار و اتصال کانال‌ها', stepLabel: 'گام ۵', icon: Send },
+      {
+        href: '/publishing#channels',
+        label: 'اتصال کانال‌ها و llms.txt',
+        stepLabel: 'گام ۵',
+        icon: Send,
+      },
       {
         href: '/publishing#schedule',
-        label: 'زمان‌بندی، تأیید و گزارش صف',
+        label: 'زمان‌بندی و انتشار',
         stepLabel: 'گام ۶',
         icon: CalendarClock,
       },
@@ -392,11 +398,12 @@ export function AppShell({
                         const [baseHref, hashPart] = item.href.split('#');
                         const itemHash = hashPart ? `#${hashPart}` : '';
                         const active = itemHash
-                          ? pathname === baseHref && currentHash === itemHash
-                          : baseHref === '/publishing'
-                            ? pathname === '/publishing' && currentHash !== '#schedule'
-                            : pathname === baseHref ||
-                              (baseHref !== '/' && pathname.startsWith(`${baseHref}/`));
+                          ? pathname === baseHref &&
+                            (currentHash === itemHash ||
+                              (itemHash === '#channels' &&
+                                currentHash !== '#schedule'))
+                          : pathname === baseHref ||
+                            (baseHref !== '/' && pathname.startsWith(`${baseHref}/`));
                         const showStudioBgBadge =
                           baseHref === '/studio' && backgroundGenJob.running;
 
@@ -411,8 +418,11 @@ export function AppShell({
                                 if (itemHash) {
                                   window.history.replaceState(null, '', item.href);
                                   setCurrentHash(itemHash);
-                                  const el = document.getElementById(hashPart);
-                                  el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                                  window.dispatchEvent(new HashChangeEvent('hashchange'));
+                                  window.requestAnimationFrame(() => {
+                                    const el = document.getElementById(hashPart);
+                                    el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                                  });
                                 } else {
                                   window.history.replaceState(null, '', baseHref);
                                   setCurrentHash('');
@@ -693,6 +703,7 @@ export function AppShell({
           {headerAction && (
             <div className="sm:hidden flex flex-wrap items-center gap-2">{headerAction}</div>
           )}
+          <PersistentSixStepStepper />
           {children}
         </motion.main>
       </div>

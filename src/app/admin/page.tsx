@@ -5,7 +5,6 @@ import Link from 'next/link';
 import {
   Search,
   Trash2,
-  ShieldAlert,
   ArrowRight,
   ShoppingBag,
   Users,
@@ -199,37 +198,129 @@ export default function AdminPage() {
 
   if (!isAdmin) {
     return (
-      <AppShell title="پنل مدیریت مرکزی" mobileTitle="مدیریت" subtitle="دسترسی محدود به مدیر کل سیستم">
-        <section className="max-w-xl mx-auto w-full my-8 bg-surface border border-border rounded-3xl p-6 sm:p-8 card-elevated-lg flex flex-col items-center text-center gap-4">
-          <span className="w-14 h-14 rounded-2xl bg-error-soft text-error flex items-center justify-center">
-            <ShieldAlert className="w-7 h-7" />
-          </span>
-          <div className="flex flex-col gap-1.5">
-            <h2 className="font-bold text-[20px] text-text-primary">
-              دسترسی به پنل مدیریت مجاز نیست
-            </h2>
-            <p className="text-[14px] text-text-secondary leading-relaxed">
-              {state.authUser
-                ? `شما با حساب «${state.authUser.fullName}» (نقش کاربر عادی) وارد شده‌اید. فقط حساب دارای نقش مدیر کل مجاز به مشاهده و مدیریت این بخش است.`
-                : 'برای ورود به پنل مدیریت سفارش‌ها، CRM، وبلاگ و تنظیمات هوش مصنوعی، ابتدا باید با حساب مدیر کل وارد شوید.'}
-            </p>
+      <AppShell
+        title="پیگیری سفارش‌های من"
+        mobileTitle="سفارش‌های من"
+        subtitle="وضعیت سفارش‌ها و استعلام‌های ثبت‌شدهٔ خود را پیگیری کنید یا برای تست بخش مدیریت وارد حالت دمو مدیر شوید."
+      >
+        {/* Top Action Card: Demo Admin Switch + Quick Links */}
+        <section className="bg-surface border border-border rounded-2xl p-5 sm:p-6 card-elevated flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex items-start gap-3 min-w-0">
+            <span className="w-11 h-11 rounded-2xl bg-primary-soft text-primary flex items-center justify-center shrink-0">
+              <ShoppingBag className="w-5 h-5" />
+            </span>
+            <div className="min-w-0 flex flex-col gap-1">
+              <h2 className="font-bold text-[16.5px] text-text-primary leading-snug">
+                پیگیری وضعیت سفارش‌ها و استعلام‌های من
+              </h2>
+              <p className="text-[12.5px] text-text-secondary leading-relaxed">
+                {state.authUser
+                  ? `شما با حساب «${state.authUser.fullName}» وارد شده‌اید. در این بخش می‌توانید وضعیت سفارش‌ها و پاسخ کارشناسان را ببینید یا برای بررسی پنل مدیریت کامل، وارد حالت دمو مدیر شوید.`
+                  : 'وضعیت تمام سفارش‌ها و استعلام‌های ثبت‌شده در این مرورگر را اینجا ببینید. برای مشاهدهٔ پنل مدیریت کامل، می‌توانید با دکمهٔ روبه‌رو وارد دمو مدیر کل شوید.'}
+              </p>
+            </div>
           </div>
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-2 w-full">
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={loginDemo}
-              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[13px] font-bold shadow-sm transition-colors cursor-pointer"
+              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[12.5px] font-bold shadow-xs transition-colors cursor-pointer whitespace-nowrap"
             >
               <span>ورود دمو به‌عنوان مدیر کل</span>
             </button>
             <Link
               href="/dashboard"
-              className="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl border border-border bg-canvas hover:bg-secondary text-[13px] font-medium text-text-primary transition-colors"
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl border border-border bg-canvas hover:border-primary text-[12.5px] font-bold text-text-primary transition-colors whitespace-nowrap"
             >
               <ArrowRight className="w-4 h-4" />
               <span>بازگشت به داشبورد</span>
             </Link>
           </div>
+        </section>
+
+        {/* My Orders List */}
+        <section className="bg-surface border border-border rounded-2xl p-5 sm:p-6 card-elevated flex flex-col gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-border">
+            <h3 className="font-bold text-[15px] text-text-primary flex items-center gap-2">
+              <ClipboardList className="w-4.5 h-4.5 text-primary shrink-0" />
+              <span>فهرست سفارش‌ها و استعلام‌های من ({formatNumber(state.orders.length)})</span>
+            </h3>
+            <Link
+              href="/services"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-primary/35 bg-primary-soft text-primary hover:bg-primary hover:text-on-primary text-[12px] font-bold transition-colors"
+            >
+              <span>ثبت سفارش یا استعلام جدید</span>
+            </Link>
+          </div>
+
+          {state.orders.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-border-strong bg-canvas p-8 text-center flex flex-col items-center gap-3">
+              <p className="text-[13.5px] font-medium text-text-secondary">
+                هنوز هیچ سفارش یا استعلام خدماتی ثبت نکرده‌اید.
+              </p>
+              <Link
+                href="/services"
+                className="px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[12.5px] font-bold transition-colors"
+              >
+                مشاهدهٔ خدمات و ثبت استعلام
+              </Link>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-3">
+              {state.orders.map((ord) => {
+                const meta = ORDER_STATUS_META[ord.status];
+                return (
+                  <div
+                    key={ord.id}
+                    className="p-4 rounded-xl bg-canvas border border-border flex flex-col gap-2.5"
+                  >
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          className="px-2 py-0.5 rounded-md bg-primary-soft text-primary font-bold text-[11.5px] tabular-nums"
+                          dir="ltr"
+                        >
+                          {ord.code}
+                        </span>
+                        <h4 className="font-bold text-[14px] text-text-primary leading-snug">
+                          {ord.serviceName}
+                        </h4>
+                      </div>
+                      <span
+                        className={`text-[12px] font-bold whitespace-nowrap ${meta.cls}`}
+                      >
+                        وضعیت: {meta.label}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-text-secondary tabular-nums">
+                      <span>برند: {ord.brandName}</span>
+                      <span>تاریخ ثبت: {formatJalaliDisplay(ord.createdAtJalali)}</span>
+                      <span>زمان‌بندی: {ord.timeline}</span>
+                      {ord.proposedPriceToman ? (
+                        <strong className="text-on-geo-teal-soft">
+                          قیمت پیشنهادی: {formatToman(ord.proposedPriceToman)}
+                        </strong>
+                      ) : (
+                        <span>
+                          بازهٔ تخمینی: {formatToman(ord.budgetMinToman)} تا{' '}
+                          {formatToman(ord.budgetMaxToman)}
+                        </span>
+                      )}
+                    </div>
+
+                    {ord.customerReplyNote && (
+                      <div className="rounded-lg bg-primary-soft/60 border border-primary/25 px-3 py-2 text-[12px] text-text-primary leading-relaxed">
+                        <span className="font-bold text-primary">پاسخ کارشناس: </span>
+                        {ord.customerReplyNote}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </section>
       </AppShell>
     );
@@ -237,7 +328,7 @@ export default function AdminPage() {
 
   const tabs: Array<{ id: AdminTab; label: string; count?: number; icon: typeof ShoppingBag }> = [
     { id: 'orders', label: 'سفارش‌ها و استعلام‌ها', count: state.orders.length, icon: ShoppingBag },
-    { id: 'crm', label: 'CRM و حسابداری', count: state.customers.length, icon: Users },
+    { id: 'crm', label: 'مشتریان (CRM) و حسابداری', count: state.customers.length, icon: Users },
     { id: 'blog', label: 'مدیریت وبلاگ', count: state.blogPosts.length, icon: BookOpenText },
     { id: 'ai', label: 'تنظیمات هوش مصنوعی', icon: Bot },
   ];
@@ -365,7 +456,7 @@ export default function AdminPage() {
                   className="p-3 rounded-xl bg-canvas border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                 >
                   <div className="min-w-0">
-                    <p className="font-bold text-[13px] text-text-primary truncate">{item.title}</p>
+                    <p className="font-bold text-[13px] text-text-primary leading-snug">{item.title}</p>
                     <p className="text-[11px] text-error mt-0.5">
                       {item.platform} · {item.errorMessage || 'خطای اتصال به درگاه انتشار'}
                     </p>
@@ -388,7 +479,7 @@ export default function AdminPage() {
       {/* Main 4-Tab Workspace */}
       <section className="bg-surface border border-border rounded-2xl p-4 sm:p-6 card-elevated flex flex-col gap-5">
         <div
-          className="flex items-center gap-1.5 overflow-x-auto max-w-full lg:grid lg:grid-cols-4 p-1.5 rounded-2xl bg-canvas border border-border"
+          className="grid grid-cols-2 lg:grid-cols-4 gap-1.5 p-1.5 rounded-2xl bg-canvas border border-border"
           role="tablist"
           aria-label="ماژول‌های پنل مدیریت"
         >
@@ -402,7 +493,7 @@ export default function AdminPage() {
                 role="tab"
                 aria-selected={active}
                 onClick={() => setActiveTab(tab.id)}
-                className={`inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-[12px] font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3.5 py-2.5 rounded-xl text-[11.5px] sm:text-[12px] font-bold leading-snug text-center transition-colors cursor-pointer ${
                   active
                     ? 'bg-primary text-on-primary shadow-sm'
                     : 'text-text-secondary hover:text-text-primary hover:bg-surface'
@@ -412,7 +503,7 @@ export default function AdminPage() {
                 <span>{tab.label}</span>
                 {typeof tab.count === 'number' && (
                   <span
-                    className={`text-[11px] tabular-nums ${
+                    className={`text-[10.5px] sm:text-[11px] tabular-nums shrink-0 ${
                       active ? 'text-white/90' : 'text-text-muted'
                     }`}
                   >
@@ -626,7 +717,7 @@ export default function AdminPage() {
               {selectedOrder.siteUrl && (
                 <p className="flex items-center gap-2 text-text-secondary">
                   <Globe className="w-4 h-4 text-primary shrink-0" />
-                  <span dir="ltr" className="truncate">{selectedOrder.siteUrl}</span>
+                  <span dir="ltr" className="break-all">{selectedOrder.siteUrl}</span>
                 </p>
               )}
               {selectedOrder.notes && (

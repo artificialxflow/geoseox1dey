@@ -42,7 +42,6 @@ import { Modal } from '@/components/shared/Modal';
 import { Drawer } from '@/components/shared/Drawer';
 import { ConfirmDeleteModal } from '@/components/shared/ConfirmDeleteModal';
 import { ClusterTreeGraph } from '@/components/shared/ClusterTreeGraph';
-import { WizardBottomBar } from '@/components/shared/WizardNav';
 import { CollapsibleAdvanced, StepRoleBadge } from '@/components/shared/SimpleModeUI';
 import { useApp } from '@/context/AppContext';
 import type {
@@ -1256,252 +1255,256 @@ export default function ClustersPage() {
       title="درخت موضوعی و پرامپت‌ها"
       mobileTitle="درخت موضوعی"
       stepText="گام ۳ از ۶"
-      subtitle="پژوهش وب و ساخت پرامپت برای کل فهرست به‌صورت خودکار انجام می‌شود؛ نمای حرفه‌ای همیشه در دسترس است."
+      subtitle="ساختار پیشنهادی پیلار و کلاسترها را تأیید کنید؛ گراف، ماتریس ۳ ستونه و ویرایش پرامپت در نمای حرفه‌ای آماده است."
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <StepRoleBadge
-          role="auto"
-          extraText="گام ۳ از ۶ · تحقیق وب و پرامپت‌سازی خودکار کل فهرست"
-        />
-      </div>
-
-      {/* SIMPLE MODE (Auto-Pilot Default): One-Click Batch Web Research & Prompt Builder */}
-      <section className="bg-surface border border-border rounded-2xl p-5 sm:p-6 card-elevated flex flex-col gap-4">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="min-w-0 flex flex-col gap-1">
-            <h2 className="font-bold text-[16px] sm:text-[17px] text-text-primary">
-              آماده‌سازی خودکار موضوعات برای تولید محتوا
+      {/* SIMPLE VIEW (Default): Clean "Pillar -> Suggested Clusters" List + Single Primary CTA */}
+      <section className="bg-surface border border-border rounded-2xl p-5 sm:p-6 card-elevated flex flex-col gap-5">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h2 className="font-bold text-[17px] text-text-primary">
+              ساختار پیشنهادی پیلار ← کلاسترها
             </h2>
-            <p className="text-[13px] text-text-secondary leading-relaxed">
-              نیازی نیست روی هر پیلار و کلاستر جداگانه کلیک کنید. با یک کلیک، سیستم نتایج وب را برای{' '}
-              <strong className="text-text-primary tabular-nums">
-                {selectedCount > 0
-                  ? `${formatNumber(selectedCount)} موضوع انتخاب‌شده`
-                  : `همهٔ ${formatNumber(allItemsFlat.length)} موضوع پروژه`}
-              </strong>{' '}
-              تحلیل و پرامپت متن، تصویر و سئو را خودکار آماده و تأیید می‌کند.
+            <p className="text-[13px] text-text-secondary mt-0.5 leading-relaxed">
+              مقالات اصلی (پیلار) و موضوعات پشتیبان (کلاستر) به‌صورت خودکار دسته‌بندی شده‌اند. با
+              تأیید این ساختار، برنامهٔ تولید محتوا در استودیو آماده می‌شود.
             </p>
           </div>
+          <StepRoleBadge role="confirm" extraText="گام ۳ از ۶ · نیاز به تأیید شما" />
+        </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <button
-              type="button"
-              disabled={researchPhase !== 'idle' || state.folders.length === 0}
-              onClick={() => handleRunWebResearch(true)}
-              className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[13px] font-bold shadow-xs transition-colors cursor-pointer disabled:opacity-75 disabled:cursor-wait"
-            >
-              {researchPhase !== 'idle' ? (
-                <Loader2 className="w-4 h-4 animate-spin shrink-0" />
-              ) : (
-                <Sparkles className="w-4 h-4 shrink-0" />
-              )}
-              <span>
-                {researchPhase === 'searching'
-                  ? 'مرحله ۱ از ۲: تحلیل وب و رقبا...'
-                  : researchPhase === 'prompting'
-                    ? 'مرحله ۲ از ۲: ساخت خودکار پرامپت‌ها...'
-                    : `تحلیل وب و ساخت خودکار پرامپت (${formatNumber(batchTargetCount)} موضوع)`}
-              </span>
-            </button>
-
+        {state.folders.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-border-strong bg-canvas p-8 text-center flex flex-col items-center gap-3">
+            <p className="text-[13px] text-text-secondary">
+              هنوز پیلار یا کلاستری برای این پروژه ثبت نشده است.
+            </p>
             <button
               type="button"
               disabled={suggestingTree}
               onClick={handleSuggestTree}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-border bg-canvas hover:border-primary text-text-primary text-[12.5px] font-bold transition-colors cursor-pointer disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-on-primary text-[12.5px] font-bold cursor-pointer"
             >
               {suggestingTree ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                <Loader2 className="w-4 h-4 animate-spin" />
               ) : (
-                <FolderPlus className="w-3.5 h-3.5 text-primary" />
+                <FolderPlus className="w-4 h-4" />
               )}
-              <span>پیشنهاد پیلار جدید</span>
+              <span>ساخت خودکار پیلار پیشنهادی</span>
             </button>
           </div>
-        </div>
-
-        {/* Live Background Progress Bar */}
-        {researchPhase !== 'idle' && (
-          <div className="rounded-xl bg-primary-soft/55 border border-primary/25 p-3.5 flex flex-col gap-2">
-            <div className="flex items-center justify-between gap-2 text-[12px] font-bold text-primary">
-              <span>
-                {researchPhase === 'searching'
-                  ? 'در حال بررسی نتایج برتر وب و سؤالات واقعی کاربران...'
-                  : 'در حال ساخت و تأیید خودکار پرامپت متن، تصویر شاخص و سئو...'}
-              </span>
-              <span className="tabular-nums">{researchPhase === 'searching' ? '۴۵٪' : '۸۸٪'}</span>
-            </div>
-            <div className="w-full h-2 rounded-full bg-surface overflow-hidden">
-              <div
-                className="h-full rounded-full bg-primary transition-all duration-500"
-                style={{ width: researchPhase === 'searching' ? '45%' : '88%' }}
-              />
-            </div>
-          </div>
-        )}
-
-        {/* Calm 3-Metric Status Strip */}
-        <div className="grid grid-cols-3 gap-2.5 sm:gap-3 pt-1">
-          <div className="rounded-xl bg-canvas border border-border p-3">
-            <span className="text-[11px] text-text-secondary">پیلارهای اصلی</span>
-            <p className="font-bold text-[17px] text-text-primary tabular-nums mt-0.5">
-              {formatNumber(state.folders.length)}
-            </p>
-          </div>
-          <div className="rounded-xl bg-canvas border border-border p-3">
-            <span className="text-[11px] text-text-secondary">آماده و تأییدشده</span>
-            <p className="font-bold text-[17px] text-primary tabular-nums mt-0.5">
-              {formatNumber(statusCounts.approved + statusCounts.ready)} از{' '}
-              {formatNumber(statusCounts.all)}
-            </p>
-          </div>
-          <div className="rounded-xl bg-canvas border border-border p-3">
-            <span className="text-[11px] text-text-secondary">انتخاب‌شده برای استودیو</span>
-            <p className="font-bold text-[17px] text-geo-teal tabular-nums mt-0.5">
-              {formatNumber(selectedCount)}
-            </p>
-          </div>
-        </div>
-
-        {/* Simple Beginner Topic Checklist (Pick Topics Without Touching Matrix) */}
-        {allItemsFlat.length > 0 && (
-          <div className="pt-2 border-t border-border flex flex-col gap-2">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]">
-              <span className="font-bold text-text-primary">
-                فهرست ساده موضوعات (تیک بزنید تا به استودیو ارسال شوند)
-              </span>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const allIds = allItemsFlat.map((x) => x.item.id);
-                    const allSelected =
-                      allIds.length > 0 && allIds.every((id) => selectedSet.has(id));
-                    setSelectedTopicIds(allSelected ? [] : allIds);
-                  }}
-                  className="text-[11.5px] font-bold text-primary hover:underline cursor-pointer"
+        ) : (
+          <div className="flex flex-col gap-3">
+            {state.folders.map((folder) => {
+              const pillar = folder.items.find((i) => i.type === 'pillar') ?? folder.items[0];
+              const clusters = folder.items.filter((i) => i.id !== pillar?.id);
+              return (
+                <div
+                  key={folder.id}
+                  className="rounded-2xl bg-canvas border border-border p-4 flex flex-col gap-2.5"
                 >
-                  {allItemsFlat.every((x) => selectedSet.has(x.item.id))
-                    ? 'لغو انتخاب همه'
-                    : 'انتخاب همه موضوعات'}
-                </button>
-              </div>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-60 overflow-y-auto pl-1">
-              {allItemsFlat.map(({ folder, item }) => {
-                const checked = selectedSet.has(item.id);
-                const badge = getStatusBadge(item);
-                return (
-                  <label
-                    key={item.id}
-                    className={`rounded-xl border px-3 py-2.5 flex items-start justify-between gap-2 cursor-pointer transition-colors ${
-                      checked
-                        ? 'bg-primary-soft/40 border-primary/50'
-                        : 'bg-canvas border-border hover:border-border-strong'
-                    }`}
-                  >
-                    <div className="flex items-start gap-2 min-w-0">
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={() => toggleTopicSelection(item.id)}
-                        className="mt-1 w-4 h-4 accent-primary shrink-0 cursor-pointer"
-                      />
-                      <div className="min-w-0">
-                        <p className="text-[12.5px] font-bold text-text-primary leading-snug break-words">
-                          {item.title}
-                        </p>
-                        <p className="text-[11px] text-text-secondary truncate mt-0.5">
-                          {folder.title} · {getPageGoalMeta(item.pageGoal ?? 'blog_guide').shortLabel}
-                        </p>
-                      </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="px-2 py-0.5 rounded-md bg-primary-soft text-primary text-[11px] font-bold shrink-0">
+                        پیلار
+                      </span>
+                      <h3 className="font-bold text-[14px] text-text-primary leading-snug">
+                        {pillar?.title || folder.title}
+                      </h3>
                     </div>
-                    <span
-                      className={`px-2 py-0.5 rounded-md border text-[10px] font-bold shrink-0 ${badge.className}`}
-                    >
-                      {badge.label}
+                    <span className="text-[11.5px] text-text-secondary tabular-nums shrink-0">
+                      {formatNumber(clusters.length)} کلاستر
                     </span>
-                  </label>
-                );
-              })}
-            </div>
+                  </div>
+
+                  {clusters.length > 0 && (
+                    <ul className="pr-3 border-r-2 border-primary/25 flex flex-col gap-1.5">
+                      {clusters.map((cl) => (
+                        <li
+                          key={cl.id}
+                          className="flex items-center justify-between gap-2 text-[12.5px] text-text-secondary"
+                        >
+                          <span className="flex items-center gap-1.5 min-w-0">
+                            <span className="text-primary font-bold shrink-0">←</span>
+                            <span className="text-text-primary font-medium leading-snug">
+                              {cl.title}
+                            </span>
+                          </span>
+                          <span className="text-[11px] text-text-muted shrink-0">
+                            {getPageGoalMeta(cl.pageGoal ?? 'blog_guide').shortLabel}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              );
+            })}
           </div>
         )}
+
+        {/* Single Primary CTA */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-border">
+          <span className="text-[12.5px] text-text-secondary tabular-nums">
+            مجموع <strong className="text-text-primary">{formatNumber(state.folders.length)}</strong>{' '}
+            پیلار و{' '}
+            <strong className="text-text-primary">{formatNumber(allItemsFlat.length)}</strong> موضوع
+            آمادهٔ تولید در استودیو است.
+          </span>
+          <button
+            type="button"
+            onClick={() => handleTransferToStudio()}
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[13.5px] font-bold shadow-sm transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <span>تأیید ساختار و ساخت برنامهٔ محتوا</span>
+          </button>
+        </div>
       </section>
 
-      {/* Inline Doorway Guard Summary Banner (Always Visible When Suspicious Duplicates Exist) */}
-      {doorwayAlerts.length > 0 && (
-        <section className="rounded-2xl border border-warning/40 bg-warning-soft/55 p-4 flex flex-col gap-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 font-bold text-[13px] text-on-warning-soft">
-              <ShieldAlert className="w-4 h-4 text-warning shrink-0" />
-              <span>
-                نگهبان جلوگیری از صفحات تکراری: {formatNumber(doorwayAlerts.length)} مورد مشکوک
-                شناسایی شد
-              </span>
-            </span>
-            <span className="text-[11.5px] text-text-secondary">
-              برای جلوگیری از افت رتبه در گوگل، ادغام کنید یا زاویهٔ موضوع را متمایز نمایید
-            </span>
-          </div>
-          <div className="flex flex-col gap-1.5">
-            {doorwayAlerts.slice(0, 3).map((alert) => (
-              <div
-                key={alert.id}
-                className="rounded-xl bg-surface border border-warning/30 px-3 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11.5px]"
-              >
-                <div className="min-w-0">
-                  <p className="font-bold text-text-primary break-words">
-                    احتمال صفحهٔ تکراری / درگاهی: «{alert.sourceTitle}» ≈ «{alert.matchedTitle}»
-                  </p>
-                  <p className="text-[11px] text-text-secondary mt-0.5 tabular-nums">
-                    شباهت {toPersianDigits(alert.similarityPct)}٪
-                    {alert.detectedPattern ? ` · ${alert.detectedPattern}` : ''}
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      mergeDoorwayTopics(
-                        alert.sourceFolderId,
-                        alert.sourceItemId,
-                        alert.matchedFolderId,
-                        alert.matchedItemId
-                      )
-                    }
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-primary text-on-primary text-[11px] font-bold cursor-pointer whitespace-nowrap"
-                  >
-                    <GitMerge className="w-3.5 h-3.5" />
-                    <span>ادغام با صفحهٔ موجود</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      reangleDoorwayTopic(
-                        alert.sourceFolderId,
-                        alert.sourceItemId,
-                        suggestReangledTitle(alert.sourceTitle)
-                      )
-                    }
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border bg-canvas hover:border-primary text-text-primary text-[11px] font-bold cursor-pointer whitespace-nowrap"
-                  >
-                    <Compass className="w-3.5 h-3.5 text-primary" />
-                    <span>نگه‌داشتن با تغییر زاویهٔ موضوع</span>
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* COLLAPSIBLE PROFESSIONAL VIEW: Graph Map, 3-Column Matrix, Manual Prompt & SEO Editor */}
+      {/* COLLAPSIBLE PROFESSIONAL VIEW: Graph Map, 3-Column Matrix, Prompt Editor & Doorway Guard */}
       <CollapsibleAdvanced
-        title="نمای حرفه‌ای (ماتریس ۳ ستونه، گراف درختی و ویرایش جزئی پرامپت‌ها)"
-        subtitle="مشاهدهٔ نقشه گرافیکی درخت با دانلود تصویر (SVG/PNG)، مدیریت پیلار/کلاستر/زیرموضوع، هدف صفحه و ویرایش دستی پرامپت‌ها"
-        badgeText="تنظیم دستی (اختیاری)"
+        title="نمای حرفه‌ای"
+        subtitle="گراف درختی، ماتریس ۳ ستونه، ویرایشگر پرامپت‌ها، تحلیل وب خودکار و هشدارهای نگهبان صفحات تکراری"
+        badgeText={
+          doorwayAlerts.length > 0
+            ? `پیشرفته · ${formatNumber(doorwayAlerts.length)} هشدار تکراری`
+            : 'تنظیم دستی (اختیاری)'
+        }
       >
+        {/* Batch Auto Web Research & New Pillar Suggestion (moved cleanly into Professional View) */}
+        <div className="rounded-2xl bg-canvas border border-border p-4 flex flex-col gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <p className="text-[12.5px] text-text-secondary">
+              تحلیل هم‌زمان وب برای{' '}
+              <strong className="text-text-primary tabular-nums">
+                {formatNumber(batchTargetCount)}
+              </strong>{' '}
+              موضوع و تأیید خودکار پرامپت‌ها:
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={researchPhase !== 'idle' || state.folders.length === 0}
+                onClick={() => handleRunWebResearch(true)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[12px] font-bold cursor-pointer disabled:opacity-70"
+              >
+                {researchPhase !== 'idle' ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                ) : (
+                  <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                )}
+                <span>
+                  {researchPhase === 'searching'
+                    ? 'در حال تحلیل وب...'
+                    : researchPhase === 'prompting'
+                      ? 'در حال ساخت پرامپت‌ها...'
+                      : 'تحلیل وب و تأیید خودکار همه'}
+                </span>
+              </button>
+              <button
+                type="button"
+                disabled={suggestingTree}
+                onClick={handleSuggestTree}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border bg-surface hover:border-primary text-text-primary text-[12px] font-bold cursor-pointer disabled:opacity-60"
+              >
+                {suggestingTree ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <FolderPlus className="w-3.5 h-3.5 text-primary" />
+                )}
+                <span>پیشنهاد پیلار جدید</span>
+              </button>
+            </div>
+          </div>
+
+          {researchPhase !== 'idle' && (
+            <div className="rounded-xl bg-primary-soft/55 border border-primary/25 p-3 flex flex-col gap-1.5">
+              <div className="flex items-center justify-between gap-2 text-[11.5px] font-bold text-primary">
+                <span>
+                  {researchPhase === 'searching'
+                    ? 'در حال بررسی نتایج برتر وب و سؤالات واقعی کاربران...'
+                    : 'در حال ساخت و تأیید خودکار پرامپت متن، تصویر شاخص و سئو...'}
+                </span>
+                <span className="tabular-nums">
+                  {researchPhase === 'searching' ? '۴۵٪' : '۸۸٪'}
+                </span>
+              </div>
+              <div className="w-full h-1.5 rounded-full bg-surface overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-primary transition-all duration-500"
+                  style={{ width: researchPhase === 'searching' ? '45%' : '88%' }}
+                />
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Doorway Guard Alerts inside Professional View */}
+        {doorwayAlerts.length > 0 && (
+          <section className="rounded-2xl border border-warning/40 bg-warning-soft/55 p-4 flex flex-col gap-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 font-bold text-[13px] text-on-warning-soft">
+                <ShieldAlert className="w-4 h-4 text-warning shrink-0" />
+                <span>
+                  نگهبان جلوگیری از صفحات تکراری: {formatNumber(doorwayAlerts.length)} مورد مشکوک
+                  شناسایی شد
+                </span>
+              </span>
+              <span className="text-[11.5px] text-text-secondary">
+                برای جلوگیری از افت رتبه در گوگل، ادغام کنید یا زاویهٔ موضوع را متمایز نمایید
+              </span>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              {doorwayAlerts.slice(0, 3).map((alert) => (
+                <div
+                  key={alert.id}
+                  className="rounded-xl bg-surface border border-warning/30 px-3 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11.5px]"
+                >
+                  <div className="min-w-0">
+                    <p className="font-bold text-text-primary break-words">
+                      احتمال صفحهٔ تکراری / درگاهی: «{alert.sourceTitle}» ≈ «{alert.matchedTitle}»
+                    </p>
+                    <p className="text-[11px] text-text-secondary mt-0.5 tabular-nums">
+                      شباهت {toPersianDigits(alert.similarityPct)}٪
+                      {alert.detectedPattern ? ` · ${alert.detectedPattern}` : ''}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        mergeDoorwayTopics(
+                          alert.sourceFolderId,
+                          alert.sourceItemId,
+                          alert.matchedFolderId,
+                          alert.matchedItemId
+                        )
+                      }
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-primary text-on-primary text-[11px] font-bold cursor-pointer whitespace-nowrap"
+                    >
+                      <GitMerge className="w-3.5 h-3.5" />
+                      <span>ادغام با صفحهٔ موجود</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        reangleDoorwayTopic(
+                          alert.sourceFolderId,
+                          alert.sourceItemId,
+                          suggestReangledTitle(alert.sourceTitle)
+                        )
+                      }
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border bg-canvas hover:border-primary text-text-primary text-[11px] font-bold cursor-pointer whitespace-nowrap"
+                    >
+                      <Compass className="w-3.5 h-3.5 text-primary" />
+                      <span>نگه‌داشتن با تغییر زاویهٔ موضوع</span>
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
         {/* Top Action & Filter Toolbar */}
         <section className="bg-canvas border border-border rounded-2xl p-4 flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2.5">
@@ -2448,23 +2451,6 @@ export default function ClustersPage() {
         </section>
       )}
       </CollapsibleAdvanced>
-
-      {/* Single Unified Bottom CTA */}
-      <WizardBottomBar
-        prevHref="/keywords"
-        prevLabel="گام قبلی (کلیدواژه)"
-        onNext={() => handleTransferToStudio()}
-        nextLabel={
-          selectedCount > 0
-            ? `انتقال ${formatNumber(selectedCount)} موضوع به استودیو`
-            : 'تأیید و رفتن به تولید محتوا'
-        }
-        helperText={
-          selectedCount > 0
-            ? `${formatNumber(selectedCount)} موضوع انتخاب‌شده به‌صورت خودکار در استودیو تیک می‌خورند.`
-            : `${formatNumber(statusCounts.approved + statusCounts.ready)} از ${formatNumber(statusCounts.all)} عنوان آماده تولید در استودیو هستند.`
-        }
-      />
 
       {/* Mobile Drawer for Prompt & SEO Panel (< lg) */}
       <div className="lg:hidden">

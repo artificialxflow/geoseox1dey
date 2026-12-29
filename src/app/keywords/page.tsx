@@ -22,7 +22,6 @@ import {
   Sparkle,
 } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
-import { WizardBottomBar } from '@/components/shared/WizardNav';
 import { Modal } from '@/components/shared/Modal';
 import { ConfirmDeleteModal } from '@/components/shared/ConfirmDeleteModal';
 import { CollapsibleAdvanced, StepRoleBadge } from '@/components/shared/SimpleModeUI';
@@ -431,6 +430,14 @@ export default function KeywordsPage() {
     setModalOpen(false);
   };
 
+  const handleApproveAndGoClusters = () => {
+    if (aiSuggestions.length > 0) {
+      addKeywordsBulk(aiSuggestions);
+      setAiSuggestions([]);
+    }
+    router.push('/clusters');
+  };
+
   const hasActiveFilter = search.trim().length > 0 || intentFilter !== 'all';
 
   return (
@@ -438,27 +445,23 @@ export default function KeywordsPage() {
       title="کلیدواژه و سرچ کنسول"
       mobileTitle="کلیدواژه‌ها"
       stepText="گام ۲ از ۶"
-      subtitle="کلیدواژه‌های پربازده به‌صورت خودکار پیشنهاد می‌شوند؛ آپلود فایل سرچ کنسول اختیاری است."
+      subtitle="کلیدواژه‌های پربازده به‌صورت خودکار پیشنهاد می‌شوند؛ فایل سرچ کنسول (CSV) اختیاری است."
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <StepRoleBadge role="auto" extraText="گام ۲ از ۶ · پیشنهاد خودکار بر اساس کتابچه برند" />
-      </div>
-
-      {/* Simple Mode (Auto-Pilot Default): 1-Click AI Keyword Suggestion */}
+      {/* Simple Mode (Auto-Pilot Default): Only Auto Keyword Suggestions + Single Primary CTA */}
       <section className="bg-surface border border-border rounded-2xl p-5 sm:p-6 card-elevated flex flex-col gap-4">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
-            <h2 className="font-bold text-[16px] text-text-primary">
-              ۱. پیشنهاد خودکار کلیدواژه‌ها
+            <h2 className="font-bold text-[17px] text-text-primary">
+              پیشنهاد خودکار کلیدواژه‌ها
             </h2>
-            <p className="text-[13px] text-text-secondary mt-0.5">
-              بدون نیاز به دانش فنی یا فایل اکسل، فقط موضوع اصلی را تأیید کنید تا بهترین عبارت‌های جست‌وجوشده پیشنهاد شوند.
+            <p className="text-[13px] text-text-secondary mt-0.5 leading-relaxed">
+              موضوع اصلی کسب‌وکار را تأیید کنید تا عبارت‌های پرتقاضا در گوگل خودکار پیشنهاد شوند.
             </p>
           </div>
-          <StepRoleBadge role="auto" />
+          <StepRoleBadge role="auto" extraText="گام ۲ از ۶ · خودکار انجام می‌شود" />
         </div>
 
-        <div className="rounded-2xl bg-primary-soft/50 border border-primary/25 p-4 sm:p-5 flex flex-col gap-3.5">
+        <div className="rounded-2xl bg-primary-soft/45 border border-primary/25 p-4 flex flex-col gap-3.5">
           <div className="flex flex-col sm:flex-row gap-2.5">
             <input
               type="text"
@@ -471,54 +474,72 @@ export default function KeywordsPage() {
               type="button"
               disabled={aiLoading}
               onClick={handleGenerateAi}
-              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[13px] font-bold cursor-pointer whitespace-nowrap disabled:opacity-70"
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-primary/35 bg-surface hover:bg-primary-soft text-primary text-[13px] font-bold cursor-pointer whitespace-nowrap disabled:opacity-70"
             >
-              {aiLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-              <span>پیشنهاد خودکار کلیدواژه‌ها</span>
+              {aiLoading ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Sparkles className="w-4 h-4" />
+              )}
+              <span>به‌روزرسانی پیشنهادها</span>
             </button>
           </div>
 
-          {aiSuggestions.length > 0 && (
-            <div className="flex flex-col gap-2.5 pt-3 border-t border-primary/20">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[12.5px] font-bold text-text-primary">
-                  {formatNumber(aiSuggestions.length)} کلیدواژه پیشنهادی آماده افزودن
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    addKeywordsBulk(aiSuggestions);
-                    setAiSuggestions([]);
-                  }}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-geo-teal text-on-geo-teal text-[12px] font-bold cursor-pointer"
+          {aiSuggestions.length > 0 ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-primary/20">
+              {aiSuggestions.map((item) => (
+                <div
+                  key={item.keyword}
+                  className="p-3 rounded-xl bg-surface border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 text-[12.5px]"
                 >
-                  <Check className="w-3.5 h-3.5" />
-                  <span>افزودن همه به جدول تحلیل</span>
-                </button>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {aiSuggestions.map((item) => (
-                  <div
-                    key={item.keyword}
-                    className="p-3 rounded-xl bg-surface border border-border flex items-center justify-between gap-2 text-[12.5px]"
-                  >
-                    <span className="font-medium text-text-primary truncate">{item.keyword}</span>
-                    <span className="text-text-secondary tabular-nums shrink-0">
-                      حجم {formatNumber(item.volume)} · {item.intent}
-                    </span>
-                  </div>
-                ))}
-              </div>
+                  <span className="font-bold text-text-primary leading-snug">{item.keyword}</span>
+                  <span className="text-[11.5px] text-text-secondary tabular-nums shrink-0">
+                    حجم {formatNumber(item.volume)} · {item.intent}
+                  </span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-primary/15">
+              {state.keywords.slice(0, 4).map((kw) => (
+                <div
+                  key={kw.id}
+                  className="p-3 rounded-xl bg-surface border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 text-[12.5px]"
+                >
+                  <span className="font-bold text-text-primary leading-snug">{kw.keyword}</span>
+                  <span className="text-[11.5px] text-text-secondary tabular-nums shrink-0">
+                    حجم {formatNumber(kw.volume)} · {kw.intent}
+                  </span>
+                </div>
+              ))}
             </div>
           )}
         </div>
+
+        {/* Single Primary CTA */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-border">
+          <span className="text-[12.5px] text-text-secondary tabular-nums">
+            <strong className="text-text-primary">
+              {formatNumber(selectedCount + aiSuggestions.length)}
+            </strong>{' '}
+            کلیدواژه آمادهٔ ساخت ساختار درخت موضوعی است.
+          </span>
+          <button
+            type="button"
+            onClick={handleApproveAndGoClusters}
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[13.5px] font-bold shadow-sm transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <Check className="w-4 h-4 shrink-0" />
+            <span>تأیید پیشنهادها و رفتن به درخت</span>
+          </button>
+        </div>
       </section>
 
-      {/* Collapsible Advanced: GSC Multi-File CSV, Presets, Manual Add */}
+      {/* Collapsible Advanced: Full Table, Filters, GSC Multi-File CSV, Presets, Manual Add */}
       <CollapsibleAdvanced
-        title="منابع پیشرفته (فایل سرچ کنسول، بسته‌های آماده و افزودن دستی)"
-        subtitle="در صورت داشتن خروجی جدول داده‌های سرچ کنسول گوگل (CSV) می‌توانید چند فایل را هم‌زمان بارگذاری کنید یا دستی کلیدواژه بسازید."
-        badgeText="تنظیم دستی (اختیاری)"
+        title="منابع و مدیریت پیشرفته"
+        subtitle="جدول کامل کلیدواژه‌ها، فیلترها، بارگذاری فایل جدول سرچ کنسول (CSV)، بسته‌های آماده و افزودن دستی"
+        badgeText={`تنظیم دستی (${formatNumber(state.keywords.length)} کلیدواژه)`}
         open={advancedOpen}
         onToggle={setAdvancedOpen}
       >
@@ -534,7 +555,7 @@ export default function KeywordsPage() {
               }`}
             >
               <Upload className="w-4 h-4" />
-              <span>فایل سرچ کنسول گوگل (جدول CSV)</span>
+              <span>فایل سرچ کنسول (CSV — جدول داده‌های گوگل)</span>
             </button>
             <button
               type="button"
@@ -564,11 +585,14 @@ export default function KeywordsPage() {
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
               <div className="text-[13px] text-text-secondary leading-relaxed">
                 می‌توانید یک فایل یا{' '}
-                <strong className="text-text-primary">هم‌زمان چند فایل جدول خروجی (CSV)</strong> از
-                گوگل سرچ کنسول (<code className="text-text-primary font-mono text-[12px]">Queries.csv</code>،{' '}
+                <strong className="text-text-primary">
+                  هم‌زمان چند فایل جدول خروجی (CSV)
+                </strong>{' '}
+                از گوگل سرچ کنسول (
+                <code className="text-text-primary font-mono text-[12px]">Queries.csv</code>،{' '}
                 <code className="text-text-primary font-mono text-[12px]">Pages.csv</code> و{' '}
-                <code className="text-text-primary font-mono text-[12px]">Chart.csv</code>) را انتخاب
-                کنید.
+                <code className="text-text-primary font-mono text-[12px]">Chart.csv</code>) را
+                انتخاب کنید.
               </div>
               <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <label className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[12.5px] font-bold cursor-pointer whitespace-nowrap">
@@ -666,7 +690,8 @@ export default function KeywordsPage() {
                     </span>
                   ))}
                   <span className="text-text-secondary">
-                    · مجموع <strong className="text-text-primary">{formatNumber(csvParsed.length)}</strong>{' '}
+                    · مجموع{' '}
+                    <strong className="text-text-primary">{formatNumber(csvParsed.length)}</strong>{' '}
                     موضوع آماده افزودن
                   </span>
                 </div>
@@ -709,219 +734,202 @@ export default function KeywordsPage() {
             ))}
           </div>
         )}
-      </CollapsibleAdvanced>
 
-      {/* Compact GSC Chart.csv Summary Card */}
-      {chartSummary && (
-        <section className="bg-surface border border-primary/30 rounded-2xl p-4 sm:p-5 card-elevated flex flex-col gap-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <span className="w-8 h-8 rounded-xl bg-primary-soft text-primary flex items-center justify-center shrink-0">
-                <BarChart3 className="w-4 h-4" />
-              </span>
-              <div>
-                <h2 className="font-bold text-[14.5px] text-text-primary">
-                  خلاصه آمار سرچ کنسول ({chartSummary.fileName})
-                </h2>
-                <p className="text-[11.5px] text-text-secondary tabular-nums">
-                  بازه {toPersianDigits(chartSummary.daysCount)} روزه:{' '}
-                  <span dir="ltr">
-                    {chartSummary.startDate} → {chartSummary.endDate}
-                  </span>
+        {/* Compact GSC Chart.csv Summary Card */}
+        {chartSummary && (
+          <div className="bg-canvas border border-primary/30 rounded-2xl p-4 flex flex-col gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="w-8 h-8 rounded-xl bg-primary-soft text-primary flex items-center justify-center shrink-0">
+                  <BarChart3 className="w-4 h-4" />
+                </span>
+                <div>
+                  <h3 className="font-bold text-[14px] text-text-primary">
+                    خلاصه آمار سرچ کنسول ({chartSummary.fileName})
+                  </h3>
+                  <p className="text-[11.5px] text-text-secondary tabular-nums">
+                    بازه {toPersianDigits(chartSummary.daysCount)} روزه:{' '}
+                    <span dir="ltr">
+                      {chartSummary.startDate} → {chartSummary.endDate}
+                    </span>
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setChartSummary(null)}
+                aria-label="بستن کارت آمار سرچ کنسول"
+                className="p-1.5 rounded-lg border border-border bg-surface text-text-secondary hover:text-text-primary cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+              <div className="rounded-xl bg-surface border border-border p-3">
+                <span className="text-[11px] text-text-secondary">مجموع کلیک</span>
+                <p className="font-bold text-[17px] text-primary tabular-nums mt-0.5">
+                  {formatNumber(chartSummary.totalClicks)}
+                </p>
+              </div>
+              <div className="rounded-xl bg-surface border border-border p-3">
+                <span className="text-[11px] text-text-secondary">مجموع نمایش</span>
+                <p className="font-bold text-[17px] text-text-primary tabular-nums mt-0.5">
+                  {formatNumber(chartSummary.totalImpressions)}
+                </p>
+              </div>
+              <div className="rounded-xl bg-surface border border-border p-3">
+                <span className="text-[11px] text-text-secondary">نرخ کلیک میانگین</span>
+                <p className="font-bold text-[17px] text-geo-teal tabular-nums mt-0.5">
+                  {toPersianDigits(chartSummary.avgCtrPct)}٪
+                </p>
+              </div>
+              <div className="rounded-xl bg-surface border border-border p-3">
+                <span className="text-[11px] text-text-secondary">میانگین رتبه گوگل</span>
+                <p className="font-bold text-[17px] text-text-primary tabular-nums mt-0.5">
+                  {toPersianDigits(chartSummary.avgPosition)}
                 </p>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => setChartSummary(null)}
-              aria-label="بستن کارت آمار سرچ کنسول"
-              className="p-1.5 rounded-lg border border-border bg-canvas text-text-secondary hover:text-text-primary cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            <div className="rounded-xl bg-canvas border border-border p-3">
-              <span className="text-[11px] text-text-secondary">مجموع کلیک</span>
-              <p className="font-bold text-[18px] text-primary tabular-nums mt-0.5">
-                {formatNumber(chartSummary.totalClicks)}
-              </p>
-            </div>
-            <div className="rounded-xl bg-canvas border border-border p-3">
-              <span className="text-[11px] text-text-secondary">مجموع نمایش</span>
-              <p className="font-bold text-[18px] text-text-primary tabular-nums mt-0.5">
-                {formatNumber(chartSummary.totalImpressions)}
-              </p>
-            </div>
-            <div className="rounded-xl bg-canvas border border-border p-3">
-              <span className="text-[11px] text-text-secondary">نرخ کلیک میانگین</span>
-              <p className="font-bold text-[18px] text-geo-teal tabular-nums mt-0.5">
-                {toPersianDigits(chartSummary.avgCtrPct)}٪
-              </p>
-            </div>
-            <div className="rounded-xl bg-canvas border border-border p-3">
-              <span className="text-[11px] text-text-secondary">میانگین رتبه گوگل</span>
-              <p className="font-bold text-[18px] text-text-primary tabular-nums mt-0.5">
-                {toPersianDigits(chartSummary.avgPosition)}
-              </p>
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* Step 2B: Focused 3-Metric Analysis Table (Volume, Difficulty, Intent) */}
-      <section className="bg-surface border border-border rounded-2xl p-5 sm:p-6 card-elevated flex flex-col gap-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h2 className="font-bold text-[16px] text-text-primary">
-              ۲. فهرست کلیدواژه‌های پروژه ({formatNumber(filteredKeywords.length)} از{' '}
-              {formatNumber(state.keywords.length)} مورد)
-            </h2>
-            <p className="text-[12.5px] text-text-secondary mt-0.5 tabular-nums">
-              {formatNumber(selectedCount)} کلیدواژه برای ساخت درخت موضوعی انتخاب شده است
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative">
-              <Search className="w-4 h-4 text-text-secondary absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="search"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="جست‌وجوی عبارت..."
-                className="w-44 sm:w-52 pr-9 pl-3 py-2 rounded-xl border border-border bg-canvas text-[12.5px] text-text-primary focus:border-primary focus:outline-none"
-              />
-            </div>
-
-            <select
-              value={intentFilter}
-              onChange={(e) => setIntentFilter(e.target.value as 'all' | KeywordIntent)}
-              aria-label="فیلتر هدف جست‌وجو"
-              className="px-3 py-2 rounded-xl border border-border bg-canvas text-[12.5px] text-text-primary focus:border-primary focus:outline-none"
-            >
-              <option value="all">همه هدف‌ها</option>
-              <option value="اطلاعاتی">اطلاعاتی</option>
-              <option value="تجاری">تجاری</option>
-              <option value="تراکنشی">تراکنشی</option>
-            </select>
-
-            <button
-              type="button"
-              onClick={openAddModal}
-              className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-border bg-canvas hover:bg-surface-subtle text-[12.5px] font-medium text-text-primary cursor-pointer whitespace-nowrap"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>افزودن دستی</span>
-            </button>
-          </div>
-        </div>
-
-        {filteredKeywords.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-border-strong bg-canvas p-8 text-center flex flex-col items-center gap-3">
-            <p className="text-[13px] text-text-secondary">
-              {state.keywords.length === 0
-                ? 'هنوز کلیدواژه‌ای ثبت نشده است. با دکمه «پیشنهاد خودکار کلیدواژه‌ها» در بالا شروع کنید.'
-                : 'کلیدواژه‌ای مطابق با جست‌وجو یا فیلتر فعلی پیدا نشد.'}
-            </p>
-            {hasActiveFilter && (
-              <button
-                type="button"
-                onClick={() => {
-                  setSearch('');
-                  setIntentFilter('all');
-                }}
-                className="px-3.5 py-1.5 rounded-xl border border-border bg-surface text-[12px] font-bold text-primary hover:border-primary cursor-pointer"
-              >
-                پاک‌سازی جست‌وجو و فیلترها
-              </button>
-            )}
-          </div>
-        ) : (
-          <div className="overflow-x-auto rounded-xl border border-border">
-            <table className="w-full text-right border-collapse min-w-[600px]">
-              <thead className="bg-canvas border-b border-border text-[12px] text-text-secondary">
-                <tr>
-                  <th className="px-4 py-3 font-bold w-10">انتخاب</th>
-                  <th className="px-4 py-3 font-bold">عبارت کلیدی / موضوع</th>
-                  <th className="px-4 py-3 font-bold">حجم / نمایش</th>
-                  <th className="px-4 py-3 font-bold">دشواری</th>
-                  <th className="px-4 py-3 font-bold">هدف جست‌وجو</th>
-                  <th className="px-4 py-3 font-bold text-left">عملیات</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border bg-surface text-[13px]">
-                {filteredKeywords.map((kw) => {
-                  const diff = difficultyMeta(kw.difficulty);
-                  return (
-                    <tr key={kw.id} className="hover:bg-canvas/70 transition-colors">
-                      <td className="px-4 py-3">
-                        <input
-                          type="checkbox"
-                          checked={kw.selected}
-                          onChange={() => toggleKeywordSelect(kw.id)}
-                          aria-label={`انتخاب ${kw.keyword}`}
-                          className="accent-primary w-4 h-4 cursor-pointer"
-                        />
-                      </td>
-                      <td className="px-4 py-3">
-                        <p className="font-medium text-text-primary">{kw.keyword}</p>
-                        <p className="text-[11px] text-text-muted">{kw.category}</p>
-                      </td>
-                      <td className="px-4 py-3 tabular-nums font-bold text-text-primary">
-                        {formatNumber(kw.volume)}
-                      </td>
-                      <td className="px-4 py-3 tabular-nums">
-                        <span
-                          className={`font-bold ${
-                            diff.tone === 'teal'
-                              ? 'text-geo-teal'
-                              : diff.tone === 'warning'
-                                ? 'text-on-warning-soft'
-                                : 'text-error'
-                          }`}
-                        >
-                          {toPersianDigits(kw.difficulty)} · {diff.label}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-text-secondary">{kw.intent}</td>
-                      <td className="px-4 py-3">
-                        <div className="flex items-center justify-end gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => openEditModal(kw)}
-                            aria-label={`ویرایش ${kw.keyword}`}
-                            className="p-1.5 rounded-lg border border-border bg-canvas hover:border-primary text-text-secondary hover:text-primary cursor-pointer"
-                          >
-                            <Pencil className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setDeletingItem(kw)}
-                            aria-label={`حذف ${kw.keyword}`}
-                            className="p-1.5 rounded-lg border border-border bg-canvas hover:bg-error-soft text-error cursor-pointer"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
           </div>
         )}
-      </section>
 
-      <WizardBottomBar
-        prevHref="/setup"
-        prevLabel="گام قبلی (برند)"
-        onNext={() => router.push('/clusters')}
-        nextLabel="تأیید و رفتن به درخت موضوعی"
-        helperText={`${formatNumber(selectedCount)} کلیدواژه انتخاب‌شده آماده ساخت پیلار و کلاستر است.`}
-      />
+        {/* Full Keyword Management Table + Search & Filters */}
+        <div className="flex flex-col gap-3 pt-3 border-t border-border">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 className="font-bold text-[15px] text-text-primary">
+                فهرست کامل کلیدواژه‌های پروژه ({formatNumber(filteredKeywords.length)} از{' '}
+                {formatNumber(state.keywords.length)} مورد)
+              </h3>
+              <p className="text-[12px] text-text-secondary mt-0.5 tabular-nums">
+                {formatNumber(selectedCount)} کلیدواژه برای ساخت درخت موضوعی انتخاب شده است
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative">
+                <Search className="w-4 h-4 text-text-secondary absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="search"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="جست‌وجوی عبارت یا حجم..."
+                  className="w-44 sm:w-52 pr-9 pl-3 py-2 rounded-xl border border-border bg-canvas text-[12.5px] text-text-primary focus:border-primary focus:outline-none"
+                />
+              </div>
+
+              <select
+                value={intentFilter}
+                onChange={(e) => setIntentFilter(e.target.value as 'all' | KeywordIntent)}
+                aria-label="فیلتر هدف جست‌وجو"
+                className="px-3 py-2 rounded-xl border border-border bg-canvas text-[12.5px] text-text-primary focus:border-primary focus:outline-none"
+              >
+                <option value="all">همه هدف‌ها</option>
+                <option value="اطلاعاتی">اطلاعاتی</option>
+                <option value="تجاری">تجاری</option>
+                <option value="تراکنشی">تراکنشی</option>
+              </select>
+            </div>
+          </div>
+
+          {filteredKeywords.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-border-strong bg-canvas p-8 text-center flex flex-col items-center gap-3">
+              <p className="text-[13px] text-text-secondary">
+                {state.keywords.length === 0
+                  ? 'هنوز کلیدواژه‌ای ثبت نشده است. با دکمه «به‌روزرسانی پیشنهادها» در بالا شروع کنید.'
+                  : 'کلیدواژه‌ای مطابق با جست‌وجو یا فیلتر فعلی پیدا نشد.'}
+              </p>
+              {hasActiveFilter && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearch('');
+                    setIntentFilter('all');
+                  }}
+                  className="px-3.5 py-1.5 rounded-xl border border-border bg-surface text-[12px] font-bold text-primary hover:border-primary cursor-pointer"
+                >
+                  پاک‌سازی جست‌وجو و فیلترها
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="overflow-x-auto rounded-xl border border-border">
+              <table className="w-full text-right border-collapse min-w-[600px]">
+                <thead className="bg-canvas border-b border-border text-[12px] text-text-secondary">
+                  <tr>
+                    <th className="px-4 py-3 font-bold w-10">انتخاب</th>
+                    <th className="px-4 py-3 font-bold">عبارت کلیدی / موضوع</th>
+                    <th className="px-4 py-3 font-bold">حجم / نمایش</th>
+                    <th className="px-4 py-3 font-bold">دشواری</th>
+                    <th className="px-4 py-3 font-bold">هدف جست‌وجو</th>
+                    <th className="px-4 py-3 font-bold text-left">عملیات</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border bg-surface text-[13px]">
+                  {filteredKeywords.map((kw) => {
+                    const diff = difficultyMeta(kw.difficulty);
+                    return (
+                      <tr key={kw.id} className="hover:bg-canvas/70 transition-colors">
+                        <td className="px-4 py-3">
+                          <input
+                            type="checkbox"
+                            checked={kw.selected}
+                            onChange={() => toggleKeywordSelect(kw.id)}
+                            aria-label={`انتخاب ${kw.keyword}`}
+                            className="accent-primary w-4 h-4 cursor-pointer"
+                          />
+                        </td>
+                        <td className="px-4 py-3">
+                          <p className="font-medium text-text-primary">{kw.keyword}</p>
+                          <p className="text-[11px] text-text-muted">{kw.category}</p>
+                        </td>
+                        <td className="px-4 py-3 tabular-nums font-bold text-text-primary">
+                          {formatNumber(kw.volume)}
+                        </td>
+                        <td className="px-4 py-3 tabular-nums">
+                          <span
+                            className={`font-bold ${
+                              diff.tone === 'teal'
+                                ? 'text-geo-teal'
+                                : diff.tone === 'warning'
+                                  ? 'text-on-warning-soft'
+                                  : 'text-error'
+                            }`}
+                          >
+                            {toPersianDigits(kw.difficulty)} · {diff.label}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-text-secondary">{kw.intent}</td>
+                        <td className="px-4 py-3">
+                          <div className="flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => openEditModal(kw)}
+                              aria-label={`ویرایش ${kw.keyword}`}
+                              className="p-1.5 rounded-lg border border-border bg-canvas hover:border-primary text-text-secondary hover:text-primary cursor-pointer"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDeletingItem(kw)}
+                              aria-label={`حذف ${kw.keyword}`}
+                              className="p-1.5 rounded-lg border border-border bg-canvas hover:bg-error-soft text-error cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </CollapsibleAdvanced>
 
       {/* Add / Edit Keyword Modal */}
       <Modal

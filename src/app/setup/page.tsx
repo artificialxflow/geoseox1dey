@@ -9,9 +9,9 @@ import {
   BookOpen,
   Building2,
   CheckCircle2,
+  ArrowLeft,
 } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
-import { WizardBottomBar } from '@/components/shared/WizardNav';
 import { CollapsibleAdvanced, StepRoleBadge } from '@/components/shared/SimpleModeUI';
 import { useApp } from '@/context/AppContext';
 import type { BrandBook, SiteType } from '@/types';
@@ -64,7 +64,8 @@ function buildSmartBrandBook(
   if (siteType === 'محتوایی') {
     return {
       siteDescription:
-        cleanBrief || `رسانه و مجله تخصصی ${projectName} برای بررسی بی‌طرفانه و راهنمای خرید کاربردی.`,
+        cleanBrief ||
+        `رسانه و مجله تخصصی ${projectName} برای بررسی بی‌طرفانه و راهنمای خرید کاربردی.`,
       tone: 'تحلیلی، بی‌طرف، روشن و قابل فهم برای همه مخاطبان',
       audience: `خوانندگانی که درباره «${topicSnippet.slice(0, 48)}» دنبال پاسخ کوتاه و مقایسه مستند هستند.`,
       advantages: 'پاسخ کوتاه و مستقیم در ابتدای هر مقاله، جدول مقایسه واقعی و جمع‌بندی بی‌طرفانه.',
@@ -96,7 +97,7 @@ export default function SetupPage() {
     setAiBrief(currentBrand.siteDescription);
   }, [state.activeProjectId, currentBrand]);
 
-  const handleAiAutofill = () => {
+  const handleBuildAndConfirm = () => {
     const brief = aiBrief.trim() || `${activeProject.name} (${activeProject.siteType})`;
     setAiLoading(true);
     window.setTimeout(() => {
@@ -105,13 +106,9 @@ export default function SetupPage() {
       setForm(nextBrand);
       updateBrandBook(nextBrand);
       setAiLoading(false);
-      notify('کتابچه برند به‌صورت خودکار ساخته و ذخیره شد. می‌توانید به گام بعدی بروید.');
-    }, 280);
-  };
-
-  const handleSaveAndContinue = () => {
-    updateBrandBook(form);
-    router.push('/keywords');
+      notify('کتابچه برند ساخته و تأیید شد؛ در حال انتقال به گام ۲ (کلیدواژه‌ها)...', 'success');
+      router.push('/keywords');
+    }, 240);
   };
 
   return (
@@ -121,22 +118,21 @@ export default function SetupPage() {
       stepText="گام ۱ از ۶"
       subtitle={`پروژه فعال: ${activeProject.name} (${activeProject.domain})`}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <StepRoleBadge role="confirm" extraText="گام ۱ از ۶ · ساخت خودکار کتابچه برند با یک کلیک" />
-      </div>
-
-      {/* Step 1: 3 Equal-Height Clean Site Type Cards */}
-      <section className="bg-surface border border-border rounded-2xl p-5 sm:p-6 card-elevated flex flex-col gap-4">
-        <div>
-          <h2 className="font-bold text-[16px] text-text-primary">
-            ۱. نوع سایت خود را انتخاب کنید
-          </h2>
-          <p className="text-[13px] text-text-secondary mt-0.5">
-            ساختار درخت موضوعی و قالب محتوای تولیدی به‌صورت خودکار بر اساس نوع سایت شما تنظیم می‌شود.
-          </p>
+      {/* Unified "Start Project" Card: Site Type + 2-Line Brief + Single Primary CTA */}
+      <section className="bg-surface border border-border rounded-2xl p-5 sm:p-6 card-elevated flex flex-col gap-5">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h2 className="font-bold text-[17px] text-text-primary">شروع پروژه</h2>
+            <p className="text-[13px] text-text-secondary mt-0.5 leading-relaxed">
+              نوع سایت خود را انتخاب کنید و در دو خط کسب‌وکارتان را معرفی کنید؛ کتابچه برند
+              (لحن، مخاطب و مزیت‌ها) به‌صورت خودکار ساخته می‌شود.
+            </p>
+          </div>
+          <StepRoleBadge role="auto" extraText="گام ۱ از ۶ · ساخت خودکار" />
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 items-stretch">
+        {/* Site Type Selector */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-stretch">
           {SITE_TYPE_CARDS.map((card) => {
             const Icon = card.icon;
             const selected = activeProject.siteType === card.value;
@@ -146,7 +142,7 @@ export default function SetupPage() {
                 type="button"
                 onClick={() => updateSiteType(card.value)}
                 aria-pressed={selected}
-                className={`text-right rounded-2xl p-4 sm:p-5 border transition-colors flex flex-col justify-between gap-3 cursor-pointer ${
+                className={`text-right rounded-2xl p-4 border transition-colors flex flex-col justify-between gap-2.5 cursor-pointer ${
                   selected
                     ? 'bg-primary-soft/65 border-primary ring-1 ring-primary/20'
                     : 'bg-canvas border-border hover:border-border-strong'
@@ -154,19 +150,19 @@ export default function SetupPage() {
               >
                 <div className="flex items-center justify-between gap-2">
                   <span
-                    className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                    className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
                       selected
                         ? 'bg-primary text-on-primary'
                         : 'bg-surface border border-border text-text-secondary'
                     }`}
                   >
-                    <Icon className="w-5 h-5" />
+                    <Icon className="w-4.5 h-4.5" />
                   </span>
-                  {selected && <CheckCircle2 className="w-5 h-5 text-primary shrink-0" />}
+                  {selected && <CheckCircle2 className="w-4.5 h-4.5 text-primary shrink-0" />}
                 </div>
                 <div>
-                  <p className="font-bold text-[15px] text-text-primary">{card.title}</p>
-                  <p className="text-[12.5px] text-text-secondary leading-relaxed mt-1">
+                  <p className="font-bold text-[14.5px] text-text-primary">{card.title}</p>
+                  <p className="text-[12px] text-text-secondary leading-relaxed mt-1">
                     {card.desc}
                   </p>
                 </div>
@@ -174,84 +170,54 @@ export default function SetupPage() {
             );
           })}
         </div>
-      </section>
 
-      {/* Step 2 (Simple Auto-Pilot Default): Short Business Box + 1-Click Auto Brand Book */}
-      <section className="bg-surface border border-border rounded-2xl p-5 sm:p-6 card-elevated flex flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="font-bold text-[16px] text-text-primary">
-              ۲. کسب‌وکار شما چیست؟
-            </h2>
-            <p className="text-[13px] text-text-secondary mt-0.5">
-              یک جمله کوتاه درباره محصول یا خدمات خود بنویسید؛ بقیهٔ کتابچه برند (لحن، مخاطب و مزیت‌ها) خودکار ساخته می‌شود.
-            </p>
-          </div>
-          <StepRoleBadge role="auto" />
-        </div>
-
-        <div className="rounded-2xl p-4 sm:p-5 bg-primary-soft/50 border border-primary/25 flex flex-col gap-3">
+        {/* 2-Line Brand Summary Input */}
+        <div className="flex flex-col gap-2">
           <label
             htmlFor="ai-brand-brief"
-            className="font-bold text-[13.5px] text-text-primary flex items-center gap-2"
+            className="font-bold text-[13px] text-text-primary flex items-center gap-1.5"
           >
             <Sparkles className="w-4 h-4 text-primary shrink-0" />
-            <span>معرفی کوتاه کسب‌وکار شما</span>
+            <span>معرفی دوخطی کسب‌وکار شما</span>
           </label>
           <textarea
             id="ai-brand-brief"
             rows={2}
             value={aiBrief}
             onChange={(e) => setAiBrief(e.target.value)}
-            placeholder="مثلاً: فروشگاه آنلاین لپ‌تاپ دانشجویی و مهندسی با مشاوره رایگان و ارسال سریع به سراسر ایران..."
-            className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-surface text-[13px] leading-relaxed text-text-primary focus:border-primary focus:outline-none"
+            placeholder="مثلاً: فروشگاه آنلاین لپ‌تاپ دانشجویی و مهندسی با مشاوره رایگان، مقایسه شفاف و ارسال سریع به سراسر ایران..."
+            className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-canvas text-[13px] leading-relaxed text-text-primary focus:border-primary focus:outline-none"
           />
-          <div className="flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              disabled={aiLoading}
-              onClick={handleAiAutofill}
-              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[13px] font-bold transition-colors cursor-pointer disabled:opacity-70"
-            >
-              {aiLoading ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : (
-                <Sparkles className="w-4 h-4" />
-              )}
-              <span>
-                {aiLoading ? 'در حال ساخت خودکار کتابچه برند...' : 'ساخت خودکار کتابچه برند'}
-              </span>
-            </button>
-            <span className="text-[12px] text-text-secondary">
-              بلافاصله در حافظهٔ پروژه ذخیره می‌شود و در کل مقالات استفاده خواهد شد.
-            </span>
-          </div>
         </div>
 
-        {/* Calm 1-Glance Ready Brand Book Summary */}
-        <div className="rounded-2xl bg-canvas border border-border p-4 grid grid-cols-1 md:grid-cols-3 gap-3 text-[12.5px]">
-          <div className="min-w-0">
-            <span className="text-[11px] font-bold text-text-muted block">برند و لحن نوشتار</span>
-            <p className="font-bold text-text-primary mt-0.5 truncate">{form.siteName}</p>
-            <p className="text-text-secondary mt-0.5 line-clamp-2">{form.tone}</p>
-          </div>
-          <div className="min-w-0">
-            <span className="text-[11px] font-bold text-text-muted block">مخاطب هدف</span>
-            <p className="text-text-primary mt-0.5 leading-relaxed line-clamp-2">{form.audience}</p>
-          </div>
-          <div className="min-w-0">
-            <span className="text-[11px] font-bold text-text-muted block">مزیت رقابتی اصلی</span>
-            <p className="text-text-primary mt-0.5 leading-relaxed line-clamp-2">
-              {form.advantages}
-            </p>
-          </div>
+        {/* Single Primary CTA */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-border">
+          <span className="text-[12px] text-text-secondary leading-relaxed">
+            لحن نوشتار، مخاطب هدف و مزیت‌های رقابتی به‌صورت خودکار در حافظهٔ پروژه ذخیره می‌شوند.
+          </span>
+          <button
+            type="button"
+            disabled={aiLoading}
+            onClick={handleBuildAndConfirm}
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[13.5px] font-bold shadow-sm transition-colors cursor-pointer disabled:opacity-70 whitespace-nowrap shrink-0"
+          >
+            {aiLoading ? (
+              <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+            ) : (
+              <Sparkles className="w-4 h-4 shrink-0" />
+            )}
+            <span>
+              {aiLoading ? 'در حال ساخت کتابچه برند...' : 'ساخت و تأیید کتابچه برند'}
+            </span>
+            {!aiLoading && <ArrowLeft className="w-4 h-4 shrink-0" />}
+          </button>
         </div>
       </section>
 
       {/* Collapsible Advanced Brand Book Editor */}
       <CollapsibleAdvanced
-        title="ویرایش پیشرفته کتابچه برند"
-        subtitle="در صورت نیاز می‌توانید نام برند، لحن نوشتار، مخاطب هدف، مزیت‌ها و خطوط قرمز را به‌صورت دستی تغییر دهید."
+        title="ویرایش پیشرفته"
+        subtitle="مشاهده یا ویرایش دستی نام برند، لحن نوشتار، مخاطب هدف، مزیت‌ها و خطوط قرمز"
         badgeText="تنظیم دستی (اختیاری)"
       >
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -296,7 +262,9 @@ export default function SetupPage() {
           </label>
 
           <label className="flex flex-col gap-1.5">
-            <span className="text-[12.5px] font-bold text-text-primary">مزیت رقابتی و خطوط قرمز</span>
+            <span className="text-[12.5px] font-bold text-text-primary">
+              مزیت رقابتی و خطوط قرمز
+            </span>
             <textarea
               rows={2}
               value={`${form.advantages}${form.redLines ? `\nخطوط قرمز: ${form.redLines}` : ''}`}
@@ -324,15 +292,6 @@ export default function SetupPage() {
           </button>
         </div>
       </CollapsibleAdvanced>
-
-      {/* Single Unified Primary CTA */}
-      <WizardBottomBar
-        prevHref="/dashboard"
-        prevLabel="بازگشت به داشبورد"
-        onNext={handleSaveAndContinue}
-        nextLabel="ذخیره و رفتن به کلیدواژه‌ها"
-        helperText="کتابچه برند ذخیره و به گام ۲ (پیشنهاد خودکار کلیدواژه‌ها) منتقل می‌شوید."
-      />
     </AppShell>
   );
 }

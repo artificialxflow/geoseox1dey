@@ -32,11 +32,16 @@ import {
   Search,
   ShieldCheck,
   Wrench,
+  Share2,
+  Copy,
+  Code2,
+  LayoutGrid,
+  ExternalLink,
+  BookOpenText,
 } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { SafeImage } from '@/components/shared/SafeImage';
 import { VisibilityRingGauge } from '@/components/shared/Charts';
-import { WizardBottomBar } from '@/components/shared/WizardNav';
 import { CollapsibleAdvanced, StepRoleBadge } from '@/components/shared/SimpleModeUI';
 import { useApp } from '@/context/AppContext';
 import type {
@@ -49,7 +54,7 @@ import type {
   WordCountMode,
   WordRangeOption,
 } from '@/types';
-import { formatJalaliKey, getTodayJalaliTehran } from '@/utils/jalali';
+import { formatJalaliDisplay, formatJalaliKey, getTodayJalaliTehran } from '@/utils/jalali';
 import {
   formatNumber,
   normalizePersianText,
@@ -59,6 +64,7 @@ import {
 import { generateEditorialCoverDataUrl } from '@/utils/aiCover';
 import { downloadManualPublishZip } from '@/utils/manualPublishZip';
 import { auditStudioDocument, countWords, getPageGoalMeta } from '@/utils/seoAudit';
+import { buildDemoBlogPostFromStudio, buildSocialMediaPack } from '@/utils/socialPack';
 
 const PAGE_TYPE_WORD_RECOMMENDATIONS: Array<{
   type: ContentPageType;
@@ -99,7 +105,7 @@ const WORD_RANGE_OPTIONS: Array<{ value: WordRangeOption; label: string; hint: s
 
 type GenKey = 'article' | 'cover' | 'inlineImages' | 'seoLlms';
 type GenerationMode = 'selective' | 'auto-all';
-type StudioWorkspaceTab = 'text' | 'images' | 'seo';
+type StudioWorkspaceTab = 'text' | 'social' | 'images' | 'seo';
 type TopicGenStatus = 'idle' | 'queued' | 'generating' | 'ready';
 
 export default function StudioPage() {
@@ -116,6 +122,8 @@ export default function StudioPage() {
     toggleTopicSelection,
     toggleFolderTopicsSelection,
     enqueueBatchItems,
+    addBlogPost,
+    updateBlogPost,
     notify,
   } = useApp();
   const doc = state.studioDoc;
@@ -124,6 +132,8 @@ export default function StudioPage() {
 
   const [mode, setMode] = useState<GenerationMode>('selective');
   const [workspaceTab, setWorkspaceTab] = useState<StudioWorkspaceTab>('text');
+  const [socialView, setSocialView] = useState<'cards' | 'json'>('cards');
+  const [demoPublishedSlug, setDemoPublishedSlug] = useState<string | null>(null);
   const [selectorExpanded, setSelectorExpanded] = useState(true);
   const [topicSearch, setTopicSearch] = useState('');
   const [downloadingZip, setDownloadingZip] = useState(false);
@@ -690,28 +700,56 @@ export default function StudioPage() {
     timersRef.current.push(t);
   };
 
+  const socialPack = useMemo(
+    () => buildSocialMediaPack(doc, brandBook, activeProject.name),
+    [doc, brandBook, activeProject.name]
+  );
+
+  const socialPackJson = useMemo(
+    () => JSON.stringify(socialPack, null, 2),
+    [socialPack]
+  );
+
+  const handleCopyText = (text: string, label: string) => {
+    if (typeof navigator !== 'undefined' && navigator.clipboard) {
+      void navigator.clipboard.writeText(text);
+    }
+    notify(`${label} در کلیپ‌بورد کپی شد.`, 'success');
+  };
+
+  const handleDemoPublishToBlog = () => {
+    const todayDisplay = formatJalaliDisplay(formatJalaliKey(getTodayJalaliTehran()));
+    const blogPost = buildDemoBlogPostFromStudio(
+      doc,
+      brandBook?.siteName || activeProject.name,
+      todayDisplay
+    );
+    const exists = state.blogPosts.some((p) => p.slug === blogPost.slug);
+    if (exists) {
+      updateBlogPost(blogPost.slug, blogPost);
+    } else {
+      addBlogPost(blogPost);
+    }
+    setDemoPublishedSlug(blogPost.slug);
+    notify(
+      `مقاله «${blogPost.title}» به‌صورت آزمایشی در وبلاگ محلی سایت منتشر شد.`,
+      'success'
+    );
+  };
+
   return (
     <AppShell
       title="استودیوی تولید محتوا، تصاویر و سئو"
       mobileTitle="استودیو"
       stepText="گام ۴ از ۶"
-      subtitle="با یک کلیک متن، تصاویر، تنظیمات سئو و فایل راهنمای هوش مصنوعی را کامل بسازید و با ممیزی داخلی به امتیاز ۹۰+ برسانید."
+      subtitle="با یک کلیک متن، تصاویر، سئو و پک شبکه‌های اجتماعی را بسازید و پیش‌نمایش مقاله را ببینید."
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <StepRoleBadge role="auto" extraText="گام ۴ از ۶ · ساخت کامل خودکار + ممیزی داخلی تا امتیاز ۹۰+" />
-      </div>
-
-      {/* SIMPLE MODE (Auto-Pilot Default): Active Topic + One Dominant Full-Build CTA */}
+      {/* SIMPLE MODE (Auto-Pilot Default): Active Topic + One Primary CTA ("ساخت کامل خودکار") */}
       <section className="bg-surface border border-border rounded-2xl p-5 sm:p-6 card-elevated flex flex-col gap-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 border-b border-border">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[11px] font-bold text-geo-teal">
-                {doc.promptsApproved ? 'پرامپت تأییدشده از درخت موضوعی' : 'موضوع فعال در استودیو'}
-              </span>
-              <span className={`px-2 py-0.5 rounded-md border text-[10.5px] font-bold ${pageGoalMeta.badgeClass}`}>
-                {pageGoalMeta.shortLabel}
-              </span>
+              <StepRoleBadge role="auto" extraText="گام ۴ از ۶ · ساخت خودکار" />
               {doc.lastSavedText && (
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-primary-soft text-primary text-[10.5px] font-bold">
                   <CheckCircle2 className="w-3 h-3" />
@@ -719,7 +757,7 @@ export default function StudioPage() {
                 </span>
               )}
             </div>
-            <h2 className="font-bold text-[16px] sm:text-[17px] text-text-primary mt-1 break-words">
+            <h2 className="font-bold text-[16px] sm:text-[18px] text-text-primary mt-1.5 leading-snug break-words">
               {doc.title}
             </h2>
           </div>
@@ -728,53 +766,48 @@ export default function StudioPage() {
             className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-border bg-canvas hover:border-primary text-[12px] font-bold text-text-primary whitespace-nowrap shrink-0"
           >
             <ArrowRight className="w-3.5 h-3.5" />
-            <span>تغییر موضوع در درخت</span>
+            <span>تغییر موضوع</span>
           </Link>
         </div>
 
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="min-w-0 flex flex-col gap-1">
-            <p className="text-[13px] text-text-secondary leading-relaxed">
-              تولید یک‌جای <strong className="text-text-primary">متن مقاله، تصویر شاخص، تصاویر داخل صفحه، تنظیمات سئو و فایل راهنمای هوش مصنوعی (llms.txt)</strong>
-              {selectedTopicEntries.length > 0
-                ? ` برای ${formatNumber(selectedTopicEntries.length)} موضوع انتخاب‌شده.`
-                : ' برای موضوع فعال در ویرایشگر.'}
-            </p>
-            <p className="text-[11.5px] text-text-muted">
-              موتور فعال متن: {activeTextProvider} · تصویر: {activeImageProvider}
-            </p>
-          </div>
+          <p className="text-[13px] text-text-secondary leading-relaxed max-w-2xl">
+            با یک کلیک <strong className="text-text-primary">متن کامل، تصویر شاخص، سئو (بهینه‌سازی گوگل)، فایل راهنمای هوش مصنوعی (llms.txt) و پک شبکه‌های اجتماعی</strong>
+            {selectedTopicEntries.length > 0
+              ? ` برای ${formatNumber(selectedTopicEntries.length)} موضوع انتخاب‌شده ساخته می‌شود.`
+              : ' برای موضوع فعال ساخته می‌شود.'}
+          </p>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={handleRunSimpleAutoFull}
-              disabled={Boolean(busyKey) || backgroundGenJob.running}
-              className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-primary hover:bg-primary-hover disabled:opacity-65 text-on-primary text-[13px] font-bold shadow-xs transition-colors cursor-pointer whitespace-nowrap"
-            >
-              {busyKey === 'batch' || backgroundGenJob.running ? (
-                <Loader2 className="w-4 h-4 animate-spin shrink-0" />
-              ) : (
-                <Sparkles className="w-4 h-4 shrink-0" />
-              )}
-              <span>
-                {backgroundGenJob.running
-                  ? 'در حال ساخت خودکار در پس‌زمینه...'
-                  : selectedTopicEntries.length > 0
-                    ? `ساخت کامل خودکار (${formatNumber(selectedTopicEntries.length)} موضوع)`
-                    : 'ساخت کامل خودکار (متن + تصویر + سئو + llms.txt)'}
-              </span>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={handleRunSimpleAutoFull}
+            disabled={Boolean(busyKey) || backgroundGenJob.running}
+            className="w-full lg:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-primary hover:bg-primary-hover disabled:opacity-65 text-on-primary text-[13.5px] font-bold shadow-sm transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          >
+            {busyKey === 'batch' || backgroundGenJob.running ? (
+              <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+            ) : (
+              <Sparkles className="w-4 h-4 shrink-0" />
+            )}
+            <span>
+              {backgroundGenJob.running
+                ? 'در حال ساخت خودکار در پس‌زمینه...'
+                : selectedTopicEntries.length > 0
+                  ? `ساخت کامل خودکار (${formatNumber(selectedTopicEntries.length)} موضوع)`
+                  : 'ساخت کامل خودکار'}
+            </span>
+          </button>
         </div>
 
         {/* Live Background Progress inside Simple Card */}
         {backgroundGenJob.running && (
           <div className="rounded-xl bg-primary-soft/55 border border-primary/35 p-4 flex flex-col gap-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] font-bold">
-              <span className="text-text-primary truncate inline-flex items-center gap-1.5">
+              <span className="text-text-primary inline-flex items-center gap-1.5 min-w-0">
                 <Loader2 className="w-4 h-4 animate-spin text-primary shrink-0" />
-                <span>در حال تولید در پس‌زمینه: {backgroundGenJob.currentTitle}</span>
+                <span className="leading-snug">
+                  در حال تولید در پس‌زمینه: {backgroundGenJob.currentTitle}
+                </span>
               </span>
               <span className="text-primary tabular-nums shrink-0">
                 {formatNumber(backgroundGenJob.completed)} از {formatNumber(backgroundGenJob.total)} (
@@ -792,7 +825,7 @@ export default function StudioPage() {
                 پیشرفت تولید در نوار بالا و سایدبار دیده می‌شود؛ نیازی به ماندن در این صفحه نیست.
               </span>
               <Link
-                href="/publishing"
+                href="/publishing#schedule"
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-geo-teal hover:opacity-95 text-on-geo-teal text-[12px] font-bold whitespace-nowrap"
               >
                 <span>رفتن به صفحه انتشار</span>
@@ -802,47 +835,773 @@ export default function StudioPage() {
           </div>
         )}
 
-        {/* Ready Actions Bar: Enqueue + Download ZIP side-by-side when content is ready */}
+        {/* Ready Actions Bar: Enqueue + Demo Publish to Blog + Download ZIP */}
         {hasReadyContent && !backgroundGenJob.running && (
-          <div className="pt-3 border-t border-border flex flex-wrap items-center justify-between gap-2.5">
-            <span className="text-[12px] font-bold text-primary inline-flex items-center gap-1.5">
-              <CheckCircle2 className="w-4 h-4 shrink-0" />
-              <span>محتوا آماده است — می‌توانید مستقیم به صف انتشار بفرستید یا بسته فشرده بگیرید</span>
-            </span>
-            <div className="flex flex-wrap items-center gap-2">
+          <div className="pt-3 border-t border-border flex flex-col gap-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <span className="text-[12px] font-bold text-primary inline-flex items-center gap-1.5">
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <span>محتوا آماده است — ارسال به صف انتشار، انتشار آزمایشی یا دانلود بسته</span>
+              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleEnqueueSelectedReady}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-geo-teal hover:opacity-95 text-on-geo-teal text-[12px] font-bold transition-opacity cursor-pointer whitespace-nowrap"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  <span>ارسال به صف انتشار</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDemoPublishToBlog}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-primary/35 bg-primary-soft/65 hover:bg-primary-soft text-primary text-[12px] font-bold transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <BookOpenText className="w-3.5 h-3.5 shrink-0" />
+                  <span>انتشار آزمایشی در وبلاگ سایت</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={downloadingZip}
+                  onClick={() => void handleDownloadManualZip()}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-border bg-canvas hover:border-primary text-text-primary text-[12px] font-bold transition-colors cursor-pointer whitespace-nowrap disabled:opacity-60"
+                >
+                  {downloadingZip ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-primary shrink-0" />
+                  ) : (
+                    <FolderDown className="w-3.5 h-3.5 text-primary shrink-0" />
+                  )}
+                  <span>دانلود بسته فشرده (ZIP)</span>
+                </button>
+              </div>
+            </div>
+
+            {demoPublishedSlug && (
+              <div className="rounded-xl bg-geo-teal-soft/45 border border-geo-teal/35 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[12px]">
+                <span className="font-bold text-on-geo-teal-soft">
+                  مقاله فوراً در وبلاگ محلی سایت منتشر شد و قابل مشاهده است:
+                </span>
+                <Link
+                  href={`/blog/${demoPublishedSlug}`}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface border border-geo-teal/40 text-geo-teal font-bold hover:bg-geo-teal hover:text-on-geo-teal transition-colors whitespace-nowrap"
+                >
+                  <span>مشاهده مقاله در وبلاگ</span>
+                  <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                </Link>
+              </div>
+            )}
+          </div>
+        )}
+      </section>
+
+      {/* Output Preview Workspace: Article Preview + Structured Social Media Pack (+ JSON) + Images + SEO */}
+      <section className="min-w-0 bg-surface border border-border rounded-2xl p-4 sm:p-6 card-elevated flex flex-col gap-5">
+        <div
+          className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1.5 rounded-xl bg-canvas border border-border"
+          role="tablist"
+          aria-label="بخش‌های خروجی مقاله"
+        >
+          {(
+            [
+              { id: 'text', label: 'پیش‌نمایش مقاله', icon: FileText },
+              { id: 'social', label: 'پک شبکه‌های اجتماعی', icon: Share2 },
+              { id: 'images', label: 'تصاویر مقاله', icon: Images },
+              { id: 'seo', label: 'تنظیمات سئو', icon: Settings2 },
+            ] as const
+          ).map((tab) => {
+            const Icon = tab.icon;
+            const active = workspaceTab === tab.id;
+            return (
               <button
+                key={tab.id}
                 type="button"
-                onClick={handleEnqueueSelectedReady}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-geo-teal hover:opacity-95 text-on-geo-teal text-[12px] font-bold transition-opacity cursor-pointer whitespace-nowrap"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setWorkspaceTab(tab.id)}
+                className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg text-[12px] font-bold transition-colors cursor-pointer ${
+                  active
+                    ? 'bg-primary text-on-primary shadow-sm'
+                    : 'text-text-secondary hover:text-text-primary hover:bg-surface'
+                }`}
               >
-                <Send className="w-3.5 h-3.5" />
-                <span>ارسال به صف انتشار</span>
+                <Icon className="w-4 h-4 shrink-0" />
+                <span className="leading-snug">{tab.label}</span>
               </button>
-              <button
-                type="button"
-                disabled={downloadingZip}
-                onClick={() => void handleDownloadManualZip()}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-border bg-canvas hover:border-primary text-text-primary text-[12px] font-bold transition-colors cursor-pointer whitespace-nowrap disabled:opacity-60"
+            );
+          })}
+        </div>
+
+        {/* Tab 1: Focused Article Text Editor */}
+        {workspaceTab === 'text' && (
+          <div className="flex flex-col gap-4">
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[12px] font-bold text-text-primary">عنوان مقاله</span>
+              <input
+                type="text"
+                value={doc.title}
+                onChange={(e) => updateStudioDoc({ title: e.target.value })}
+                className="px-3.5 py-2.5 rounded-xl border border-border bg-canvas font-bold text-[15px] text-text-primary focus:border-primary focus:outline-none"
+              />
+            </label>
+
+            <label className="flex flex-col gap-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[12px] font-bold text-on-geo-teal-soft">
+                  پاسخ کوتاه برای هوش مصنوعی (GEO — بهینه‌سازی پاسخ‌های هوشمند)
+                </span>
+                <span
+                  className={`text-[11px] font-bold tabular-nums px-2 py-0.5 rounded-md ${
+                    directAnswerWordCount >= 40 && directAnswerWordCount <= 60
+                      ? 'bg-primary-soft text-primary'
+                      : 'bg-warning-soft text-on-warning-soft'
+                  }`}
+                >
+                  {toPersianDigits(directAnswerWordCount)} کلمه (استاندارد ۴۰ تا ۶۰)
+                </span>
+              </div>
+              <textarea
+                rows={3}
+                value={doc.directAnswer}
+                onChange={(e) => updateStudioDoc({ directAnswer: e.target.value })}
+                className="px-3.5 py-2.5 rounded-xl border border-geo-teal/35 bg-geo-teal-soft/25 text-[13px] leading-relaxed text-text-primary focus:border-geo-teal focus:outline-none"
+              />
+            </label>
+
+            <label className="flex flex-col gap-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[12px] font-bold text-text-primary">متن اصلی مقاله</span>
+                <span className="text-[11px] text-text-secondary tabular-nums">
+                  {formatNumber(countWords(doc.markdownBody))} کلمه
+                </span>
+              </div>
+              <textarea
+                rows={13}
+                value={doc.markdownBody}
+                onChange={(e) => updateStudioDoc({ markdownBody: e.target.value })}
+                className="px-3.5 py-3 rounded-xl border border-border bg-canvas text-[13px] leading-7 text-text-primary focus:border-primary focus:outline-none"
+              />
+            </label>
+          </div>
+        )}
+
+        {/* Tab 2: NEW Structured Social Media Pack (Cards View & Copyable JSON View) */}
+        {workspaceTab === 'social' && (
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-2.5 pb-3 border-b border-border">
+              <div>
+                <h3 className="font-bold text-[15px] text-text-primary">
+                  پک آمادهٔ شبکه‌های اجتماعی از همین مقاله
+                </h3>
+                <p className="text-[12px] text-text-secondary mt-0.5">
+                  قلاب ویدیویی ۳۰ ثانیه‌ای، پیام اصلی، استوری‌بورد ۳ صحنه‌ای و کپشن با هشتگ در دو
+                  نمای کارتی و قالب ساختاریافتهٔ JSON.
+                </p>
+              </div>
+              <div
+                className="inline-flex items-center rounded-xl border border-border bg-canvas p-1 text-[12px]"
+                role="group"
+                aria-label="حالت نمایش پک شبکه‌های اجتماعی"
               >
-                {downloadingZip ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-primary shrink-0" />
-                ) : (
-                  <FolderDown className="w-3.5 h-3.5 text-primary shrink-0" />
-                )}
-                <span>دانلود بسته فشرده انتشار دستی (ZIP)</span>
-              </button>
+                <button
+                  type="button"
+                  onClick={() => setSocialView('cards')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                    socialView === 'cards'
+                      ? 'bg-primary text-on-primary'
+                      : 'text-text-secondary hover:text-text-primary'
+                  }`}
+                >
+                  <LayoutGrid className="w-3.5 h-3.5" />
+                  <span>نمای کارتی</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSocialView('json')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                    socialView === 'json'
+                      ? 'bg-primary text-on-primary'
+                      : 'text-text-secondary hover:text-text-primary'
+                  }`}
+                >
+                  <Code2 className="w-3.5 h-3.5" />
+                  <span>نمای JSON قابل کپی</span>
+                </button>
+              </div>
+            </div>
+
+            {socialView === 'cards' ? (
+              <div className="flex flex-col gap-3.5">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                  {/* Video Hook 30s */}
+                  <div className="rounded-2xl bg-canvas border border-border p-4 flex flex-col justify-between gap-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[12.5px] font-bold text-primary">
+                        قلاب ویدیویی (۳۰ ثانیه — ریلز / شورتس)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleCopyText(socialPack.videoHook30s, 'قلاب ویدیویی')}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-border bg-surface hover:border-primary text-[11px] font-bold text-text-primary cursor-pointer shrink-0"
+                      >
+                        <Copy className="w-3 h-3" />
+                        <span>کپی</span>
+                      </button>
+                    </div>
+                    <p className="text-[13px] leading-relaxed text-text-primary">
+                      {socialPack.videoHook30s}
+                    </p>
+                  </div>
+
+                  {/* Core Message */}
+                  <div className="rounded-2xl bg-canvas border border-border p-4 flex flex-col justify-between gap-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[12.5px] font-bold text-geo-teal">پیام اصلی مقاله</span>
+                      <button
+                        type="button"
+                        onClick={() => handleCopyText(socialPack.coreMessage, 'پیام اصلی مقاله')}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-border bg-surface hover:border-primary text-[11px] font-bold text-text-primary cursor-pointer shrink-0"
+                      >
+                        <Copy className="w-3 h-3" />
+                        <span>کپی</span>
+                      </button>
+                    </div>
+                    <p className="text-[13px] leading-relaxed text-text-primary">
+                      {socialPack.coreMessage}
+                    </p>
+                  </div>
+                </div>
+
+                {/* 3-Scene Visual Storyboard */}
+                <div className="rounded-2xl bg-canvas border border-border p-4 flex flex-col gap-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[13px] font-bold text-text-primary">
+                      راهنمای بصری و استوری‌بورد کوتاه (۳ صحنه)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleCopyText(
+                          socialPack.visualStoryboard
+                            .map(
+                              (s) =>
+                                `صحنه ${toPersianDigits(s.scene)} (${s.timeRange}): تصویر: ${s.visualGuide} | گفتار: ${s.voiceover}`
+                            )
+                            .join('\n'),
+                          'استوری‌بورد ۳ صحنه‌ای'
+                        )
+                      }
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-border bg-surface hover:border-primary text-[11px] font-bold text-text-primary cursor-pointer shrink-0"
+                    >
+                      <Copy className="w-3 h-3" />
+                      <span>کپی استوری‌بورد</span>
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    {socialPack.visualStoryboard.map((sc) => (
+                      <div
+                        key={sc.scene}
+                        className="rounded-xl bg-surface border border-border p-3.5 flex flex-col gap-2"
+                      >
+                        <div className="flex items-center justify-between gap-2 text-[11.5px]">
+                          <span className="font-bold text-primary tabular-nums">
+                            صحنه {toPersianDigits(sc.scene)}
+                          </span>
+                          <span className="text-text-muted tabular-nums">{sc.timeRange}</span>
+                        </div>
+                        <p className="text-[12px] text-text-secondary leading-relaxed">
+                          <strong className="text-text-primary">تصویر: </strong>
+                          {sc.visualGuide}
+                        </p>
+                        <p className="text-[12px] text-text-primary leading-relaxed pt-1 border-t border-border/70">
+                          <strong className="text-geo-teal">گفتار: </strong>
+                          {sc.voiceover}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Caption & Hashtags */}
+                <div className="rounded-2xl bg-canvas border border-border p-4 flex flex-col gap-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[13px] font-bold text-text-primary">
+                      کپشن و هشتگ‌های پیشنهادی
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleCopyText(
+                          `${socialPack.caption}\n\n${socialPack.hashtags.join(' ')}`,
+                          'کپشن و هشتگ‌ها'
+                        )
+                      }
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-border bg-surface hover:border-primary text-[11px] font-bold text-text-primary cursor-pointer shrink-0"
+                    >
+                      <Copy className="w-3 h-3" />
+                      <span>کپی کپشن و هشتگ</span>
+                    </button>
+                  </div>
+                  <p className="text-[12.5px] leading-relaxed text-text-primary whitespace-pre-line">
+                    {socialPack.caption}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-border/70">
+                    {socialPack.hashtags.map((tag) => (
+                      <span
+                        key={tag}
+                        className="px-2.5 py-1 rounded-lg bg-primary-soft text-primary text-[11.5px] font-bold"
+                      >
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="rounded-2xl bg-canvas border border-border p-4 flex flex-col gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[12px] text-text-secondary">
+                    خروجی ساختاریافتهٔ <strong className="text-text-primary">JSON</strong> (فرمت
+                    استاندارد برای اتصال به ابزارهای زمان‌بندی و اتوماسیون محتوا)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => handleCopyText(socialPackJson, 'کد JSON پک شبکه‌های اجتماعی')}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[12px] font-bold cursor-pointer shrink-0"
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                    <span>کپی کامل JSON</span>
+                  </button>
+                </div>
+                <pre
+                  dir="ltr"
+                  className="p-4 rounded-xl bg-[#0F172A] text-emerald-100 text-[12px] leading-6 overflow-x-auto font-mono"
+                >
+                  {socialPackJson}
+                </pre>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Tab 3: Cover & Inline Images */}
+        {workspaceTab === 'images' && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+            <div className="flex flex-col gap-3 rounded-xl border border-border bg-canvas p-4">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="font-bold text-[14px] text-text-primary">تصویر شاخص مقاله</h3>
+                <button
+                  type="button"
+                  onClick={() => runGenerate('cover')}
+                  disabled={Boolean(busyKey)}
+                  className="inline-flex items-center gap-1 text-[12px] font-bold text-primary hover:underline cursor-pointer"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>{generatedFlags.cover ? 'تولید مجدد کاور' : 'ساخت کاور'}</span>
+                </button>
+              </div>
+              <div className="rounded-xl overflow-hidden border border-border bg-surface">
+                <SafeImage
+                  src={doc.coverImage}
+                  alt={doc.title}
+                  width={640}
+                  height={360}
+                  className="w-full h-48 object-cover"
+                />
+              </div>
+              <label className="flex flex-col gap-1">
+                <span className="text-[11px] font-bold text-text-secondary">
+                  پرامپت و متن جایگزین (alt) تصویر شاخص
+                </span>
+                <input
+                  type="text"
+                  value={doc.imagePrompt}
+                  onChange={(e) => updateStudioDoc({ imagePrompt: e.target.value })}
+                  className="px-3 py-2 rounded-lg border border-border bg-surface text-[12px] text-text-primary focus:border-primary focus:outline-none"
+                />
+              </label>
+            </div>
+
+            <div className="flex flex-col gap-3 rounded-xl border border-border bg-canvas p-4">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="font-bold text-[14px] text-text-primary">
+                  تصاویر داخل صفحه ({formatNumber(inlineImages.length)})
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => runGenerate('inlineImages')}
+                  disabled={Boolean(busyKey)}
+                  className="inline-flex items-center gap-1 text-[12px] font-bold text-primary hover:underline cursor-pointer"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>
+                    {inlineImages.length > 0 ? 'تولید مجدد تصاویر' : 'ساخت تصاویر داخلی'}
+                  </span>
+                </button>
+              </div>
+              {inlineImages.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-border-strong bg-surface p-8 text-center text-[12px] text-text-secondary">
+                  هنوز تصویری برای بخش‌های داخلی مقاله ساخته نشده است.
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {inlineImages.map((img) => (
+                    <div
+                      key={img.id}
+                      className="rounded-xl overflow-hidden border border-border bg-surface flex flex-col"
+                    >
+                      <SafeImage
+                        src={img.imageUrl}
+                        alt={img.sectionTitle}
+                        width={320}
+                        height={180}
+                        className="w-full h-32 object-cover"
+                      />
+                      <div className="p-2.5 text-[11px]">
+                        <p className="font-bold text-text-primary">{img.sectionTitle}</p>
+                        <p className="text-text-muted line-clamp-2 mt-0.5">{img.prompt}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Tab 4: SEO Settings & Google Preview */}
+        {workspaceTab === 'seo' && (
+          <div className="flex flex-col gap-4">
+            <label className="flex flex-col gap-1">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[12px] font-bold text-text-primary">
+                  عنوان نمایش در گوگل (Meta Title)
+                </span>
+                <span
+                  className={`text-[11px] font-bold tabular-nums px-2 py-0.5 rounded-md ${
+                    auditReport.metaTitleLength >= 35 && auditReport.metaTitleLength <= 65
+                      ? 'bg-primary-soft text-primary'
+                      : 'bg-warning-soft text-on-warning-soft'
+                  }`}
+                >
+                  {toPersianDigits(auditReport.metaTitleLength)} کاراکتر (استاندارد ۳۵ تا ۶۵)
+                </span>
+              </div>
+              <input
+                type="text"
+                value={doc.metaTitle}
+                onChange={(e) => updateStudioDoc({ metaTitle: e.target.value })}
+                className="px-3.5 py-2.5 rounded-xl border border-border bg-canvas text-[13px] text-text-primary focus:border-primary focus:outline-none"
+              />
+            </label>
+
+            <label className="flex flex-col gap-1">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[12px] font-bold text-text-primary">
+                  توضیحات متا (Meta Description)
+                </span>
+                <span
+                  className={`text-[11px] font-bold tabular-nums px-2 py-0.5 rounded-md ${
+                    auditReport.metaDescriptionLength >= 110 &&
+                    auditReport.metaDescriptionLength <= 165
+                      ? 'bg-primary-soft text-primary'
+                      : 'bg-warning-soft text-on-warning-soft'
+                  }`}
+                >
+                  {toPersianDigits(auditReport.metaDescriptionLength)} کاراکتر (استاندارد ۱۱۰ تا
+                  ۱۶۵)
+                </span>
+              </div>
+              <textarea
+                rows={3}
+                value={doc.metaDescription}
+                onChange={(e) => updateStudioDoc({ metaDescription: e.target.value })}
+                className="px-3.5 py-2.5 rounded-xl border border-border bg-canvas text-[13px] leading-relaxed text-text-primary focus:border-primary focus:outline-none"
+              />
+            </label>
+
+            <label className="flex flex-col gap-1">
+              <span className="text-[12px] font-bold text-text-primary">نشانی صفحه (Slug)</span>
+              <input
+                type="text"
+                dir="ltr"
+                value={doc.slug}
+                onChange={(e) => updateStudioDoc({ slug: e.target.value })}
+                className="px-3.5 py-2.5 rounded-xl border border-border bg-canvas text-[13px] text-text-primary focus:border-primary focus:outline-none"
+              />
+            </label>
+
+            <div className="flex flex-wrap gap-4 pt-1 text-[12px]">
+              <label className="inline-flex items-center gap-2 cursor-pointer text-text-primary">
+                <input
+                  type="checkbox"
+                  checked={doc.hasSchema}
+                  onChange={(e) => updateStudioDoc({ hasSchema: e.target.checked })}
+                  className="accent-primary w-4 h-4"
+                />
+                <span>داده ساختاریافته گوگل (Schema — برچسب‌گذاری استاندارد صفحه)</span>
+              </label>
+              <label className="inline-flex items-center gap-2 cursor-pointer text-text-primary">
+                <input
+                  type="checkbox"
+                  checked={doc.hasFaq}
+                  onChange={(e) => updateStudioDoc({ hasFaq: e.target.checked })}
+                  className="accent-primary w-4 h-4"
+                />
+                <span>سؤالات متداول (FAQ)</span>
+              </label>
+            </div>
+
+            {/* Simple 2-Control Site-Wide llms.txt Participation */}
+            <div className="rounded-xl border border-border bg-canvas/85 p-3.5 flex flex-col gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="inline-flex items-center gap-2.5 cursor-pointer text-[12.5px] font-bold text-text-primary">
+                  <input
+                    type="checkbox"
+                    checked={doc.hasLlmsTxt}
+                    onChange={(e) => updateStudioDoc({ hasLlmsTxt: e.target.checked })}
+                    className="accent-primary w-4 h-4 shrink-0"
+                  />
+                  <span>درج در فایل راهنمای هوش مصنوعی (llms.txt) کل سایت</span>
+                </label>
+                <Link
+                  href="/publishing#llms-manager"
+                  className="text-[11px] font-bold text-primary hover:underline whitespace-nowrap"
+                >
+                  مدیریت فایل واحد در انتشار ←
+                </Link>
+              </div>
+
+              <label className="flex flex-col gap-1">
+                <span className="text-[11.5px] font-bold text-text-secondary">
+                  توضیح کوتاه برای هوش مصنوعی (۱ خط)
+                </span>
+                <input
+                  type="text"
+                  value={doc.llmsOneLiner ?? ''}
+                  onChange={(e) => updateStudioDoc({ llmsOneLiner: e.target.value })}
+                  placeholder="یک جمله خلاصه و دقیق درباره این صفحه برای درج در فایل llms.txt سایت..."
+                  className="px-3 py-2 rounded-xl border border-border bg-surface text-[12.5px] text-text-primary placeholder:text-text-secondary focus:border-primary focus:outline-none"
+                />
+              </label>
+            </div>
+
+            <div className="rounded-xl border border-border bg-canvas p-4 flex flex-col gap-1">
+              <span className="text-[11px] font-bold text-text-secondary">
+                پیش‌نمایش نتیجه گوگل
+              </span>
+              <span className="text-[11px] text-text-muted break-all" dir="ltr">
+                https://{activeProject.domain}/blog/{doc.slug || 'article'}
+              </span>
+              <span className="text-[14px] font-bold text-primary leading-snug">
+                {doc.metaTitle || doc.title}
+              </span>
+              <p className="text-[12px] text-text-secondary line-clamp-2 leading-relaxed">
+                {doc.metaDescription}
+              </p>
             </div>
           </div>
         )}
       </section>
 
-      {/* COLLAPSIBLE ADVANCED CONTROLS: Page Goal, Word Count, Multi-Topic Tree, Per-Section Generator */}
+      {/* COLLAPSIBLE ADVANCED & QUALITY: Audit 0-100 + Optimization Log + Word Count + Page Goal + Provider + Selective Generator */}
       <CollapsibleAdvanced
-        title="تنظیمات حرفه‌ای (تعداد کلمه، هدف صفحه، انتخاب دسته‌ای موضوعات و تولید تک‌تک بخش‌ها)"
-        subtitle="تفکیک مقاله وبلاگی از صفحه خدمات/فروش، تعیین دستی تعداد کلمات، انتخاب چندگانه از درخت موضوعی و اجرای جداگانه هر بخش"
-        badgeText="تنظیم دستی (اختیاری)"
+        title="تنظیمات پیشرفته و کیفیت"
+        subtitle="ممیزی ۰ تا ۱۰۰ سئو و GEO، اصلاح خودکار، لاگ بهینه‌سازی، هدف صفحه، تعداد کلمات، موتور هوش مصنوعی و تولید انتخابی"
+        badgeText={`امتیاز کیفیت: ${toPersianDigits(auditReport.totalScore)} از ۱۰۰`}
       >
-      <section className="bg-canvas border border-border rounded-2xl p-4 sm:p-5 flex flex-col gap-4">
+        {/* Detailed 0-100 Audit & Optimization Log Grid */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+          {/* Card 1: Internal SEO & GEO Score + Auto-Fix Loop */}
+          <div className="lg:col-span-7 bg-canvas border border-border rounded-2xl p-4 flex flex-col gap-3.5">
+            <div className="flex items-start justify-between gap-2 pb-3 border-b border-border">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="w-8 h-8 rounded-xl bg-primary-soft text-primary flex items-center justify-center shrink-0">
+                  <ShieldCheck className="w-4 h-4" />
+                </span>
+                <div className="min-w-0">
+                  <h3 className="font-bold text-[13.5px] text-text-primary leading-snug">
+                    ممیزی داخلی سئو (بهینه‌سازی گوگل) و GEO (بهینه‌سازی پاسخ هوش مصنوعی)
+                  </h3>
+                  <p className="text-[11px] text-text-secondary">{auditReport.gradeLabel}</p>
+                </div>
+              </div>
+              <span
+                className={`px-2 py-0.5 rounded-md border text-[10.5px] font-bold shrink-0 ${pageGoalMeta.badgeClass}`}
+              >
+                {pageGoalMeta.shortLabel}
+              </span>
+            </div>
+
+            <div className="flex items-center justify-between gap-3">
+              <div className="shrink-0">
+                <VisibilityRingGauge score={auditReport.totalScore} />
+              </div>
+              <div className="flex-1 min-w-0 flex flex-col gap-2">
+                <div className="flex items-baseline justify-between gap-1">
+                  <span className="text-[11.5px] text-text-secondary">امتیاز فعلی</span>
+                  <span className="font-bold text-[16px] text-text-primary tabular-nums">
+                    {toPersianDigits(auditReport.totalScore)} از ۱۰۰
+                  </span>
+                </div>
+                <div className="w-full h-2 rounded-full bg-surface overflow-hidden border border-border/70">
+                  <div
+                    className={`h-full transition-all duration-300 ${
+                      auditReport.totalScore >= 90
+                        ? 'bg-primary'
+                        : auditReport.totalScore >= 75
+                          ? 'bg-geo-teal'
+                          : 'bg-warning'
+                    }`}
+                    style={{ width: `${Math.max(6, auditReport.totalScore)}%` }}
+                  />
+                </div>
+                <p className="text-[11px] text-text-secondary tabular-nums">
+                  {auditReport.failingChecks.length === 0
+                    ? 'همهٔ ۷ شاخص استاندارد پاس شده است.'
+                    : `${toPersianDigits(auditReport.failingChecks.length)} مورد نیازمند اصلاح تا سقف ۹۰+`}
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleRunAutoFix}
+              disabled={autoFixing}
+              className="w-full py-2.5 px-3.5 rounded-xl bg-primary hover:bg-primary-hover disabled:opacity-65 text-on-primary text-[12.5px] font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            >
+              {autoFixing ? (
+                <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+              ) : (
+                <Wrench className="w-4 h-4 shrink-0" />
+              )}
+              <span>
+                {autoFixing
+                  ? 'در حال اصلاح خودکار ایرادها...'
+                  : 'اصلاح خودکار ایرادها (تا امتیاز ۹۰+)'}
+              </span>
+            </button>
+
+            {lastAutoFixNote && (
+              <div className="rounded-xl bg-primary-soft/65 border border-primary/30 px-3 py-2 text-[11.5px] font-medium text-on-primary-soft leading-relaxed">
+                {lastAutoFixNote}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-border">
+              {auditReport.checks.map((check) => (
+                <div
+                  key={check.id}
+                  className={`rounded-xl border px-2.5 py-2 flex items-start gap-2 text-[11.5px] ${
+                    check.passed
+                      ? 'bg-surface border-border/80'
+                      : 'bg-warning-soft/35 border-warning/35'
+                  }`}
+                >
+                  {check.passed ? (
+                    <CheckCircle2 className="w-3.5 h-3.5 text-primary shrink-0 mt-0.5" />
+                  ) : (
+                    <AlertCircle className="w-3.5 h-3.5 text-on-warning-soft shrink-0 mt-0.5" />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className={`font-bold leading-snug ${
+                          check.passed ? 'text-text-primary' : 'text-on-warning-soft'
+                        }`}
+                      >
+                        {check.label}
+                      </span>
+                      <span className="text-[10.5px] font-bold text-text-secondary tabular-nums shrink-0">
+                        {toPersianDigits(check.score)}/{toPersianDigits(check.maxScore)}
+                      </span>
+                    </div>
+                    <p className="text-[10.5px] text-text-secondary mt-0.5 leading-relaxed">
+                      {check.detail}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Card 2: Optimization Log + Active AI Provider Info */}
+          <div className="lg:col-span-5 flex flex-col gap-3.5">
+            <div className="bg-canvas border border-border rounded-2xl p-4 flex flex-col gap-1.5 text-[12px]">
+              <span className="font-bold text-text-primary">موتورهای هوش مصنوعی فعال</span>
+              <p className="text-text-secondary">
+                متن: <strong className="text-text-primary">{activeTextProvider}</strong> · تصویر:{' '}
+                <strong className="text-text-primary">{activeImageProvider}</strong>
+              </p>
+            </div>
+
+            <div className="bg-canvas border border-border rounded-2xl p-4 flex flex-col gap-3">
+              <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-border">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="w-7 h-7 rounded-lg bg-geo-teal-soft text-geo-teal flex items-center justify-center shrink-0">
+                    <History className="w-3.5 h-3.5" />
+                  </span>
+                  <h3 className="font-bold text-[13px] text-text-primary">لاگ بهینه‌سازی</h3>
+                </div>
+                <span className="text-[11px] font-bold text-text-secondary tabular-nums">
+                  {toPersianDigits(state.optimizationLogs.length)} ثبت
+                </span>
+              </div>
+
+              {state.optimizationLogs.length === 0 ? (
+                <p className="text-[11.5px] text-text-secondary leading-relaxed">
+                  هنوز اصلاح خودکاری ثبت نشده است. با اجرای دکمهٔ «اصلاح خودکار ایرادها»، تاریخچهٔ
+                  ارتقای امتیاز اینجا ثبت می‌شود.
+                </p>
+              ) : (
+                <div className="flex flex-col gap-2">
+                  {(showAllLogs
+                    ? state.optimizationLogs
+                    : state.optimizationLogs.slice(0, 4)
+                  ).map((entry) => (
+                    <div
+                      key={entry.id}
+                      className="rounded-xl border border-border bg-surface p-2.5 flex flex-col gap-1.5"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="text-[11.5px] font-bold text-text-primary leading-snug">
+                          {entry.title}
+                        </p>
+                        <span className="px-1.5 py-0.5 rounded-md bg-primary-soft text-primary text-[10.5px] font-bold tabular-nums shrink-0">
+                          {toPersianDigits(entry.scoreBefore)} ←{' '}
+                          {toPersianDigits(entry.scoreAfter)}
+                        </span>
+                      </div>
+                      <ul className="text-[10.5px] text-text-secondary space-y-0.5 pr-3 list-disc">
+                        {entry.fixedIssues.slice(0, 2).map((fix, idx) => (
+                          <li key={idx} className="leading-relaxed">
+                            {fix}
+                          </li>
+                        ))}
+                      </ul>
+                      <p className="text-[10px] text-text-muted tabular-nums">
+                        {entry.timestampText}
+                      </p>
+                    </div>
+                  ))}
+
+                  {state.optimizationLogs.length > 4 && (
+                    <button
+                      type="button"
+                      onClick={() => setShowAllLogs((prev) => !prev)}
+                      className="text-[11px] font-bold text-primary hover:underline text-center pt-1 cursor-pointer"
+                    >
+                      {showAllLogs
+                        ? 'نمایش کمتر'
+                        : `مشاهدهٔ همهٔ ${toPersianDigits(state.optimizationLogs.length)} رکورد لاگ`}
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <section className="bg-canvas border border-border rounded-2xl p-4 sm:p-5 flex flex-col gap-4">
 
         {/* Page Goal Selector: Blog / Guide vs Service / Sales */}
         <div className="flex flex-col gap-2.5 pb-3.5 border-b border-border">
@@ -1529,508 +2288,6 @@ export default function StudioPage() {
         )}
       </section>
       </CollapsibleAdvanced>
-
-      {/* Focused 3-Tab Content Workspace + Sidebar Internal SEO/GEO Audit & Optimization Log */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-        <section className="xl:col-span-8 min-w-0 bg-surface border border-border rounded-2xl p-4 sm:p-6 card-elevated flex flex-col gap-5">
-          <div
-            className="grid grid-cols-3 gap-2 p-1.5 rounded-xl bg-canvas border border-border"
-            role="tablist"
-            aria-label="بخش‌های خروجی مقاله"
-          >
-            {(
-              [
-                { id: 'text', label: 'متن مقاله', icon: FileText },
-                { id: 'images', label: 'تصاویر', icon: Images },
-                { id: 'seo', label: 'تنظیمات سئو', icon: Settings2 },
-              ] as const
-            ).map((tab) => {
-              const Icon = tab.icon;
-              const active = workspaceTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setWorkspaceTab(tab.id)}
-                  className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-[12px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
-                    active
-                      ? 'bg-primary text-on-primary shadow-sm'
-                      : 'text-text-secondary hover:text-text-primary hover:bg-surface'
-                  }`}
-                >
-                  <Icon className="w-4 h-4 shrink-0" />
-                  <span>{tab.label}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Tab 1: Focused Article Text Editor */}
-          {workspaceTab === 'text' && (
-            <div className="flex flex-col gap-4">
-              <label className="flex flex-col gap-1.5">
-                <span className="text-[12px] font-bold text-text-primary">عنوان مقاله</span>
-                <input
-                  type="text"
-                  value={doc.title}
-                  onChange={(e) => updateStudioDoc({ title: e.target.value })}
-                  className="px-3.5 py-2.5 rounded-xl border border-border bg-canvas font-bold text-[15px] text-text-primary focus:border-primary focus:outline-none"
-                />
-              </label>
-
-              <label className="flex flex-col gap-1.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-[12px] font-bold text-on-geo-teal-soft">
-                    پاسخ کوتاه برای هوش مصنوعی (GEO)
-                  </span>
-                  <span
-                    className={`text-[11px] font-bold tabular-nums px-2 py-0.5 rounded-md ${
-                      directAnswerWordCount >= 40 && directAnswerWordCount <= 60
-                        ? 'bg-primary-soft text-primary'
-                        : 'bg-warning-soft text-on-warning-soft'
-                    }`}
-                  >
-                    {toPersianDigits(directAnswerWordCount)} کلمه (استاندارد ۴۰ تا ۶۰)
-                  </span>
-                </div>
-                <textarea
-                  rows={3}
-                  value={doc.directAnswer}
-                  onChange={(e) => updateStudioDoc({ directAnswer: e.target.value })}
-                  className="px-3.5 py-2.5 rounded-xl border border-geo-teal/35 bg-geo-teal-soft/25 text-[13px] leading-relaxed text-text-primary focus:border-geo-teal focus:outline-none"
-                />
-              </label>
-
-              <label className="flex flex-col gap-1.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-[12px] font-bold text-text-primary">متن اصلی مقاله</span>
-                  <span className="text-[11px] text-text-secondary tabular-nums">
-                    {formatNumber(countWords(doc.markdownBody))} کلمه
-                  </span>
-                </div>
-                <textarea
-                  rows={13}
-                  value={doc.markdownBody}
-                  onChange={(e) => updateStudioDoc({ markdownBody: e.target.value })}
-                  className="px-3.5 py-3 rounded-xl border border-border bg-canvas text-[13px] leading-7 text-text-primary focus:border-primary focus:outline-none"
-                />
-              </label>
-            </div>
-          )}
-
-          {/* Tab 2: Cover & Inline Images */}
-          {workspaceTab === 'images' && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
-              <div className="flex flex-col gap-3 rounded-xl border border-border bg-canvas p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="font-bold text-[14px] text-text-primary">تصویر شاخص مقاله</h3>
-                  <button
-                    type="button"
-                    onClick={() => runGenerate('cover')}
-                    disabled={Boolean(busyKey)}
-                    className="inline-flex items-center gap-1 text-[12px] font-bold text-primary hover:underline cursor-pointer"
-                  >
-                    <Sparkles className="w-3.5 h-3.5" />
-                    <span>{generatedFlags.cover ? 'تولید مجدد کاور' : 'ساخت کاور'}</span>
-                  </button>
-                </div>
-                <div className="rounded-xl overflow-hidden border border-border bg-surface">
-                  <SafeImage
-                    src={doc.coverImage}
-                    alt={doc.title}
-                    width={640}
-                    height={360}
-                    className="w-full h-48 object-cover"
-                  />
-                </div>
-                <label className="flex flex-col gap-1">
-                  <span className="text-[11px] font-bold text-text-secondary">
-                    پرامپت و متن جایگزین (alt) تصویر شاخص
-                  </span>
-                  <input
-                    type="text"
-                    value={doc.imagePrompt}
-                    onChange={(e) => updateStudioDoc({ imagePrompt: e.target.value })}
-                    className="px-3 py-2 rounded-lg border border-border bg-surface text-[12px] text-text-primary focus:border-primary focus:outline-none"
-                  />
-                </label>
-              </div>
-
-              <div className="flex flex-col gap-3 rounded-xl border border-border bg-canvas p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="font-bold text-[14px] text-text-primary">
-                    تصاویر داخل صفحه ({formatNumber(inlineImages.length)})
-                  </h3>
-                  <button
-                    type="button"
-                    onClick={() => runGenerate('inlineImages')}
-                    disabled={Boolean(busyKey)}
-                    className="inline-flex items-center gap-1 text-[12px] font-bold text-primary hover:underline cursor-pointer"
-                  >
-                    <Sparkles className="w-3.5 h-3.5" />
-                    <span>
-                      {inlineImages.length > 0 ? 'تولید مجدد تصاویر' : 'ساخت تصاویر داخلی'}
-                    </span>
-                  </button>
-                </div>
-                {inlineImages.length === 0 ? (
-                  <div className="rounded-xl border border-dashed border-border-strong bg-surface p-8 text-center text-[12px] text-text-secondary">
-                    هنوز تصویری برای بخش‌های داخلی مقاله ساخته نشده است.
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {inlineImages.map((img) => (
-                      <div
-                        key={img.id}
-                        className="rounded-xl overflow-hidden border border-border bg-surface flex flex-col"
-                      >
-                        <SafeImage
-                          src={img.imageUrl}
-                          alt={img.sectionTitle}
-                          width={320}
-                          height={180}
-                          className="w-full h-32 object-cover"
-                        />
-                        <div className="p-2.5 text-[11px]">
-                          <p className="font-bold text-text-primary">{img.sectionTitle}</p>
-                          <p className="text-text-muted line-clamp-2 mt-0.5">{img.prompt}</p>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* Tab 3: SEO Settings & Google Preview */}
-          {workspaceTab === 'seo' && (
-            <div className="flex flex-col gap-4">
-              <label className="flex flex-col gap-1">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-[12px] font-bold text-text-primary">
-                    عنوان نمایش در گوگل (Meta Title)
-                  </span>
-                  <span
-                    className={`text-[11px] font-bold tabular-nums px-2 py-0.5 rounded-md ${
-                      auditReport.metaTitleLength >= 35 && auditReport.metaTitleLength <= 65
-                        ? 'bg-primary-soft text-primary'
-                        : 'bg-warning-soft text-on-warning-soft'
-                    }`}
-                  >
-                    {toPersianDigits(auditReport.metaTitleLength)} کاراکتر (استاندارد ۳۵ تا ۶۵)
-                  </span>
-                </div>
-                <input
-                  type="text"
-                  value={doc.metaTitle}
-                  onChange={(e) => updateStudioDoc({ metaTitle: e.target.value })}
-                  className="px-3.5 py-2.5 rounded-xl border border-border bg-canvas text-[13px] text-text-primary focus:border-primary focus:outline-none"
-                />
-              </label>
-
-              <label className="flex flex-col gap-1">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-[12px] font-bold text-text-primary">
-                    توضیحات متا (Meta Description)
-                  </span>
-                  <span
-                    className={`text-[11px] font-bold tabular-nums px-2 py-0.5 rounded-md ${
-                      auditReport.metaDescriptionLength >= 110 &&
-                      auditReport.metaDescriptionLength <= 165
-                        ? 'bg-primary-soft text-primary'
-                        : 'bg-warning-soft text-on-warning-soft'
-                    }`}
-                  >
-                    {toPersianDigits(auditReport.metaDescriptionLength)} کاراکتر (استاندارد ۱۱۰ تا
-                    ۱۶۵)
-                  </span>
-                </div>
-                <textarea
-                  rows={3}
-                  value={doc.metaDescription}
-                  onChange={(e) => updateStudioDoc({ metaDescription: e.target.value })}
-                  className="px-3.5 py-2.5 rounded-xl border border-border bg-canvas text-[13px] leading-relaxed text-text-primary focus:border-primary focus:outline-none"
-                />
-              </label>
-
-              <label className="flex flex-col gap-1">
-                <span className="text-[12px] font-bold text-text-primary">نشانی صفحه (Slug)</span>
-                <input
-                  type="text"
-                  dir="ltr"
-                  value={doc.slug}
-                  onChange={(e) => updateStudioDoc({ slug: e.target.value })}
-                  className="px-3.5 py-2.5 rounded-xl border border-border bg-canvas text-[13px] text-text-primary focus:border-primary focus:outline-none"
-                />
-              </label>
-
-              <div className="flex flex-wrap gap-4 pt-1 text-[12px]">
-                <label className="inline-flex items-center gap-2 cursor-pointer text-text-primary">
-                  <input
-                    type="checkbox"
-                    checked={doc.hasSchema}
-                    onChange={(e) => updateStudioDoc({ hasSchema: e.target.checked })}
-                    className="accent-primary w-4 h-4"
-                  />
-                  <span>داده ساختاریافته (Schema)</span>
-                </label>
-                <label className="inline-flex items-center gap-2 cursor-pointer text-text-primary">
-                  <input
-                    type="checkbox"
-                    checked={doc.hasFaq}
-                    onChange={(e) => updateStudioDoc({ hasFaq: e.target.checked })}
-                    className="accent-primary w-4 h-4"
-                  />
-                  <span>سؤالات متداول (FAQ)</span>
-                </label>
-              </div>
-
-              {/* Simple 2-Control Site-Wide llms.txt Participation */}
-              <div className="rounded-xl border border-border bg-canvas/85 p-3.5 flex flex-col gap-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <label className="inline-flex items-center gap-2.5 cursor-pointer text-[12.5px] font-bold text-text-primary">
-                    <input
-                      type="checkbox"
-                      checked={doc.hasLlmsTxt}
-                      onChange={(e) => updateStudioDoc({ hasLlmsTxt: e.target.checked })}
-                      className="accent-primary w-4 h-4 shrink-0"
-                    />
-                    <span>درج در فایل llms.txt کل سایت</span>
-                  </label>
-                  <Link
-                    href="/publishing#llms-manager"
-                    className="text-[11px] font-bold text-primary hover:underline whitespace-nowrap"
-                  >
-                    مدیریت فایل واحد در انتشار ←
-                  </Link>
-                </div>
-
-                <label className="flex flex-col gap-1">
-                  <span className="text-[11.5px] font-bold text-text-secondary">
-                    توضیح کوتاه برای هوش مصنوعی (۱ خط)
-                  </span>
-                  <input
-                    type="text"
-                    value={doc.llmsOneLiner ?? ''}
-                    onChange={(e) => updateStudioDoc({ llmsOneLiner: e.target.value })}
-                    placeholder="یک جمله خلاصه و دقیق درباره این صفحه برای درج در فایل llms.txt سایت..."
-                    className="px-3 py-2 rounded-xl border border-border bg-surface text-[12.5px] text-text-primary placeholder:text-text-secondary focus:border-primary focus:outline-none"
-                  />
-                </label>
-              </div>
-
-              <div className="rounded-xl border border-border bg-canvas p-4 flex flex-col gap-1">
-                <span className="text-[11px] font-bold text-text-secondary">
-                  پیش‌نمایش نتیجه گوگل
-                </span>
-                <span className="text-[11px] text-text-muted truncate" dir="ltr">
-                  https://{activeProject.domain}/blog/{doc.slug || 'article'}
-                </span>
-                <span className="text-[14px] font-bold text-primary line-clamp-1">
-                  {doc.metaTitle || doc.title}
-                </span>
-                <p className="text-[12px] text-text-secondary line-clamp-2 leading-relaxed">
-                  {doc.metaDescription}
-                </p>
-              </div>
-            </div>
-          )}
-        </section>
-
-        {/* Compact Sidebar Column: Internal SEO & GEO Audit Card + Auto-Fix to 90+ + Optimization Log */}
-        <aside className="xl:col-span-4 min-w-0 flex flex-col gap-4 xl:sticky xl:top-20">
-          {/* Card 1: Internal SEO & GEO Score + Auto-Fix Loop */}
-          <div className="bg-surface border border-border rounded-2xl p-4 card-elevated flex flex-col gap-3.5">
-            <div className="flex items-start justify-between gap-2 pb-3 border-b border-border">
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="w-8 h-8 rounded-xl bg-primary-soft text-primary flex items-center justify-center shrink-0">
-                  <ShieldCheck className="w-4 h-4" />
-                </span>
-                <div className="min-w-0">
-                  <h3 className="font-bold text-[13.5px] text-text-primary truncate">
-                    ممیزی داخلی سئو و GEO
-                  </h3>
-                  <p className="text-[11px] text-text-secondary">{auditReport.gradeLabel}</p>
-                </div>
-              </div>
-              <span
-                className={`px-2 py-0.5 rounded-md border text-[10.5px] font-bold shrink-0 ${pageGoalMeta.badgeClass}`}
-              >
-                {pageGoalMeta.shortLabel}
-              </span>
-            </div>
-
-            <div className="flex items-center justify-between gap-3">
-              <div className="shrink-0">
-                <VisibilityRingGauge score={auditReport.totalScore} />
-              </div>
-              <div className="flex-1 min-w-0 flex flex-col gap-2">
-                <div className="flex items-baseline justify-between gap-1">
-                  <span className="text-[11.5px] text-text-secondary">امتیاز فعلی</span>
-                  <span className="font-bold text-[16px] text-text-primary tabular-nums">
-                    {toPersianDigits(auditReport.totalScore)} از ۱۰۰
-                  </span>
-                </div>
-                <div className="w-full h-2 rounded-full bg-canvas overflow-hidden border border-border/70">
-                  <div
-                    className={`h-full transition-all duration-300 ${
-                      auditReport.totalScore >= 90
-                        ? 'bg-primary'
-                        : auditReport.totalScore >= 75
-                          ? 'bg-geo-teal'
-                          : 'bg-warning'
-                    }`}
-                    style={{ width: `${Math.max(6, auditReport.totalScore)}%` }}
-                  />
-                </div>
-                <p className="text-[11px] text-text-secondary tabular-nums">
-                  {auditReport.failingChecks.length === 0
-                    ? 'همهٔ ۷ شاخص استاندارد پاس شده است.'
-                    : `${toPersianDigits(auditReport.failingChecks.length)} مورد نیازمند اصلاح تا سقف ۹۰+`}
-                </p>
-              </div>
-            </div>
-
-            {/* Auto-Fix to 90+ Button */}
-            <button
-              type="button"
-              onClick={handleRunAutoFix}
-              disabled={autoFixing}
-              className="w-full py-2.5 px-3.5 rounded-xl bg-primary hover:bg-primary-hover disabled:opacity-65 text-on-primary text-[12.5px] font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
-            >
-              {autoFixing ? (
-                <Loader2 className="w-4 h-4 animate-spin shrink-0" />
-              ) : (
-                <Wrench className="w-4 h-4 shrink-0" />
-              )}
-              <span>
-                {autoFixing
-                  ? 'در حال اصلاح خودکار ایرادها...'
-                  : 'اصلاح خودکار ایرادها (تا امتیاز ۹۰+)'}
-              </span>
-            </button>
-
-            {lastAutoFixNote && (
-              <div className="rounded-xl bg-primary-soft/65 border border-primary/30 px-3 py-2 text-[11.5px] font-medium text-on-primary-soft leading-relaxed">
-                {lastAutoFixNote}
-              </div>
-            )}
-
-            {/* Detailed 7 Real Checks */}
-            <div className="flex flex-col gap-2 pt-2 border-t border-border">
-              {auditReport.checks.map((check) => (
-                <div
-                  key={check.id}
-                  className={`rounded-xl border px-2.5 py-2 flex items-start gap-2 text-[11.5px] ${
-                    check.passed
-                      ? 'bg-canvas/70 border-border/80'
-                      : 'bg-warning-soft/35 border-warning/35'
-                  }`}
-                >
-                  {check.passed ? (
-                    <CheckCircle2 className="w-3.5 h-3.5 text-primary shrink-0 mt-0.5" />
-                  ) : (
-                    <AlertCircle className="w-3.5 h-3.5 text-on-warning-soft shrink-0 mt-0.5" />
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <span
-                        className={`font-bold leading-snug ${
-                          check.passed ? 'text-text-primary' : 'text-on-warning-soft'
-                        }`}
-                      >
-                        {check.label}
-                      </span>
-                      <span className="text-[10.5px] font-bold text-text-secondary tabular-nums shrink-0">
-                        {toPersianDigits(check.score)}/{toPersianDigits(check.maxScore)}
-                      </span>
-                    </div>
-                    <p className="text-[10.5px] text-text-secondary mt-0.5 leading-relaxed">
-                      {check.detail}
-                    </p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Card 2: Compact Optimization Log */}
-          <div className="bg-surface border border-border rounded-2xl p-4 card-elevated flex flex-col gap-3">
-            <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-border">
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="w-7 h-7 rounded-lg bg-geo-teal-soft text-geo-teal flex items-center justify-center shrink-0">
-                  <History className="w-3.5 h-3.5" />
-                </span>
-                <h3 className="font-bold text-[13px] text-text-primary truncate">
-                  لاگ بهینه‌سازی
-                </h3>
-              </div>
-              <span className="text-[11px] font-bold text-text-secondary tabular-nums">
-                {toPersianDigits(state.optimizationLogs.length)} ثبت
-              </span>
-            </div>
-
-            {state.optimizationLogs.length === 0 ? (
-              <p className="text-[11.5px] text-text-secondary leading-relaxed">
-                هنوز اصلاح خودکاری ثبت نشده است. با اجرای دکمهٔ «اصلاح خودکار ایرادها»، تاریخچهٔ
-                ارتقای امتیاز اینجا ثبت می‌شود.
-              </p>
-            ) : (
-              <div className="flex flex-col gap-2">
-                {(showAllLogs ? state.optimizationLogs : state.optimizationLogs.slice(0, 4)).map(
-                  (entry) => (
-                    <div
-                      key={entry.id}
-                      className="rounded-xl border border-border bg-canvas/80 p-2.5 flex flex-col gap-1.5"
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <p className="text-[11.5px] font-bold text-text-primary line-clamp-1">
-                          {entry.title}
-                        </p>
-                        <span className="px-1.5 py-0.5 rounded-md bg-primary-soft text-primary text-[10.5px] font-bold tabular-nums shrink-0">
-                          {toPersianDigits(entry.scoreBefore)} ← {toPersianDigits(entry.scoreAfter)}
-                        </span>
-                      </div>
-                      <ul className="text-[10.5px] text-text-secondary space-y-0.5 pr-3 list-disc">
-                        {entry.fixedIssues.slice(0, 2).map((fix, idx) => (
-                          <li key={idx} className="leading-relaxed">
-                            {fix}
-                          </li>
-                        ))}
-                      </ul>
-                      <p className="text-[10px] text-text-muted tabular-nums">
-                        {entry.timestampText}
-                      </p>
-                    </div>
-                  )
-                )}
-
-                {state.optimizationLogs.length > 4 && (
-                  <button
-                    type="button"
-                    onClick={() => setShowAllLogs((prev) => !prev)}
-                    className="text-[11px] font-bold text-primary hover:underline text-center pt-1 cursor-pointer"
-                  >
-                    {showAllLogs
-                      ? 'نمایش کمتر'
-                      : `مشاهدهٔ همهٔ ${toPersianDigits(state.optimizationLogs.length)} رکورد لاگ`}
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
-        </aside>
-      </div>
-
-      <WizardBottomBar
-        prevHref="/clusters"
-        prevLabel="گام قبلی (درخت موضوعی)"
-        nextHref="/publishing"
-        nextLabel="ادامه به تنظیم انتشار"
-      />
     </AppShell>
   );
 }

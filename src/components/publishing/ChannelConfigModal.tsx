@@ -294,6 +294,15 @@ export function ChannelConfigModal({
                 </label>
               );
             })}
+            {activeFields.some((f) => f.type === 'password') && (
+              <p className="text-[11px] text-text-muted leading-relaxed flex items-center gap-1.5 px-1">
+                <ShieldCheck className="w-3.5 h-3.5 text-primary shrink-0" />
+                <span>
+                  پیش‌نمایش محلی: کلیدهای رابط برنامه‌نویسی (API) به‌صورت ماسک‌شده فقط در مرورگر شما
+                  می‌مانند و در نسخهٔ نهایی روی سرور امن ذخیره می‌شوند.
+                </span>
+              </p>
+            )}
           </div>
         )}
 
