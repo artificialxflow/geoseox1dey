@@ -1,6 +1,12 @@
-// GeoSEOx (جئوسئوایکس) — 1:1 Reference Prisma Schema
+// GeoSEOx (جئوسئوایکس) — 1:1 Reference Prisma Schema (UI-aligned)
 // Governance Status: DEVELOPMENT (see SCHEMA-GOVERNANCE.md)
-// Note: This prototype runs entirely with localStorage without requiring a live DB or .env.
+// Note: Frontend prototype may still use localStorage until backend is wired.
+//
+// Security: Raw API keys/tokens MUST live in server .env or a secrets vault. In PostgreSQL store
+// only hints (last 4 chars / masked) and connection status — never full secrets in Json fields.
+//
+// Future RAG (FloatingRagAssistant): For semantic memory over project corpora, add pgvector
+// extension and e.g. RagEmbedding(documentId, chunkText, embedding vector(1536)) — not modeled yet.
 
 generator client {
   provider = "prisma-client-js"
@@ -11,6 +17,8 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+// ─── Auth & roles ───────────────────────────────────────────────────────────
+
 enum UserRole {
   USER
   ADMIN
@@ -18,35 +26,55 @@ enum UserRole {
   TECH_SUPPORT
 }
 
+// ─── Project / setup ────────────────────────────────────────────────────────
+
 enum SiteType {
-  ECOMMERCE
-  CONTENT
-  CORPORATE
+  ECOMMERCE // UI: فروشگاهی
+  CONTENT // UI: محتوایی
+  CORPORATE // UI: شرکتی
 }
 
+enum SubscriptionPlan {
+  FREE // UI: رایگان
+  BASIC // UI: پایه
+  PRO // UI: حرفه‌ای
+  AGENCY // UI: آژانس
+}
+
+// ─── Keywords (/keywords) ───────────────────────────────────────────────────
+
 enum KeywordIntent {
-  INFORMATIONAL
-  COMMERCIAL
-  TRANSACTIONAL
+  INFORMATIONAL // UI: اطلاعاتی
+  COMMERCIAL // UI: تجاری
+  TRANSACTIONAL // UI: تراکنشی
 }
 
 enum KeywordSource {
   GOOGLE
   GSC
   MANUAL
+  AI // UI: ai bulk suggestions
 }
 
 enum KeywordStatus {
-  CLUSTERED
-  GENERATED
-  PENDING
-  NEEDS_CONTENT
+  CLUSTERED // UI: خوشه‌بندی‌شده
+  GENERATED // UI: تولیدشده
+  PENDING // UI: در انتظار تحلیل
+  NEEDS_CONTENT // UI: نیاز به محتوا
 }
 
 enum SuggestionTone {
   VIOLET
   TEAL
 }
+
+enum GscExportFileKind {
+  QUERIES_CSV // Queries.csv
+  PAGES_CSV // Pages.csv
+  CHART_CSV // Chart.csv
+}
+
+// ─── Clusters (/clusters) ───────────────────────────────────────────────────
 
 enum CoverageLevel {
   STRONG
@@ -66,8 +94,18 @@ enum TopicItemStatus {
 }
 
 enum PageGoal {
-  BLOG_GUIDE
-  SERVICE_SALES
+  BLOG_GUIDE // UI: blog_guide
+  SERVICE_SALES // UI: service_sales
+}
+
+enum ResearchSource {
+  GOOGLE
+  PERPLEXITY
+}
+
+enum TopicCategoryTag {
+  SEO
+  IOT
 }
 
 enum DoorwayAlertStatus {
@@ -75,6 +113,35 @@ enum DoorwayAlertStatus {
   MERGED
   REANGLED
 }
+
+enum DoorwayReason {
+  NEAR_DUPLICATE // UI: near-duplicate
+  CITY_OR_MODEL_DOORWAY // UI: city-or-model-doorway
+}
+
+// ─── Studio (/studio) ───────────────────────────────────────────────────────
+
+enum ContentPageType {
+  PRODUCT
+  BLOG
+  PILLAR
+}
+
+enum WordCountMode {
+  AUTO
+  MANUAL
+}
+
+enum PublishCadence {
+  DAILY
+  EVERY_OTHER_DAY
+  WEEKLY
+  CUSTOM_DATE
+}
+
+// targetWordRange stored as String on ContentDocument (UI: WordRangeOption union)
+
+// ─── Publishing (/publishing) ─────────────────────────────────────────────────
 
 enum PublishChannel {
   WORDPRESS
@@ -85,13 +152,23 @@ enum PublishChannel {
   DIVAR
   INSTAGRAM
   BALE
-  EITA
+  EITA // UI id: eitaa
   RUBIKA
 }
 
 enum ConnectionType {
   WORDPRESS
   CUSTOM_API
+}
+
+enum SitePublishMode {
+  DRAFT // UI: draft
+  PUBLISH // UI: publish
+}
+
+enum LlmsSyncStatus {
+  SYNCED
+  PENDING
 }
 
 enum QueueStatus {
@@ -101,18 +178,29 @@ enum QueueStatus {
   FAILED
 }
 
+enum SitePublishStatus {
+  DRAFT
+  PUBLISHED
+}
+
+// ChannelConnection[] in UI: status/mode/config (config values = hints only at rest)
+
+// ─── Commerce (/cart, /checkout, /services, /admin) ──────────────────────────
+
 enum OrderStatus {
   PENDING
+  QUOTED
+  CUSTOMER_APPROVED
+  IN_PROGRESS
   APPROVED
   COMPLETED
   CANCELLED
 }
 
-enum SubscriptionPlan {
-  FREE
-  BASIC
-  PRO
-  AGENCY
+enum OrderKind {
+  SERVICE
+  PLAN
+  BUNDLE
 }
 
 enum CustomerStatus {
@@ -122,22 +210,71 @@ enum CustomerStatus {
   SUSPENDED
 }
 
-enum TeamAccessLevel {
-  SUPER_ADMIN
-  SEO_CONTENT
-  TECH_INTEGRATION
-  SUPPORT
+enum PaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  MOCK_DISPLAY // UI: پرداخت نمایشی
 }
 
+// ─── CRM & accounting (/admin CRM tab) ────────────────────────────────────────
+
+enum CrmChannel {
+  PHONE // UI: تماس تلفنی
+  MESSENGER // UI: پیام‌رسان
+  EMAIL // UI: ایمیل
+  ONLINE_MEETING // UI: جلسه آنلاین
+  INTERNAL_NOTE // UI: یادداشت داخلی
+}
+
+enum InvoiceStatus {
+  PAID
+  PENDING
+  OVERDUE
+}
+
+// ─── Team (/admin CRM tab) ──────────────────────────────────────────────────
+
+enum TeamAccessLevel {
+  SUPER_ADMIN // UI: مدیر کل
+  SEO_CONTENT // UI: سئو و محتوا
+  TECH_INTEGRATION // UI: فنی و اتصال
+  SUPPORT // UI: پشتیبانی
+}
+
+// ─── Blog (/blog, AdminBlogTab, studio demo publish) ─────────────────────────
+
+enum BlogStatus {
+  PUBLISHED
+  DRAFT
+}
+
+// ─── AI settings (/admin AI tab) ─────────────────────────────────────────────
+
+enum WebSearchEngineId {
+  PERPLEXITY
+  GOOGLE_SEARCH // UI: google_search
+}
+
+// ─── Models ─────────────────────────────────────────────────────────────────
+
 model User {
-  id           String    @id @default(cuid())
-  fullName     String
-  email        String    @unique
-  passwordHash String
-  role         UserRole  @default(USER)
-  projects     Project[]
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  id              String                 @id @default(cuid())
+  fullName        String
+  email           String                 @unique
+  passwordHash    String
+  role            UserRole               @default(USER)
+  activeProjectId String?
+  activeProject   Project?               @relation("UserActiveProject", fields: [activeProjectId], references: [id], onDelete: SetNull)
+  projects        Project[]              @relation("ProjectOwner")
+  orders          ServiceOrder[]
+  subscriptions   CustomerSubscription[]
+  cart            Cart?
+  teamMember      TeamMember?
+  createdAt       DateTime               @default(now())
+  updatedAt       DateTime               @updatedAt
+
+  @@index([role])
 }
 
 model Project {
@@ -147,26 +284,39 @@ model Project {
   domain           String
   shortCode        String
   siteType         SiteType           @default(ECOMMERCE)
+  activePlan       SubscriptionPlan   @default(FREE)
   pagesSynced      Int                @default(0)
   quotaUsed        Int                @default(0)
   quotaTotal       Int                @default(50)
   wpEndpoint       String
+  lastSyncTime     String             @default("") // UI display: GSC sync label (Tehran text)
+  selectedTopicIds String[]           @default([]) // /clusters multi-select
   ownerId          String
-  owner            User               @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  owner            User               @relation("ProjectOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  studioDocumentId String?            @unique
+  studioDocument   ContentDocument?   @relation("ProjectStudioWorkspace", fields: [studioDocumentId], references: [id], onDelete: SetNull)
+  activeForUsers   User[]             @relation("UserActiveProject")
   brandBook        BrandBook?
+  workflowProgress WorkflowProgress?
+  gscUploadStatus  GscUploadStatus?
   publishSettings  PublishSettings?
   keywords         Keyword[]
   gscOpportunities GscOpportunity[]
   topicFolders     TopicFolder[]
-  documents        ContentDocument[]
+  documents        ContentDocument[]  @relation("ProjectDocuments")
   optimizationLogs OptimizationLog[]
   doorwayAlerts    DoorwayAlert[]
   queueItems       PublishQueueItem[]
   activities       ActivityLog[]
+  blogPosts        BlogPost[]
   createdAt        DateTime           @default(now())
   updatedAt        DateTime           @updatedAt
+
+  @@index([ownerId])
+  @@index([domain])
 }
 
+/// گام ۱ از ۶ — /setup
 model BrandBook {
   id              String   @id @default(cuid())
   projectId       String   @unique
@@ -178,6 +328,29 @@ model BrandBook {
   advantages      String
   redLines        String
   updatedAt       DateTime @updatedAt
+}
+
+/// Dashboard workflow flags (۶ گام)
+model WorkflowProgress {
+  id                 String  @id @default(cuid())
+  projectId          String  @unique
+  project            Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  brandBookCompleted Boolean @default(false)
+  keywordsCompleted  Boolean @default(false)
+  clustersCompleted  Boolean @default(false)
+}
+
+/// /keywords CSV upload aggregate state
+model GscUploadStatus {
+  id               String              @id @default(cuid())
+  projectId        String              @unique
+  project          Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  hasUploadedFiles Boolean             @default(false)
+  uploadedFiles    GscExportFileKind[] @default([])
+  lastUploadedText String?
+  totalClicks      Int?
+  totalImpressions Int?
+  updatedAt        DateTime            @updatedAt
 }
 
 model Keyword {
@@ -195,7 +368,9 @@ model Keyword {
   createdAt  DateTime      @default(now())
   updatedAt  DateTime      @updatedAt
 
+  @@unique([projectId, keyword])
   @@index([projectId, intent])
+  @@index([projectId, selected])
 }
 
 model GscOpportunity {
@@ -209,66 +384,106 @@ model GscOpportunity {
   suggestion      String
   suggestionLevel SuggestionTone @default(TEAL)
   syncedAt        DateTime       @default(now())
+
+  @@unique([projectId, query])
+  @@index([projectId, impressions])
 }
 
 model TopicFolder {
-  id             String        @id @default(cuid())
+  id             String            @id @default(cuid())
   projectId      String
-  project        Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project        Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
   title          String
   parentCategory String
   coverageLabel  String
-  coverageLevel  CoverageLevel @default(MEDIUM)
-  keywordsCount  Int           @default(0)
-  pagesCount     Int           @default(0)
+  coverageLevel  CoverageLevel     @default(MEDIUM)
+  keywordsCount  Int               @default(0)
+  pagesCount     Int               @default(0)
   summary        String
+  coverImage     String?
+  researchSource ResearchSource?
+  pageGoal       PageGoal?
+  webResearch    Json? // WebResearchInsights
+  categoryTag    TopicCategoryTag?
   items          TopicItem[]
-  createdAt      DateTime      @default(now())
-  updatedAt      DateTime      @updatedAt
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  @@index([projectId])
 }
 
 model TopicItem {
-  id                   String          @id @default(cuid())
+  id                   String            @id @default(cuid())
   folderId             String
-  folder               TopicFolder     @relation(fields: [folderId], references: [id], onDelete: Cascade)
-  type                 TopicItemType   @default(CLUSTER)
+  folder               TopicFolder       @relation(fields: [folderId], references: [id], onDelete: Cascade)
+  type                 TopicItemType     @default(CLUSTER)
   title                String
-  status               TopicItemStatus @default(NEEDS_CONTENT)
-  pageGoal             PageGoal        @default(BLOG_GUIDE)
+  status               TopicItemStatus   @default(NEEDS_CONTENT)
+  pageGoal             PageGoal          @default(BLOG_GUIDE)
   doorwayResolvedAngle String?
   targetUrl            String?
-  createdAt            DateTime        @default(now())
-  updatedAt            DateTime        @updatedAt
+  coverImage           String?
+  researchSource       ResearchSource?
+  promptPack           Json? // TopicPromptPack
+  subtopics            String[]          @default([])
+  linkedDocuments      ContentDocument[] @relation("DocumentLinkedTopic")
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
+
+  @@index([folderId, status])
 }
 
+/// Studio workspace + persisted articles (/studio)
 model ContentDocument {
   id                 String             @id @default(cuid())
   projectId          String
-  project            Project            @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project            Project            @relation("ProjectDocuments", fields: [projectId], references: [id], onDelete: Cascade)
+  projectAsStudio    Project?           @relation("ProjectStudioWorkspace")
+  linkedTopicId      String?
+  linkedTopic        TopicItem?         @relation("DocumentLinkedTopic", fields: [linkedTopicId], references: [id], onDelete: SetNull)
   title              String
   slug               String
   pageGoal           PageGoal           @default(BLOG_GUIDE)
   intent             KeywordIntent      @default(COMMERCIAL)
-  keywords           String[]
+  keywords           String[]           @default([])
   folderPath         String
   metaTitle          String
   metaDescription    String
   coverImage         String
   coverFilename      String
+  imagePrompt        String             @default("")
+  articlePrompt      String?
+  inlineImagePrompts String[]           @default([])
+  inlineImages       Json? // StudioInlineImage[]
+  promptsApproved    Boolean            @default(false)
+  researchSource     ResearchSource?
+  generatedFlags     Json? // { article, cover, inlineImages, seoLlms }
+  contentPageType    ContentPageType?
+  wordCountMode      WordCountMode      @default(AUTO)
+  targetWordRange    String             @default("1200-1800")
+  customWordCount    Int                @default(1350)
+  publishCadence     PublishCadence     @default(DAILY)
   directAnswer       String
-  bodyParagraph      String
+  bodyParagraph      String             @default("")
   markdownBody       String
-  headings           Json
-  links              Json
+  headings           Json // StudioHeading[]
+  links              Json // StudioLink[]
   hasSchema          Boolean            @default(true)
   hasFaq             Boolean            @default(true)
   hasComparisonTable Boolean            @default(true)
+  hasLlmsTxt         Boolean            @default(false)
+  llmsOneLiner       String?
+  socialPack         Json? // SocialMediaPack: videoHook30s, coreMessage, visualStoryboard[], caption, hashtags[]
+  lastSavedText      String             @default("")
+  blogPost           BlogPost?
   optimizationLogs   OptimizationLog[]
   queueItems         PublishQueueItem[]
   updatedAt          DateTime           @updatedAt
   createdAt          DateTime           @default(now())
 
   @@unique([projectId, slug])
+  @@index([projectId, updatedAt])
+  @@index([linkedTopicId])
 }
 
 model OptimizationLog {
@@ -293,9 +508,13 @@ model DoorwayAlert {
   id              String             @id @default(cuid())
   projectId       String
   project         Project            @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  sourceFolderId  String
+  sourceItemId    String
   sourceTitle     String
+  matchedFolderId String
+  matchedItemId   String
   matchedTitle    String
-  reason          String
+  reason          DoorwayReason
   similarityPct   Int
   detectedPattern String?
   status          DoorwayAlertStatus @default(OPEN)
@@ -305,92 +524,259 @@ model DoorwayAlert {
   @@index([projectId, status])
 }
 
+/// /publishing — destination, llms.txt, 10 channels (channels Json)
 model PublishSettings {
-  id                String         @id @default(cuid())
-  projectId         String         @unique
-  project           Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  connectionType    ConnectionType @default(WORDPRESS)
-  endpointUrl       String
-  apiKeyHint        String
-  dailyQuota        Int            @default(3)
-  scheduleSlots     String[]
-  autoPublishActive Boolean        @default(true)
-  channels          Json
-  updatedAt         DateTime       @updatedAt
+  id                  String          @id @default(cuid())
+  projectId           String          @unique
+  project             Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  connectionType      ConnectionType  @default(WORDPRESS)
+  publishMode         SitePublishMode @default(DRAFT)
+  endpointUrl         String          @default("")
+  wpUsername          String          @default("")
+  wpAppPasswordHint   String          @default("")
+  apiKeyHint          String          @default("")
+  dailyQuota          Int             @default(3)
+  scheduleSlots       String[]        @default(["14:00", "20:00"])
+  autoPublishActive   Boolean         @default(true)
+  llmsAutoPush        Boolean         @default(true)
+  llmsSyncStatus      LlmsSyncStatus  @default(PENDING)
+  llmsLastUpdatedText String          @default("")
+  llmsLastPushedText  String?
+  /// ChannelConnection[] — store masked config only (no raw tokens/passwords)
+  channels            Json
+  updatedAt           DateTime        @updatedAt
 }
 
 model PublishQueueItem {
-  id                  String           @id @default(cuid())
-  projectId           String
-  project             Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  documentId          String?
-  document            ContentDocument? @relation(fields: [documentId], references: [id], onDelete: SetNull)
-  title               String
-  channelId           PublishChannel
-  platform            String
-  scheduledDateJalali String
-  scheduledTime       String
-  status              QueueStatus      @default(READY)
-  attempts            Int              @default(0)
-  maxAttempts         Int              @default(3)
-  targetUrl           String?
-  note                String?
-  errorMessage        String?
-  feedbackNote        String?
-  createdAt           DateTime         @default(now())
-  updatedAt           DateTime         @updatedAt
+  id                    String             @id @default(cuid())
+  projectId             String
+  project               Project            @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  documentId            String?
+  document              ContentDocument?   @relation(fields: [documentId], references: [id], onDelete: SetNull)
+  title                 String
+  channelId             PublishChannel
+  platform              String
+  scheduledDateJalali   String
+  scheduledTime         String
+  status                QueueStatus        @default(READY)
+  siteStatus            SitePublishStatus?
+  lastUpdatedOnSiteText String?
+  attempts              Int                @default(0)
+  maxAttempts           Int                @default(3)
+  targetUrl             String?
+  note                  String?
+  errorMessage          String?
+  feedbackNote          String?
+  createdAt             DateTime           @default(now())
+  updatedAt             DateTime           @updatedAt
 
   @@index([projectId, status])
+  @@index([projectId, scheduledDateJalali])
+}
+
+/// Marketing / site blog (/blog) + studio → blog demo publish
+model BlogPost {
+  id                 String           @id @default(cuid())
+  slug               String           @unique
+  title              String
+  category           String
+  publishedJalali    String
+  readTimeMinutes    Int              @default(6)
+  excerpt            String
+  coverImage         String
+  inlineImage        String?
+  inlineImageCaption String?
+  metaTitle          String?
+  metaDescription    String?
+  directAnswer       String
+  authorName         String
+  authorRole         String
+  status             BlogStatus       @default(PUBLISHED)
+  sections           Json // BlogSection[]
+  projectId          String?
+  project            Project?         @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  sourceDocumentId   String?          @unique
+  sourceDocument     ContentDocument? @relation(fields: [sourceDocumentId], references: [id], onDelete: SetNull)
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+
+  @@index([status, publishedJalali])
+  @@index([projectId])
+}
+
+/// Site-wide AI config (/admin → Ai tab). Secrets: hints only; keys in .env
+model SiteAiSettings {
+  id                     String            @id @default("default")
+  defaultTextProviderId  String            @default("gapgpt")
+  defaultImageProviderId String            @default("gapgpt")
+  defaultSearchEngine    WebSearchEngineId @default(PERPLEXITY)
+  perplexityModel        String            @default("perplexity/sonar-pro")
+  imageModel             String            @default("gpt-image-1")
+  googleSearchNote       String            @default("")
+  providers              AiProvider[]
+  updatedAt              DateTime          @updatedAt
+}
+
+model AiProvider {
+  /// Stable provider slug (e.g. `gapgpt`, `custom-12345`) — not a cuid; matches UI `AiProviderConfig.id`.
+  id               String         @id
+  siteAiSettingsId String         @default("default")
+  siteAiSettings   SiteAiSettings @relation(fields: [siteAiSettingsId], references: [id], onDelete: Cascade)
+  name             String
+  label            String
+  model            String
+  baseUrl          String?
+  isCustom         Boolean        @default(false)
+  apiKeyHint       String         @default("") // never store raw apiKey from UI
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  @@index([siteAiSettingsId])
+}
+
+/// /cart — persisted cart (optional; UI also clears on checkout)
+model Cart {
+  id         String   @id @default(cuid())
+  userId     String?  @unique
+  user       User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sessionKey String?  @unique // anonymous browser session id
+  planItem   Json? // CartPlanItem | null
+  services   Json     @default("[]") // CartServiceItem[]
+  updatedAt  DateTime @updatedAt
+  createdAt  DateTime @default(now())
 }
 
 model ServiceOrder {
-  id              String      @id @default(cuid())
-  code            String      @unique
-  serviceName     String
-  basePriceToman  Int
-  budgetMinToman  Int
-  budgetMaxToman  Int
-  timeline        String
-  dueDateJalali   String
-  brandName       String
-  siteUrl         String?
-  phone           String
-  email           String
-  notes           String
-  fileName        String?
-  status          OrderStatus @default(PENDING)
-  deliveryLabel   String
-  createdAtJalali String
-  createdAt       DateTime    @default(now())
-  updatedAt       DateTime    @updatedAt
+  id                   String              @id @default(cuid())
+  code                 String              @unique
+  userId               String?
+  user                 User?               @relation(fields: [userId], references: [id], onDelete: SetNull)
+  orderKind            OrderKind           @default(SERVICE)
+  planName             SubscriptionPlan?
+  serviceName          String
+  basePriceToman       BigInt
+  proposedPriceToman   BigInt?
+  budgetMinToman       BigInt
+  budgetMaxToman       BigInt
+  selectedRequirements String[]            @default([])
+  timeline             String
+  dueDateJalali        String
+  brandName            String
+  siteUrl              String?
+  phone                String
+  email                String
+  notes                String
+  fileName             String?
+  status               OrderStatus         @default(PENDING)
+  deliveryLabel        String
+  adminNote            String?
+  customerReplyNote    String?
+  iotDetails           Json? // { projectType, deviceType, connectionMethod, targetSystem }
+  createdAtJalali      String
+  createdAt            DateTime            @default(now())
+  updatedAt            DateTime            @updatedAt
+  payments             Payment[]
+  invoices             AccountingInvoice[]
+
+  @@index([userId, status])
+  @@index([email])
+  @@index([status, createdAt])
+}
+
+model Payment {
+  id            String        @id @default(cuid())
+  orderId       String
+  order         ServiceOrder  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  amountToman   BigInt
+  status        PaymentStatus @default(PENDING)
+  paymentMethod String?
+  referenceCode String?
+  isDisplayMock Boolean       @default(true) // UI: پرداخت نمایشی
+  paidAt        DateTime?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  @@index([orderId, status])
 }
 
 model CustomerSubscription {
   id                String           @id @default(cuid())
+  userId            String?
+  user              User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
   brand             String
   domain            String           @unique
   siteType          SiteType         @default(ECOMMERCE)
   plan              SubscriptionPlan @default(FREE)
-  monthlyPriceToman Int              @default(0)
+  monthlyPriceToman BigInt           @default(0)
   quotaUsed         Int              @default(0)
   quotaTotal        Int              @default(3)
   status            CustomerStatus   @default(ACTIVE)
   renewalDateJalali String
+  contactName       String?
+  phone             String?
+  email             String?
+  adminNote         String?
+  crmInteractions   CrmInteraction[]
+  invoices          AccountingInvoice[]
   createdAt         DateTime         @default(now())
   updatedAt         DateTime         @updatedAt
+
+  @@index([userId])
+  @@index([status])
+}
+
+model CrmInteraction {
+  id            String                @id @default(cuid())
+  customerId    String?
+  customer      CustomerSubscription? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  customerBrand String
+  channel       CrmChannel
+  summary       String
+  authorName    String
+  dateJalali    String
+  createdAt     DateTime              @default(now())
+
+  @@index([customerId])
+  @@index([dateJalali])
+}
+
+model AccountingInvoice {
+  id              String                @id @default(cuid())
+  code            String                @unique
+  customerId      String?
+  customer        CustomerSubscription? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  customerBrand   String
+  orderId         String?
+  order           ServiceOrder?         @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  title           String
+  amountToman     BigInt
+  issueDateJalali String
+  dueDateJalali   String
+  status          InvoiceStatus         @default(PENDING)
+  paymentMethod   String?
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
+
+  @@index([customerId, status])
 }
 
 model TeamMember {
   id          String          @id @default(cuid())
+  userId      String?         @unique
+  user        User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
   name        String
   initials    String
   email       String          @unique
+  phone       String?
   avatar      String?
   roleSummary String
   accessLevel TeamAccessLevel @default(SEO_CONTENT)
   isActive    Boolean         @default(true)
+  adminNote   String?
   createdAt   DateTime        @default(now())
   updatedAt   DateTime        @updatedAt
+
+  @@index([accessLevel, isActive])
 }
 
 model ActivityLog {
@@ -401,4 +787,6 @@ model ActivityLog {
   timeAgo         String
   createdAtJalali String
   createdAt       DateTime @default(now())
+
+  @@index([projectId, createdAt])
 }
