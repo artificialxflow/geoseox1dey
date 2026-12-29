@@ -3,25 +3,24 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, LogIn, Sparkles } from 'lucide-react';
+import { ArrowRight, Rocket, ShieldCheck } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 
 export default function LoginPage() {
   const router = useRouter();
-  const { login, loginDemo } = useApp();
-  const [email, setEmail] = useState('ali@laptopmarket.ir');
-  const [password, setPassword] = useState('12345678');
+  const { register, loginDemo } = useApp();
+  const [brandOrName, setBrandOrName] = useState('');
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleInstantEnter = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email.trim()) return;
-    login(email.trim());
+    const displayName = brandOrName.trim() || 'کاربر مهمان جئوسئوایکس';
+    register(displayName, 'guest@geoseox.ir');
     router.push('/dashboard');
   };
 
-  const handleDemo = () => {
+  const handleAdminDemo = () => {
     loginDemo();
-    router.push('/dashboard');
+    router.push('/admin');
   };
 
   return (
@@ -44,65 +43,56 @@ export default function LoginPage() {
         </div>
 
         <div>
-          <h1 className="font-bold text-[22px] text-text-primary">ورود به حساب کاربری</h1>
-          <p className="text-[13px] text-text-secondary mt-1">
-            در نسخه پروتوتایپ می‌توانید با حساب دمو وارد شوید یا مستقیم به داشبورد بروید.
+          <h1 className="font-bold text-[21px] text-text-primary">ورود سریع بدون رمز عبور</h1>
+          <p className="text-[13px] text-text-secondary mt-1 leading-relaxed">
+            در نسخهٔ آزمایشی (پروتوتایپ) نیازی به ایمیل یا رمز عبور نیست؛ همین حالا وارد فضای کاری
+            شوید و همه‌چیز روی مرورگر خودتان ذخیره می‌شود.
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <form onSubmit={handleInstantEnter} className="flex flex-col gap-4">
           <label className="flex flex-col gap-1.5">
-            <span className="text-[12px] font-medium text-text-primary">ایمیل کاری</span>
+            <span className="text-[12.5px] font-bold text-text-primary">
+              نام یا نام برند شما (اختیاری)
+            </span>
             <input
-              type="email"
-              required
-              dir="ltr"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="name@example.ir"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-canvas text-[14px] text-text-primary focus:border-primary focus:outline-none"
-            />
-          </label>
-
-          <label className="flex flex-col gap-1.5">
-            <span className="text-[12px] font-medium text-text-primary">رمز عبور</span>
-            <input
-              type="password"
-              required
-              dir="ltr"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              type="text"
+              value={brandOrName}
+              onChange={(e) => setBrandOrName(e.target.value)}
+              placeholder="مثلاً: فروشگاه لپ‌تاپ‌مارکت"
               className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-canvas text-[14px] text-text-primary focus:border-primary focus:outline-none"
             />
           </label>
 
           <button
             type="submit"
-            className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[14px] font-medium shadow-sm transition-colors cursor-pointer"
+            className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[14px] font-bold shadow-sm transition-colors cursor-pointer"
           >
-            <LogIn className="w-4 h-4" />
-            <span>ورود به فضای کاری</span>
+            <Rocket className="w-4 h-4" />
+            <span>شروع رایگان — بدون ورود</span>
           </button>
         </form>
 
         <div className="relative text-center">
           <div className="border-t border-border" />
-          <span className="bg-surface px-3 text-[12px] text-text-muted relative -top-2.5">یا</span>
+          <span className="bg-surface px-3 text-[12px] text-text-muted relative -top-2.5">
+            بررسی پنل مدیریت
+          </span>
         </div>
 
         <button
           type="button"
-          onClick={handleDemo}
+          onClick={handleAdminDemo}
           className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl border border-geo-teal/40 bg-geo-teal-soft hover:bg-geo-teal hover:text-on-geo-teal text-on-geo-teal-soft text-[13px] font-bold transition-colors cursor-pointer"
         >
-          <Sparkles className="w-4 h-4" />
-          <span>ورود سریع با حساب دمو مدیر کل (لپ‌تاپ‌مارکت)</span>
+          <ShieldCheck className="w-4 h-4" />
+          <span>ورود دمؤ مدیر کل</span>
         </button>
 
         <p className="text-center text-[13px] text-text-secondary">
-          حساب کاربری ندارید؟{' '}
-          <Link href="/register" className="text-primary font-medium hover:underline">
-            ثبت‌نام رایگان
+          می‌خواهید پروژهٔ جدید بسازید؟{' '}
+          <Link href="/register" className="text-primary font-bold hover:underline">
+            ساخت پروژهٔ رایگان
           </Link>
         </p>
       </div>

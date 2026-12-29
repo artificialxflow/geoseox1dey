@@ -11,7 +11,6 @@ import {
   Pencil,
   Trash2,
   Loader2,
-  CheckCircle2,
   Check,
   Download,
   FileSpreadsheet,
@@ -26,6 +25,7 @@ import { AppShell } from '@/components/layout/AppShell';
 import { WizardBottomBar } from '@/components/shared/WizardNav';
 import { Modal } from '@/components/shared/Modal';
 import { ConfirmDeleteModal } from '@/components/shared/ConfirmDeleteModal';
+import { CollapsibleAdvanced, StepRoleBadge } from '@/components/shared/SimpleModeUI';
 import { useApp } from '@/context/AppContext';
 import type { KeywordIntent, KeywordItem, KeywordSource, KeywordStatus } from '@/types';
 import {
@@ -45,7 +45,7 @@ import {
   type GscTemplateKind,
 } from '@/utils/gscCsv';
 
-type InputMethod = 'ai' | 'csv' | 'preset';
+type AdvancedSourceTab = 'csv' | 'preset';
 
 interface KeywordFormState {
   keyword: string;
@@ -66,32 +66,6 @@ const EMPTY_FORM: KeywordFormState = {
   status: 'نیاز به محتوا',
   source: 'manual',
 };
-
-const METHOD_CARDS: Array<{
-  id: InputMethod;
-  title: string;
-  desc: string;
-  icon: typeof Sparkles;
-}> = [
-  {
-    id: 'ai',
-    title: 'ایده با هوش مصنوعی',
-    desc: 'موضوع کسب‌وکار را بنویسید تا کلیدواژه‌های پربازده پیشنهاد شوند.',
-    icon: Sparkles,
-  },
-  {
-    id: 'csv',
-    title: 'ورود فایل سرچ کنسول (CSV)',
-    desc: 'قالب استاندارد Queries، Pages و Chart را دانلود یا چند فایل CSV را هم‌زمان آپلود کنید.',
-    icon: Upload,
-  },
-  {
-    id: 'preset',
-    title: 'لیست آماده',
-    desc: 'از بسته‌های کلیدواژه آمادهٔ حوزه‌های پرتقاضا انتخاب کنید.',
-    icon: ListChecks,
-  },
-];
 
 const PRESET_PACKS: Array<{
   title: string;
@@ -248,15 +222,17 @@ export default function KeywordsPage() {
     notify,
   } = useApp();
 
-  // Only show the panel for the selected method
-  const [selectedMethod, setSelectedMethod] = useState<InputMethod | null>('csv');
+  const activeBrand = state.brandBooks[state.activeProjectId];
+  const activeProject = state.projects[state.activeProjectId];
 
-  // Method 1: AI state
-  const [aiPrompt, setAiPrompt] = useState('');
+  // Simple Mode: Auto-Pilot AI Suggestions (Default)
+  const [aiPrompt, setAiPrompt] = useState(activeBrand?.siteName || activeProject?.name || '');
   const [aiLoading, setAiLoading] = useState(false);
   const [aiSuggestions, setAiSuggestions] = useState<Array<Omit<KeywordItem, 'id'>>>([]);
 
-  // Method 2: Multi-file GSC CSV state
+  // Collapsible Advanced: GSC CSV & Presets
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [advancedTab, setAdvancedTab] = useState<AdvancedSourceTab>('csv');
   const [csvReports, setCsvReports] = useState<GscParsedFileReport[]>([]);
   const [csvParsed, setCsvParsed] = useState<Array<Omit<KeywordItem, 'id'>>>([]);
   const [emptyFileNotice, setEmptyFileNotice] = useState<string | null>(null);
@@ -276,7 +252,8 @@ export default function KeywordsPage() {
       const matchSearch =
         !q ||
         normalizePersianText(kw.keyword).includes(q) ||
-        normalizePersianText(kw.category).includes(q);
+        normalizePersianText(kw.category).includes(q) ||
+        normalizePersianText(String(kw.volume)).includes(q);
       const matchIntent = intentFilter === 'all' || kw.intent === intentFilter;
       return matchSearch && matchIntent;
     });
@@ -295,10 +272,11 @@ export default function KeywordsPage() {
   const handleGenerateAi = () => {
     setAiLoading(true);
     window.setTimeout(() => {
-      setAiSuggestions(generateAiKeywordIdeas(aiPrompt));
+      const topicSeed = aiPrompt.trim() || activeBrand?.siteName || activeProject?.name || 'کسب‌وکار شما';
+      setAiSuggestions(generateAiKeywordIdeas(topicSeed));
       setAiLoading(false);
-      notify('پیشنهادهای کلیدواژه با هوش مصنوعی آماده شد.', 'info');
-    }, 280);
+      notify('پیشنهادهای خودکار کلیدواژه آماده شد؛ با یک کلیک به لیست اضافه کنید.', 'info');
+    }, 260);
   };
 
   const handleDownloadTemplate = (kind: GscTemplateKind) => {
@@ -336,10 +314,10 @@ export default function KeywordsPage() {
 
     if (result.emptyFiles.length > 0 && result.keywords.length === 0 && !result.chartSummary) {
       setEmptyFileNotice(
-        'این فایل داده‌ای ندارد (۰ عبارت)؛ می‌توانید از Pages.csv، ایده با هوش مصنوعی یا لیست آماده استفاده کنید.'
+        'این فایل داده‌ای ندارد (۰ عبارت)؛ می‌توانید از پیشنهاد خودکار کلیدواژه در بالا یا بسته‌های آماده استفاده کنید.'
       );
       notify(
-        'این فایل داده‌ای ندارد (۰ عبارت)؛ می‌توانید از Pages.csv، ایده با هوش مصنوعی یا لیست آماده استفاده کنید.',
+        'این فایل داده‌ای ندارد (۰ عبارت)؛ می‌توانید از پیشنهاد خودکار کلیدواژه یا بسته‌های آماده استفاده کنید.',
         'info'
       );
       return;
@@ -453,128 +431,141 @@ export default function KeywordsPage() {
     setModalOpen(false);
   };
 
+  const hasActiveFilter = search.trim().length > 0 || intentFilter !== 'all';
+
   return (
     <AppShell
       title="کلیدواژه و سرچ کنسول"
+      mobileTitle="کلیدواژه‌ها"
       stepText="گام ۲ از ۶"
-      subtitle="فایل‌های سرچ کنسول گوگل را آپلود کنید یا با هوش مصنوعی و لیست آماده کلیدواژه‌ها را تحلیل نمایید"
+      subtitle="کلیدواژه‌های پربازده به‌صورت خودکار پیشنهاد می‌شوند؛ آپلود فایل سرچ کنسول اختیاری است."
     >
-      {/* Step 2A: Select ONE of 3 Input Methods */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <StepRoleBadge role="auto" extraText="گام ۲ از ۶ · پیشنهاد خودکار بر اساس کتابچه برند" />
+      </div>
+
+      {/* Simple Mode (Auto-Pilot Default): 1-Click AI Keyword Suggestion */}
       <section className="bg-surface border border-border rounded-2xl p-5 sm:p-6 card-elevated flex flex-col gap-4">
-        <div>
-          <h2 className="font-bold text-[16px] text-text-primary">
-            ۱. روش دریافت کلیدواژه را انتخاب کنید
-          </h2>
-          <p className="text-[13px] text-text-secondary mt-0.5">
-            با کلیک روی هر کارت، پنل همان روش باز می‌شود.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 items-stretch">
-          {METHOD_CARDS.map((card) => {
-            const Icon = card.icon;
-            const active = selectedMethod === card.id;
-            return (
-              <button
-                key={card.id}
-                type="button"
-                onClick={() => setSelectedMethod((prev) => (prev === card.id ? null : card.id))}
-                aria-pressed={active}
-                className={`text-right rounded-2xl p-4 sm:p-5 border transition-colors flex flex-col justify-between gap-3 cursor-pointer ${
-                  active
-                    ? 'bg-primary-soft/65 border-primary ring-1 ring-primary/20'
-                    : 'bg-canvas border-border hover:border-border-strong'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span
-                    className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
-                      active
-                        ? 'bg-primary text-on-primary'
-                        : 'bg-surface border border-border text-text-secondary'
-                    }`}
-                  >
-                    <Icon className="w-5 h-5" />
-                  </span>
-                  {active && <CheckCircle2 className="w-5 h-5 text-primary shrink-0" />}
-                </div>
-                <div>
-                  <p className="font-bold text-[14.5px] text-text-primary">{card.title}</p>
-                  <p className="text-[12.5px] text-text-secondary leading-relaxed mt-1">
-                    {card.desc}
-                  </p>
-                </div>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Active Method Panel — ONLY the chosen method renders */}
-        {selectedMethod === 'ai' && (
-          <div className="rounded-2xl bg-canvas border border-border p-4 sm:p-5 flex flex-col gap-3.5">
-            <div className="flex flex-col sm:flex-row gap-2.5">
-              <input
-                type="text"
-                value={aiPrompt}
-                onChange={(e) => setAiPrompt(e.target.value)}
-                placeholder="موضوع یا محصول اصلی را بنویسید (مثلاً: لپ‌تاپ دانشجویی)..."
-                className="flex-1 px-3.5 py-2.5 rounded-xl border border-border bg-surface text-[13px] text-text-primary focus:border-primary focus:outline-none"
-              />
-              <button
-                type="button"
-                disabled={aiLoading}
-                onClick={handleGenerateAi}
-                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[13px] font-bold cursor-pointer whitespace-nowrap disabled:opacity-70"
-              >
-                {aiLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-                <span>پیشنهاد کلیدواژه</span>
-              </button>
-            </div>
-
-            {aiSuggestions.length > 0 && (
-              <div className="flex flex-col gap-2.5 pt-2 border-t border-border">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[12.5px] font-bold text-text-primary">
-                    {formatNumber(aiSuggestions.length)} کلیدواژه پیشنهادی آماده افزودن
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      addKeywordsBulk(aiSuggestions);
-                      setAiSuggestions([]);
-                    }}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-geo-teal text-on-geo-teal text-[12px] font-bold cursor-pointer"
-                  >
-                    <Check className="w-3.5 h-3.5" />
-                    <span>افزودن همه به جدول تحلیل</span>
-                  </button>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {aiSuggestions.map((item) => (
-                    <div
-                      key={item.keyword}
-                      className="p-3 rounded-xl bg-surface border border-border flex items-center justify-between gap-2 text-[12.5px]"
-                    >
-                      <span className="font-medium text-text-primary truncate">{item.keyword}</span>
-                      <span className="text-text-secondary tabular-nums shrink-0">
-                        حجم {formatNumber(item.volume)} · {item.intent}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h2 className="font-bold text-[16px] text-text-primary">
+              ۱. پیشنهاد خودکار کلیدواژه‌ها
+            </h2>
+            <p className="text-[13px] text-text-secondary mt-0.5">
+              بدون نیاز به دانش فنی یا فایل اکسل، فقط موضوع اصلی را تأیید کنید تا بهترین عبارت‌های جست‌وجوشده پیشنهاد شوند.
+            </p>
           </div>
-        )}
+          <StepRoleBadge role="auto" />
+        </div>
 
-        {selectedMethod === 'csv' && (
+        <div className="rounded-2xl bg-primary-soft/50 border border-primary/25 p-4 sm:p-5 flex flex-col gap-3.5">
+          <div className="flex flex-col sm:flex-row gap-2.5">
+            <input
+              type="text"
+              value={aiPrompt}
+              onChange={(e) => setAiPrompt(e.target.value)}
+              placeholder="موضوع یا محصول اصلی را بنویسید (مثلاً: لپ‌تاپ دانشجویی)..."
+              className="flex-1 px-3.5 py-2.5 rounded-xl border border-border bg-surface text-[13px] text-text-primary focus:border-primary focus:outline-none"
+            />
+            <button
+              type="button"
+              disabled={aiLoading}
+              onClick={handleGenerateAi}
+              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[13px] font-bold cursor-pointer whitespace-nowrap disabled:opacity-70"
+            >
+              {aiLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+              <span>پیشنهاد خودکار کلیدواژه‌ها</span>
+            </button>
+          </div>
+
+          {aiSuggestions.length > 0 && (
+            <div className="flex flex-col gap-2.5 pt-3 border-t border-primary/20">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[12.5px] font-bold text-text-primary">
+                  {formatNumber(aiSuggestions.length)} کلیدواژه پیشنهادی آماده افزودن
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    addKeywordsBulk(aiSuggestions);
+                    setAiSuggestions([]);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-geo-teal text-on-geo-teal text-[12px] font-bold cursor-pointer"
+                >
+                  <Check className="w-3.5 h-3.5" />
+                  <span>افزودن همه به جدول تحلیل</span>
+                </button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {aiSuggestions.map((item) => (
+                  <div
+                    key={item.keyword}
+                    className="p-3 rounded-xl bg-surface border border-border flex items-center justify-between gap-2 text-[12.5px]"
+                  >
+                    <span className="font-medium text-text-primary truncate">{item.keyword}</span>
+                    <span className="text-text-secondary tabular-nums shrink-0">
+                      حجم {formatNumber(item.volume)} · {item.intent}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Collapsible Advanced: GSC Multi-File CSV, Presets, Manual Add */}
+      <CollapsibleAdvanced
+        title="منابع پیشرفته (فایل سرچ کنسول، بسته‌های آماده و افزودن دستی)"
+        subtitle="در صورت داشتن خروجی جدول داده‌های سرچ کنسول گوگل (CSV) می‌توانید چند فایل را هم‌زمان بارگذاری کنید یا دستی کلیدواژه بسازید."
+        badgeText="تنظیم دستی (اختیاری)"
+        open={advancedOpen}
+        onToggle={setAdvancedOpen}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setAdvancedTab('csv')}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[12.5px] font-bold border transition-colors cursor-pointer ${
+                advancedTab === 'csv'
+                  ? 'bg-primary-soft border-primary text-primary'
+                  : 'bg-canvas border-border text-text-secondary hover:text-text-primary'
+              }`}
+            >
+              <Upload className="w-4 h-4" />
+              <span>فایل سرچ کنسول گوگل (جدول CSV)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setAdvancedTab('preset')}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[12.5px] font-bold border transition-colors cursor-pointer ${
+                advancedTab === 'preset'
+                  ? 'bg-primary-soft border-primary text-primary'
+                  : 'bg-canvas border-border text-text-secondary hover:text-text-primary'
+              }`}
+            >
+              <ListChecks className="w-4 h-4" />
+              <span>بسته‌های آماده موضوعی</span>
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={openAddModal}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-border bg-canvas hover:border-primary text-[12.5px] font-bold text-text-primary cursor-pointer"
+          >
+            <Plus className="w-4 h-4 text-primary" />
+            <span>افزودن دستی کلیدواژه</span>
+          </button>
+        </div>
+
+        {advancedTab === 'csv' && (
           <div className="rounded-2xl bg-canvas border border-border p-4 sm:p-5 flex flex-col gap-4">
-            {/* Upload Bar (Supports Multi-File Upload) */}
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
               <div className="text-[13px] text-text-secondary leading-relaxed">
                 می‌توانید یک فایل یا{' '}
-                <strong className="text-text-primary">هم‌زمان چند فایل CSV</strong> خروجی گوگل سرچ
-                کنسول (<code className="text-text-primary font-mono text-[12px]">Queries.csv</code>،{' '}
+                <strong className="text-text-primary">هم‌زمان چند فایل جدول خروجی (CSV)</strong> از
+                گوگل سرچ کنسول (<code className="text-text-primary font-mono text-[12px]">Queries.csv</code>،{' '}
                 <code className="text-text-primary font-mono text-[12px]">Pages.csv</code> و{' '}
                 <code className="text-text-primary font-mono text-[12px]">Chart.csv</code>) را انتخاب
                 کنید.
@@ -604,11 +595,10 @@ export default function KeywordsPage() {
               </div>
             </div>
 
-            {/* Downloadable Real GSC Templates */}
             <div className="rounded-xl bg-surface border border-border p-3.5 flex flex-col gap-2.5">
               <div className="flex items-center gap-1.5 text-[12px] font-bold text-text-primary">
                 <FileSpreadsheet className="w-4 h-4 text-primary shrink-0" />
-                <span>دانلود فایل نمونه (Template) با فرمت دقیق Google Search Console</span>
+                <span>دانلود فایل نمونه آماده با فرمت دقیق سرچ کنسول گوگل</span>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
                 {(['queries', 'pages', 'chart'] as GscTemplateKind[]).map((kind) => {
@@ -644,33 +634,22 @@ export default function KeywordsPage() {
               </div>
             </div>
 
-            {/* Graceful Empty File Notice (Zero-Row CSV) */}
             {emptyFileNotice && (
               <div className="rounded-xl bg-warning-soft/65 border border-warning/35 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-start gap-2 text-[12.5px] text-on-warning-soft leading-relaxed">
                   <Info className="w-4 h-4 shrink-0 mt-0.5" />
                   <span>{emptyFileNotice}</span>
                 </div>
-                <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedMethod('ai')}
-                    className="px-2.5 py-1.5 rounded-lg bg-surface border border-border text-[11.5px] font-bold text-text-primary hover:border-primary cursor-pointer"
-                  >
-                    ایده با هوش مصنوعی
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedMethod('preset')}
-                    className="px-2.5 py-1.5 rounded-lg bg-surface border border-border text-[11.5px] font-bold text-text-primary hover:border-primary cursor-pointer"
-                  >
-                    لیست آماده
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setAdvancedTab('preset')}
+                  className="px-2.5 py-1.5 rounded-lg bg-surface border border-border text-[11.5px] font-bold text-text-primary hover:border-primary cursor-pointer shrink-0"
+                >
+                  مشاهده بسته‌های آماده
+                </button>
               </div>
             )}
 
-            {/* Uploaded Files Summary & Add to Analysis Table */}
             {csvReports.length > 0 && csvParsed.length > 0 && (
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-border">
                 <div className="flex flex-wrap items-center gap-2 text-[12px]">
@@ -683,8 +662,7 @@ export default function KeywordsPage() {
                           : 'bg-primary-soft border-primary/25 text-on-primary-soft'
                       }`}
                     >
-                      <span dir="ltr">{rep.fileName}</span> (
-                      {formatNumber(rep.rowsCount)} ردیف)
+                      <span dir="ltr">{rep.fileName}</span> ({formatNumber(rep.rowsCount)} ردیف)
                     </span>
                   ))}
                   <span className="text-text-secondary">
@@ -709,7 +687,7 @@ export default function KeywordsPage() {
           </div>
         )}
 
-        {selectedMethod === 'preset' && (
+        {advancedTab === 'preset' && (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             {PRESET_PACKS.map((pack) => (
               <div
@@ -731,7 +709,7 @@ export default function KeywordsPage() {
             ))}
           </div>
         )}
-      </section>
+      </CollapsibleAdvanced>
 
       {/* Compact GSC Chart.csv Summary Card */}
       {chartSummary && (
@@ -765,25 +743,25 @@ export default function KeywordsPage() {
 
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <div className="rounded-xl bg-canvas border border-border p-3">
-              <span className="text-[11px] text-text-secondary">مجموع کلیک (Clicks)</span>
+              <span className="text-[11px] text-text-secondary">مجموع کلیک</span>
               <p className="font-bold text-[18px] text-primary tabular-nums mt-0.5">
                 {formatNumber(chartSummary.totalClicks)}
               </p>
             </div>
             <div className="rounded-xl bg-canvas border border-border p-3">
-              <span className="text-[11px] text-text-secondary">مجموع نمایش (Impressions)</span>
+              <span className="text-[11px] text-text-secondary">مجموع نمایش</span>
               <p className="font-bold text-[18px] text-text-primary tabular-nums mt-0.5">
                 {formatNumber(chartSummary.totalImpressions)}
               </p>
             </div>
             <div className="rounded-xl bg-canvas border border-border p-3">
-              <span className="text-[11px] text-text-secondary">نرخ کلیک میانگین (CTR)</span>
+              <span className="text-[11px] text-text-secondary">نرخ کلیک میانگین</span>
               <p className="font-bold text-[18px] text-geo-teal tabular-nums mt-0.5">
                 {toPersianDigits(chartSummary.avgCtrPct)}٪
               </p>
             </div>
             <div className="rounded-xl bg-canvas border border-border p-3">
-              <span className="text-[11px] text-text-secondary">میانگین رتبه (Position)</span>
+              <span className="text-[11px] text-text-secondary">میانگین رتبه گوگل</span>
               <p className="font-bold text-[18px] text-text-primary tabular-nums mt-0.5">
                 {toPersianDigits(chartSummary.avgPosition)}
               </p>
@@ -797,10 +775,11 @@ export default function KeywordsPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 className="font-bold text-[16px] text-text-primary">
-              ۲. نتیجهٔ تحلیل کلیدواژه‌ها ({formatNumber(state.keywords.length)} مورد)
+              ۲. فهرست کلیدواژه‌های پروژه ({formatNumber(filteredKeywords.length)} از{' '}
+              {formatNumber(state.keywords.length)} مورد)
             </h2>
             <p className="text-[12.5px] text-text-secondary mt-0.5 tabular-nums">
-              {formatNumber(selectedCount)} کلیدواژه برای خوشه‌بندی انتخاب شده است
+              {formatNumber(selectedCount)} کلیدواژه برای ساخت درخت موضوعی انتخاب شده است
             </p>
           </div>
 
@@ -840,8 +819,24 @@ export default function KeywordsPage() {
         </div>
 
         {filteredKeywords.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-border-strong bg-canvas p-8 text-center text-[13px] text-text-secondary">
-            کلیدواژه‌ای با این فیلتر یافت نشد. از یکی از ۳ روش بالا کلیدواژه اضافه کنید.
+          <div className="rounded-xl border border-dashed border-border-strong bg-canvas p-8 text-center flex flex-col items-center gap-3">
+            <p className="text-[13px] text-text-secondary">
+              {state.keywords.length === 0
+                ? 'هنوز کلیدواژه‌ای ثبت نشده است. با دکمه «پیشنهاد خودکار کلیدواژه‌ها» در بالا شروع کنید.'
+                : 'کلیدواژه‌ای مطابق با جست‌وجو یا فیلتر فعلی پیدا نشد.'}
+            </p>
+            {hasActiveFilter && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearch('');
+                  setIntentFilter('all');
+                }}
+                className="px-3.5 py-1.5 rounded-xl border border-border bg-surface text-[12px] font-bold text-primary hover:border-primary cursor-pointer"
+              >
+                پاک‌سازی جست‌وجو و فیلترها
+              </button>
+            )}
           </div>
         ) : (
           <div className="overflow-x-auto rounded-xl border border-border">
@@ -998,8 +993,8 @@ export default function KeywordsPage() {
             <label className="flex flex-col gap-1">
               <span className="text-[12px] font-bold text-text-primary">حجم جست‌وجو</span>
               <input
-                type="number"
-                min={0}
+                type="text"
+                inputMode="numeric"
                 value={form.volume}
                 onChange={(e) => setForm({ ...form, volume: e.target.value })}
                 className="px-3 py-2 rounded-xl border border-border bg-canvas text-[13px] tabular-nums text-text-primary focus:border-primary focus:outline-none"
@@ -1008,9 +1003,8 @@ export default function KeywordsPage() {
             <label className="flex flex-col gap-1">
               <span className="text-[12px] font-bold text-text-primary">دشواری (۰ تا ۱۰۰)</span>
               <input
-                type="number"
-                min={0}
-                max={100}
+                type="text"
+                inputMode="numeric"
                 value={form.difficulty}
                 onChange={(e) => setForm({ ...form, difficulty: e.target.value })}
                 className="px-3 py-2 rounded-xl border border-border bg-canvas text-[13px] tabular-nums text-text-primary focus:border-primary focus:outline-none"

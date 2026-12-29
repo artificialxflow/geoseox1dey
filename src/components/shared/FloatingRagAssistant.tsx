@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   Bot,
   X,
@@ -38,19 +38,37 @@ interface ChatMessage {
   quickActions?: AssistantQuickAction[];
 }
 
+const APP_SHELL_PREFIXES = [
+  '/dashboard',
+  '/setup',
+  '/keywords',
+  '/clusters',
+  '/studio',
+  '/publishing',
+  '/admin',
+];
+
 export function FloatingRagAssistant() {
   const router = useRouter();
+  const pathname = usePathname() || '/';
   const { state, executeAssistantScenario } = useApp();
   const activeProject = state.projects[state.activeProjectId];
   const memory = useMemo(() => getProjectMemorySources(state), [state]);
 
+  const hasMobileBottomNav = APP_SHELL_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+  );
+
   const [open, setOpen] = useState(false);
+  const [mobileMinimized, setMobileMinimized] = useState(false);
   const [activeTab, setActiveTab] = useState<'chat' | 'memory'>('chat');
   const [input, setInput] = useState('');
   const [memorySearch, setMemorySearch] = useState('');
   const [messages, setMessages] = useState<ChatMessage[]>([]);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const prevFocusRef = useRef<HTMLElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
   const sendPrompt = (promptText: string) => {
@@ -123,22 +141,66 @@ export function FloatingRagAssistant() {
     return () => window.removeEventListener(ASSISTANT_OPEN_EVENT, handler);
   }, [state]);
 
-  // Escape key + outside-click dismissal (works across mouse & touch)
+  // Escape key + outside-click dismissal + Focus Trap & Focus Restoration
   useEffect(() => {
     if (!open) return;
+    prevFocusRef.current = document.activeElement as HTMLElement | null;
+
+    const raf = window.requestAnimationFrame(() => {
+      const dialog = dialogRef.current;
+      if (!dialog) return;
+      const focusables = dialog.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      );
+      focusables[0]?.focus();
+    });
+
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setOpen(false);
+        return;
+      }
+      if (e.key === 'Tab') {
+        const dialog = dialogRef.current;
+        if (!dialog) return;
+        const focusables = Array.from(
+          dialog.querySelectorAll<HTMLElement>(
+            'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          )
+        ).filter((el) => el.offsetParent !== null);
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        const active = document.activeElement as HTMLElement | null;
+        if (e.shiftKey) {
+          if (!active || active === first || !dialog.contains(active)) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else if (!active || active === last || !dialog.contains(active)) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
     };
+
     const onPointerDown = (e: PointerEvent) => {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
         setOpen(false);
       }
     };
+
     window.addEventListener('keydown', onKeyDown);
     document.addEventListener('pointerdown', onPointerDown, true);
     return () => {
+      window.cancelAnimationFrame(raf);
       window.removeEventListener('keydown', onKeyDown);
       document.removeEventListener('pointerdown', onPointerDown, true);
+      const prev = prevFocusRef.current;
+      if (prev && typeof prev.focus === 'function') {
+        window.requestAnimationFrame(() => prev.focus());
+      }
     };
   }, [open]);
 
@@ -170,14 +232,22 @@ export function FloatingRagAssistant() {
   return (
     <div
       ref={containerRef}
-      className="fixed bottom-20 md:bottom-6 left-4 z-40 flex flex-col items-start"
+      className={`fixed z-40 flex flex-col items-start ${
+        hasMobileBottomNav
+          ? 'bottom-[72px] md:bottom-6 left-3 md:left-4'
+          : 'bottom-3 md:bottom-6 left-3 md:left-4'
+      }`}
     >
       {/* Smart Project Assistant Panel */}
       {open && (
         <div
+          ref={dialogRef}
           role="dialog"
+          aria-modal="true"
           aria-label="دستیار هوشمند پروژه جئوسئوایکس"
-          className="fixed inset-x-3 bottom-36 max-h-[72vh] sm:static sm:inset-auto sm:mb-3 sm:w-[420px] sm:max-h-[78dvh] rounded-2xl bg-surface border border-border card-elevated-lg flex flex-col overflow-hidden"
+          className={`fixed inset-x-3 max-h-[74dvh] md:static md:inset-auto md:mb-3 md:w-[420px] md:max-h-[78dvh] rounded-2xl bg-surface border border-border card-elevated-lg flex flex-col overflow-hidden ${
+            hasMobileBottomNav ? 'bottom-[72px]' : 'bottom-16'
+          }`}
         >
           {/* Header */}
           <div className="bg-[#0F172A] text-white px-4 py-3 flex items-center justify-between gap-2 shrink-0 border-b border-emerald-400/20">
@@ -489,18 +559,47 @@ export function FloatingRagAssistant() {
       )}
 
       {/* Floating Deep Slate Navy Trigger Button */}
-      <button
-        type="button"
-        onClick={() => setOpen((prev) => !prev)}
-        aria-label={open ? 'بستن دستیار هوشمند' : 'باز کردن دستیار هوشمند پروژه'}
-        aria-expanded={open}
-        className={`inline-flex items-center gap-2 px-3.5 sm:px-4 py-3 rounded-full bg-[#0F172A] hover:bg-[#1E293B] text-white font-bold text-[13px] shadow-lg transition-all cursor-pointer ${
-          open ? 'ring-4 ring-emerald-200/70' : 'ring-1 ring-emerald-400/40'
-        }`}
-      >
-        {open ? <X className="w-4.5 h-4.5" /> : <Bot className="w-4.5 h-4.5" />}
-        <span className="hidden sm:inline">{open ? 'بستن دستیار' : 'دستیار هوشمند'}</span>
-      </button>
+      {/* On AppShell mobile routes (< 768px), the trigger is docked cleanly inside the mobile bottom navigation bar to eliminate any overlap */}
+      {!hasMobileBottomNav && !open && mobileMinimized ? (
+        <button
+          type="button"
+          onClick={() => setMobileMinimized(false)}
+          aria-label="نمایش دکمه دستیار هوشمند"
+          className="md:hidden inline-flex items-center justify-center w-9 h-9 rounded-full bg-[#0F172A]/90 text-white ring-1 ring-emerald-400/40 shadow-md cursor-pointer"
+        >
+          <Bot className="w-4 h-4" />
+        </button>
+      ) : (
+        <div
+          className={`items-center gap-1.5 ${
+            hasMobileBottomNav ? 'hidden md:inline-flex' : 'inline-flex'
+          }`}
+        >
+          <button
+            type="button"
+            onClick={() => setOpen((prev) => !prev)}
+            aria-label={open ? 'بستن دستیار هوشمند' : 'باز کردن دستیار هوشمند پروژه'}
+            aria-expanded={open}
+            className={`inline-flex items-center gap-2 px-3 sm:px-4 py-2.5 sm:py-3 rounded-full bg-[#0F172A] hover:bg-[#1E293B] text-white font-bold text-[12.5px] sm:text-[13px] shadow-lg transition-all cursor-pointer ${
+              open ? 'ring-4 ring-emerald-200/70' : 'ring-1 ring-emerald-400/40'
+            }`}
+          >
+            {open ? <X className="w-4 h-4 sm:w-4.5 sm:h-4.5" /> : <Bot className="w-4 h-4 sm:w-4.5 sm:h-4.5" />}
+            <span className="hidden sm:inline">{open ? 'بستن دستیار' : 'دستیار هوشمند'}</span>
+          </button>
+          {!hasMobileBottomNav && !open && (
+            <button
+              type="button"
+              onClick={() => setMobileMinimized(true)}
+              aria-label="جمع‌کردن دکمه دستیار در موبایل"
+              title="جمع‌کردن"
+              className="md:hidden w-7 h-7 rounded-full bg-surface border border-border text-text-secondary flex items-center justify-center shadow-sm cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

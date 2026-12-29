@@ -30,7 +30,13 @@ import type {
   TeamAccessLevel,
   TeamMember,
 } from '@/types';
-import { formatNumber, formatToman, parseNumericInput, toPersianDigits } from '@/utils/format';
+import {
+  formatNumber,
+  formatToman,
+  normalizePersianText,
+  parseNumericInput,
+  toPersianDigits,
+} from '@/utils/format';
 import { formatJalaliDisplay, formatJalaliKey, getTodayJalaliTehran } from '@/utils/jalali';
 
 const PLAN_PRICES: Record<SubscriptionPlan, number> = {
@@ -118,9 +124,13 @@ export function AdminCrmTab({
   });
 
   const filteredCustomers = useMemo(() => {
-    const q = custSearch.trim().toLowerCase();
+    const q = normalizePersianText(custSearch);
     return state.customers.filter((c) => {
-      const matchQ = !q || c.brand.toLowerCase().includes(q) || c.domain.toLowerCase().includes(q);
+      const matchQ =
+        !q ||
+        normalizePersianText(c.brand).includes(q) ||
+        normalizePersianText(c.domain).includes(q) ||
+        normalizePersianText(c.plan).includes(q);
       const matchPlan = planFilter === 'all' || c.plan === planFilter;
       return matchQ && matchPlan;
     });
@@ -333,7 +343,7 @@ export function AdminCrmTab({
       </div>
 
       {/* Sub-Navigation */}
-      <div className="flex flex-wrap items-center gap-1.5 border-b border-border pb-3">
+      <div className="flex items-center gap-1.5 overflow-x-auto max-w-full border-b border-border pb-3">
         {[
           { id: 'customers' as const, label: 'پروفایل مشتریان', icon: Users, count: state.customers.length },
           { id: 'invoices' as const, label: 'فاکتورها و حسابداری', icon: Receipt, count: state.invoices.length },
@@ -350,7 +360,7 @@ export function AdminCrmTab({
                 setSubView(item.id);
                 setTeamGuardError(null);
               }}
-              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-[12px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
+              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-[12px] font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 active
                   ? 'bg-primary-soft text-primary'
                   : 'text-text-secondary hover:bg-canvas hover:text-text-primary'
@@ -422,7 +432,32 @@ export function AdminCrmTab({
                 </tr>
               </thead>
               <tbody className="divide-y divide-border bg-surface text-[13px]">
-                {filteredCustomers.map((c) => (
+                {filteredCustomers.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="px-4 py-8 text-center">
+                      <div className="flex flex-col items-center gap-2">
+                        <p className="text-[13px] text-text-secondary">
+                          {state.customers.length === 0
+                            ? 'هنوز مشتری‌ای در سامانه ثبت نشده است.'
+                            : 'مشتری‌ای با این فیلتر یا جست‌وجو یافت نشد.'}
+                        </p>
+                        {state.customers.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCustSearch('');
+                              setPlanFilter('all');
+                            }}
+                            className="px-3.5 py-1.5 rounded-xl border border-border bg-canvas hover:border-primary text-[12px] font-bold text-primary cursor-pointer"
+                          >
+                            پاک کردن فیلترها
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ) : (
+                  filteredCustomers.map((c) => (
                   <tr key={c.id} className="hover:bg-canvas/60">
                     <td className="px-4 py-3">
                       <button
@@ -488,7 +523,8 @@ export function AdminCrmTab({
                       </div>
                     </td>
                   </tr>
-                ))}
+                  ))
+                )}
               </tbody>
             </table>
           </div>
@@ -845,9 +881,10 @@ export function AdminCrmTab({
             <label className="flex flex-col gap-1">
               <span className="text-[12px] font-bold text-text-primary">مبلغ (تومان)</span>
               <input
-                type="number"
+                type="text"
+                inputMode="numeric"
+                dir="ltr"
                 required
-                min={0}
                 value={invForm.amountToman}
                 onChange={(e) => setInvForm({ ...invForm, amountToman: e.target.value })}
                 className="px-3.5 py-2 rounded-xl border border-border bg-canvas text-[13px] tabular-nums"

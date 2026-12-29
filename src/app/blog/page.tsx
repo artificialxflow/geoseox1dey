@@ -8,7 +8,7 @@ import { SiteFooter } from '@/components/layout/SiteFooter';
 import { SafeImage } from '@/components/shared/SafeImage';
 import { useApp } from '@/context/AppContext';
 import { BLOG_CATEGORIES } from '@/data/blog';
-import { toPersianDigits } from '@/utils/format';
+import { normalizePersianText, toPersianDigits } from '@/utils/format';
 
 export default function BlogIndexPage() {
   const { state } = useApp();
@@ -26,14 +26,15 @@ export default function BlogIndexPage() {
   }, [publishedPosts]);
 
   const filteredPosts = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = normalizePersianText(search);
     return publishedPosts.filter((post) => {
       const matchCat = activeCategory === 'همه مقالات' || post.category === activeCategory;
       const matchQuery =
         !q ||
-        post.title.toLowerCase().includes(q) ||
-        post.excerpt.toLowerCase().includes(q) ||
-        post.category.toLowerCase().includes(q);
+        normalizePersianText(post.title).includes(q) ||
+        normalizePersianText(post.excerpt).includes(q) ||
+        normalizePersianText(post.category).includes(q) ||
+        normalizePersianText(post.publishedJalali).includes(q);
       return matchCat && matchQuery;
     });
   }, [publishedPosts, search, activeCategory]);

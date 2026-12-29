@@ -27,12 +27,14 @@ import {
   BookOpenText,
   CalendarClock,
   Loader2,
+  Bot,
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import type { ProjectId, ProjectInfo } from '@/types';
 import { toPersianDigits } from '@/utils/format';
 import { SafeImage } from '@/components/shared/SafeImage';
 import { PWAInstallButton } from '@/components/pwa/PWAInstallButton';
+import { dispatchOpenAssistant } from '@/utils/ragEngine';
 
 interface NavGroup {
   id: 'overview' | 'wizard' | 'management';
@@ -110,6 +112,7 @@ function getOpenGroupsForPath(pathname: string): Record<NavGroup['id'], boolean>
 
 interface AppShellProps {
   title: string;
+  mobileTitle?: string;
   subtitle?: string;
   stepText?: string;
   headerAction?: React.ReactNode;
@@ -118,6 +121,7 @@ interface AppShellProps {
 
 export function AppShell({
   title,
+  mobileTitle,
   subtitle,
   stepText,
   headerAction,
@@ -135,6 +139,8 @@ export function AppShell({
   const [activePopover, setActivePopover] = useState<'project' | 'notif' | 'user' | null>(null);
   const [currentHash, setCurrentHash] = useState('');
 
+  const sidebarRef = useRef<HTMLElement>(null);
+  const prevFocusRef = useRef<HTMLElement | null>(null);
   const projectRef = useRef<HTMLDivElement>(null);
   const notifRef = useRef<HTMLDivElement>(null);
   const userRef = useRef<HTMLDivElement>(null);
@@ -203,6 +209,55 @@ export function AppShell({
     };
   }, [activePopover]);
 
+  // Focus Trap & Focus Restoration for Mobile Sidebar Drawer
+  useEffect(() => {
+    if (!sidebarOpen) return;
+    prevFocusRef.current = document.activeElement as HTMLElement | null;
+
+    const raf = window.requestAnimationFrame(() => {
+      const container = sidebarRef.current;
+      if (!container) return;
+      const focusables = container.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      );
+      focusables[0]?.focus();
+    });
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab') return;
+      const container = sidebarRef.current;
+      if (!container) return;
+      const focusables = Array.from(
+        container.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )
+      ).filter((el) => el.offsetParent !== null);
+      if (focusables.length === 0) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      const active = document.activeElement as HTMLElement | null;
+      if (e.shiftKey) {
+        if (!active || active === first || !container.contains(active)) {
+          e.preventDefault();
+          last.focus();
+        }
+      } else if (!active || active === last || !container.contains(active)) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      document.removeEventListener('keydown', onKeyDown);
+      const prev = prevFocusRef.current;
+      if (prev && typeof prev.focus === 'function') {
+        window.requestAnimationFrame(() => prev.focus());
+      }
+    };
+  }, [sidebarOpen]);
+
   const userInitials = useMemo(() => {
     const name = state.authUser?.fullName?.trim();
     if (!name) return 'م';
@@ -223,6 +278,7 @@ export function AppShell({
 
       {/* Single-Open Accordion RTL Sidebar */}
       <aside
+        ref={sidebarRef}
         className={`fixed inset-y-0 right-0 z-50 w-[264px] shrink-0 bg-surface border-l border-border flex flex-col justify-between p-4 transition-transform duration-200 lg:sticky lg:top-0 lg:h-dvh lg:overflow-y-auto lg:translate-x-0 lg:visible lg:pointer-events-auto ${
           sidebarOpen
             ? 'translate-x-0 visible pointer-events-auto overflow-y-auto'
@@ -432,8 +488,8 @@ export function AppShell({
       {/* Main Content Column */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Sticky Top Header */}
-        <header className="sticky top-0 z-30 h-16 bg-surface/95 backdrop-blur-md border-b border-border px-3 sm:px-6 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+        <header className="sticky top-0 z-30 min-h-16 py-2 bg-surface/95 backdrop-blur-md border-b border-border px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
@@ -442,10 +498,11 @@ export function AppShell({
             >
               <Menu className="w-5 h-5" />
             </button>
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 min-w-0">
-                <h1 className="font-bold text-[15px] sm:text-[17px] text-text-primary truncate">
-                  {title}
+                <h1 className="font-bold text-[13.5px] sm:text-[17px] leading-snug text-text-primary">
+                  <span className="sm:hidden">{mobileTitle || title}</span>
+                  <span className="hidden sm:inline">{title}</span>
                 </h1>
                 {stepText && (
                   <span className="hidden sm:inline text-[12px] text-text-muted whitespace-nowrap shrink-0">
@@ -640,7 +697,7 @@ export function AppShell({
         </motion.main>
       </div>
 
-      {/* Mobile Bottom Navigation — strictly md:hidden */}
+      {/* Mobile Bottom Navigation — strictly md:hidden, with Smart Assistant docked cleanly */}
       <nav
         className="fixed bottom-0 inset-x-0 z-30 bg-surface/95 backdrop-blur-md border-t border-border md:hidden"
         aria-label="ناوبری پایین موبایل"
@@ -648,7 +705,6 @@ export function AppShell({
         <div className="grid grid-cols-5 h-16">
           {[
             { href: '/dashboard', label: 'داشبورد', icon: LayoutDashboard },
-            { href: '/keywords', label: 'کلیدواژه', icon: SearchCheck },
             { href: '/studio', label: 'استودیو', icon: FileEdit },
             { href: '/publishing', label: 'انتشار', icon: Send },
           ].map((item) => {
@@ -667,6 +723,17 @@ export function AppShell({
               </Link>
             );
           })}
+          <button
+            type="button"
+            onClick={() => dispatchOpenAssistant({ tab: 'chat' })}
+            aria-label="باز کردن دستیار هوشمند پروژه"
+            className="flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold text-[#0F172A] cursor-pointer"
+          >
+            <span className="w-7 h-7 rounded-full bg-[#0F172A] text-white ring-1 ring-emerald-400/50 flex items-center justify-center">
+              <Bot className="w-4 h-4" />
+            </span>
+            <span>دستیار</span>
+          </button>
           <button
             type="button"
             onClick={() => setSidebarOpen(true)}

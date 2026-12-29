@@ -37,6 +37,7 @@ import { AppShell } from '@/components/layout/AppShell';
 import { SafeImage } from '@/components/shared/SafeImage';
 import { VisibilityRingGauge } from '@/components/shared/Charts';
 import { WizardBottomBar } from '@/components/shared/WizardNav';
+import { CollapsibleAdvanced, StepRoleBadge } from '@/components/shared/SimpleModeUI';
 import { useApp } from '@/context/AppContext';
 import type {
   ContentPageType,
@@ -641,20 +642,75 @@ export default function StudioPage() {
   const allSelectedInTree =
     allTopicIds.length > 0 && allTopicIds.every((id) => selectedTopicSet.has(id));
 
+  const handleRunSimpleAutoFull = () => {
+    if (busyKey || backgroundGenJob.running) return;
+    if (selectedTopicEntries.length > 0) {
+      startBackgroundGeneration({
+        mode: 'selective',
+        topics: selectedTopicEntries.map((entry) => ({
+          id: entry.id,
+          folderId: entry.folderId,
+          title: entry.title,
+          folderTitle: entry.folderTitle,
+          folderParent: entry.folderParent,
+          featuredImagePrompt: entry.item.promptPack?.featuredImagePrompt,
+        })),
+        targets: {
+          article: true,
+          cover: true,
+          inlineImages: true,
+          seoLlms: true,
+        },
+        autoEnqueueOnFinish: false,
+      });
+      notify(
+        `ساخت کامل خودکار برای ${formatNumber(selectedTopicEntries.length)} موضوع در پس‌زمینه شروع شد.`,
+        'info'
+      );
+      return;
+    }
+
+    setBusyKey('batch');
+    const t = window.setTimeout(() => {
+      updateStudioDoc({
+        ...buildArticlePatchForTitle(doc.title),
+        ...buildCoverPatchForTitle(doc.title),
+        ...buildInlineImagesPatchForTitle(doc.title),
+        ...buildSeoLlmsPatchForTitle(doc.title),
+        generatedFlags: {
+          article: true,
+          cover: true,
+          inlineImages: true,
+          seoLlms: true,
+        },
+      });
+      setBusyKey(null);
+      notify('متن مقاله، تصویر شاخص، تصاویر میانی، سئو و توضیح llms.txt کامل ساخته شدند.', 'success');
+    }, 420);
+    timersRef.current.push(t);
+  };
+
   return (
     <AppShell
       title="استودیوی تولید محتوا، تصاویر و سئو"
+      mobileTitle="استودیو"
       stepText="گام ۴ از ۶"
-      subtitle="مقاله‌های دلخواه را از درخت پیلار و کلاستر انتخاب کنید، تولید گروهی یا خودکار را اجرا کنید و خروجی را ویرایش کنید"
+      subtitle="با یک کلیک متن، تصاویر، تنظیمات سئو و فایل راهنمای هوش مصنوعی را کامل بسازید و با ممیزی داخلی به امتیاز ۹۰+ برسانید."
     >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <StepRoleBadge role="auto" extraText="گام ۴ از ۶ · ساخت کامل خودکار + ممیزی داخلی تا امتیاز ۹۰+" />
+      </div>
 
-      {/* Top Bar: Active Topic + Word Count Range */}
-      <section className="bg-surface border border-border rounded-2xl p-4 sm:p-5 card-elevated flex flex-col gap-4">
+      {/* SIMPLE MODE (Auto-Pilot Default): Active Topic + One Dominant Full-Build CTA */}
+      <section className="bg-surface border border-border rounded-2xl p-5 sm:p-6 card-elevated flex flex-col gap-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 border-b border-border">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-[11px] font-bold text-geo-teal">
-                {doc.promptsApproved ? 'پرامپت تأییدشده از گام درخت موضوعی' : 'موضوع فعال در ویرایشگر'}
+                {doc.promptsApproved ? 'پرامپت تأییدشده از درخت موضوعی' : 'موضوع فعال در استودیو'}
+              </span>
+              <span className={`px-2 py-0.5 rounded-md border text-[10.5px] font-bold ${pageGoalMeta.badgeClass}`}>
+                {pageGoalMeta.shortLabel}
               </span>
               {doc.lastSavedText && (
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-primary-soft text-primary text-[10.5px] font-bold">
@@ -663,16 +719,130 @@ export default function StudioPage() {
                 </span>
               )}
             </div>
-            <h2 className="font-bold text-[16px] text-text-primary mt-0.5 truncate">{doc.title}</h2>
+            <h2 className="font-bold text-[16px] sm:text-[17px] text-text-primary mt-1 break-words">
+              {doc.title}
+            </h2>
           </div>
           <Link
             href="/clusters"
             className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-border bg-canvas hover:border-primary text-[12px] font-bold text-text-primary whitespace-nowrap shrink-0"
           >
             <ArrowRight className="w-3.5 h-3.5" />
-            <span>بازگشت به درخت موضوعی</span>
+            <span>تغییر موضوع در درخت</span>
           </Link>
         </div>
+
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="min-w-0 flex flex-col gap-1">
+            <p className="text-[13px] text-text-secondary leading-relaxed">
+              تولید یک‌جای <strong className="text-text-primary">متن مقاله، تصویر شاخص، تصاویر داخل صفحه، تنظیمات سئو و فایل راهنمای هوش مصنوعی (llms.txt)</strong>
+              {selectedTopicEntries.length > 0
+                ? ` برای ${formatNumber(selectedTopicEntries.length)} موضوع انتخاب‌شده.`
+                : ' برای موضوع فعال در ویرایشگر.'}
+            </p>
+            <p className="text-[11.5px] text-text-muted">
+              موتور فعال متن: {activeTextProvider} · تصویر: {activeImageProvider}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleRunSimpleAutoFull}
+              disabled={Boolean(busyKey) || backgroundGenJob.running}
+              className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-primary hover:bg-primary-hover disabled:opacity-65 text-on-primary text-[13px] font-bold shadow-xs transition-colors cursor-pointer whitespace-nowrap"
+            >
+              {busyKey === 'batch' || backgroundGenJob.running ? (
+                <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+              ) : (
+                <Sparkles className="w-4 h-4 shrink-0" />
+              )}
+              <span>
+                {backgroundGenJob.running
+                  ? 'در حال ساخت خودکار در پس‌زمینه...'
+                  : selectedTopicEntries.length > 0
+                    ? `ساخت کامل خودکار (${formatNumber(selectedTopicEntries.length)} موضوع)`
+                    : 'ساخت کامل خودکار (متن + تصویر + سئو + llms.txt)'}
+              </span>
+            </button>
+          </div>
+        </div>
+
+        {/* Live Background Progress inside Simple Card */}
+        {backgroundGenJob.running && (
+          <div className="rounded-xl bg-primary-soft/55 border border-primary/35 p-4 flex flex-col gap-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] font-bold">
+              <span className="text-text-primary truncate inline-flex items-center gap-1.5">
+                <Loader2 className="w-4 h-4 animate-spin text-primary shrink-0" />
+                <span>در حال تولید در پس‌زمینه: {backgroundGenJob.currentTitle}</span>
+              </span>
+              <span className="text-primary tabular-nums shrink-0">
+                {formatNumber(backgroundGenJob.completed)} از {formatNumber(backgroundGenJob.total)} (
+                {toPersianDigits(bgPercent)}٪)
+              </span>
+            </div>
+            <div className="w-full h-2 rounded-full bg-surface overflow-hidden">
+              <div
+                className="h-full bg-primary transition-all duration-300"
+                style={{ width: `${Math.max(8, bgPercent)}%` }}
+              />
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[11.5px] text-text-secondary">
+                پیشرفت تولید در نوار بالا و سایدبار دیده می‌شود؛ نیازی به ماندن در این صفحه نیست.
+              </span>
+              <Link
+                href="/publishing"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-geo-teal hover:opacity-95 text-on-geo-teal text-[12px] font-bold whitespace-nowrap"
+              >
+                <span>رفتن به صفحه انتشار</span>
+                <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
+              </Link>
+            </div>
+          </div>
+        )}
+
+        {/* Ready Actions Bar: Enqueue + Download ZIP side-by-side when content is ready */}
+        {hasReadyContent && !backgroundGenJob.running && (
+          <div className="pt-3 border-t border-border flex flex-wrap items-center justify-between gap-2.5">
+            <span className="text-[12px] font-bold text-primary inline-flex items-center gap-1.5">
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <span>محتوا آماده است — می‌توانید مستقیم به صف انتشار بفرستید یا بسته فشرده بگیرید</span>
+            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={handleEnqueueSelectedReady}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-geo-teal hover:opacity-95 text-on-geo-teal text-[12px] font-bold transition-opacity cursor-pointer whitespace-nowrap"
+              >
+                <Send className="w-3.5 h-3.5" />
+                <span>ارسال به صف انتشار</span>
+              </button>
+              <button
+                type="button"
+                disabled={downloadingZip}
+                onClick={() => void handleDownloadManualZip()}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-border bg-canvas hover:border-primary text-text-primary text-[12px] font-bold transition-colors cursor-pointer whitespace-nowrap disabled:opacity-60"
+              >
+                {downloadingZip ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-primary shrink-0" />
+                ) : (
+                  <FolderDown className="w-3.5 h-3.5 text-primary shrink-0" />
+                )}
+                <span>دانلود بسته فشرده انتشار دستی (ZIP)</span>
+              </button>
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* COLLAPSIBLE ADVANCED CONTROLS: Page Goal, Word Count, Multi-Topic Tree, Per-Section Generator */}
+      <CollapsibleAdvanced
+        title="تنظیمات حرفه‌ای (تعداد کلمه، هدف صفحه، انتخاب دسته‌ای موضوعات و تولید تک‌تک بخش‌ها)"
+        subtitle="تفکیک مقاله وبلاگی از صفحه خدمات/فروش، تعیین دستی تعداد کلمات، انتخاب چندگانه از درخت موضوعی و اجرای جداگانه هر بخش"
+        badgeText="تنظیم دستی (اختیاری)"
+      >
+      <section className="bg-canvas border border-border rounded-2xl p-4 sm:p-5 flex flex-col gap-4">
 
         {/* Page Goal Selector: Blog / Guide vs Service / Sales */}
         <div className="flex flex-col gap-2.5 pb-3.5 border-b border-border">
@@ -874,16 +1044,14 @@ export default function StudioPage() {
                 <label className="flex items-center gap-2 text-[12px] text-text-secondary pt-0.5">
                   <span>تعداد کلمه دلخواه:</span>
                   <input
-                    type="number"
-                    min={300}
-                    max={6000}
-                    step={50}
-                    value={doc.customWordCount || 1500}
+                    type="text"
+                    inputMode="numeric"
+                    value={String(doc.customWordCount || 1500)}
                     onChange={(e) =>
                       updateStudioDoc({
                         customWordCount: Math.max(
                           300,
-                          Math.round(parseNumericInput(e.target.value))
+                          Math.min(6000, Math.round(parseNumericInput(e.target.value)))
                         ),
                       })
                     }
@@ -1360,6 +1528,7 @@ export default function StudioPage() {
           </div>
         )}
       </section>
+      </CollapsibleAdvanced>
 
       {/* Focused 3-Tab Content Workspace + Sidebar Internal SEO/GEO Audit & Optimization Log */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">

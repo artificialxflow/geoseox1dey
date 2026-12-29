@@ -3,6 +3,7 @@ import type { CartPlanItem, SubscriptionPlan } from '@/types';
 export interface PlanCatalogItem extends CartPlanItem {
   limitLabel: string;
   priceText: string;
+  suitableFor: string;
   featured: boolean;
   features: string[];
 }
@@ -15,12 +16,13 @@ export const SUBSCRIPTION_PLANS: PlanCatalogItem[] = [
     priceText: '۰',
     monthlyPriceToman: 0,
     quotaTotal: 3,
-    description: 'مناسب آشنایی با مسیر ۶گامه سئو و دیده‌شدن در هوش مصنوعی.',
+    suitableFor: 'افرادی که می‌خواهند بدون هزینه، تولید محتوای خودکار را امتحان کنند',
+    description: 'آشنایی ساده با مسیر ۶گامه سئو و دیده‌شدن در پاسخ‌های هوش مصنوعی.',
     featured: false,
     features: [
       '۳ محتوای بهینه برای گوگل و هوش مصنوعی در ماه',
-      'ساخت کتابچه برند و ۵۰ صفحه سایت',
-      'بدون نیاز به کارت بانکی',
+      'ساخت خودکار کتابچه برند و نقشه ۵۰ صفحه',
+      'بدون نیاز به کارت بانکی یا رمز عبور',
     ],
   },
   {
@@ -30,11 +32,12 @@ export const SUBSCRIPTION_PLANS: PlanCatalogItem[] = [
     priceText: '۱,۹۰۰,۰۰۰',
     monthlyPriceToman: 1900000,
     quotaTotal: 20,
-    description: 'مناسب فروشگاه‌های نوپا و وبلاگ‌های تخصصی در حال رشد.',
+    suitableFor: 'فروشگاه‌های اینترنتی نوپا و کسب‌وکارهای کوچک با ۱ سایت',
+    description: 'تولید منظم مقاله و صفحه محصول برای رشد پایدار ورودی گوگل.',
     featured: false,
     features: [
       '۲۰ مقاله یا صفحه محصول در ماه',
-      'اتصال وردپرس و سرچ کنسول گوگل',
+      'اتصال وردپرس و تحلیل فایل‌های سرچ کنسول گوگل',
       'درخت موضوعی و لینک داخلی خودکار',
     ],
   },
@@ -45,12 +48,13 @@ export const SUBSCRIPTION_PLANS: PlanCatalogItem[] = [
     priceText: '۴,۵۰۰,۰۰۰',
     monthlyPriceToman: 4500000,
     quotaTotal: 50,
-    description: 'بهترین انتخاب برای فروشگاه‌های فعال و تیم‌های بازاریابی.',
+    suitableFor: 'فروشگاه‌های فعال و تیم‌های بازاریابی که رشد سریع می‌خواهند',
+    description: 'پوشش کامل گوگل، هوش مصنوعی و کانال‌های فروش و پیام‌رسان‌های ایرانی.',
     featured: true,
     features: [
-      '۵۰ مقاله یا محصول در ماه',
+      '۵۰ مقاله یا محصول در ماه با اصلاح خودکار تا امتیاز ۹۰+',
       'انتشار در بله، ایتا، روبیکا و خروجی ترب/باسلام',
-      'گزارش فرصت‌های سرچ کنسول گوگل و llms.txt',
+      'مدیریت خودکار فایل راهنمای هوش مصنوعی (llms.txt)',
     ],
   },
   {
@@ -60,11 +64,12 @@ export const SUBSCRIPTION_PLANS: PlanCatalogItem[] = [
     priceText: '۱۱,۸۰۰,۰۰۰',
     monthlyPriceToman: 11800000,
     quotaTotal: 200,
-    description: 'مناسب آژانس‌های دیجیتال مارکتینگ و برندهای چندشعبه‌ای.',
+    suitableFor: 'آژانس‌های دیجیتال مارکتینگ و برندهای دارای چند سایت یا شعبه',
+    description: 'تولید انبوه محتوا و مدیریت یکپارچه چندین پروژه و مشتری.',
     featured: false,
     features: [
       '۲۰۰ مقاله یا محصول در ماه',
-      'درگاه اتصال اختصاصی برای فروشگاه',
+      'اتصال اختصاصی به فروشگاه و نرم‌افزار شما (API)',
       'مدیریت هم‌زمان چندین تیم و مشتری',
     ],
   },

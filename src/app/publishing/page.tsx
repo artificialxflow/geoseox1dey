@@ -34,6 +34,7 @@ import {
   FileCheck2,
   RefreshCw,
   ExternalLink,
+  Search,
 } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { Modal } from '@/components/shared/Modal';
@@ -41,6 +42,7 @@ import { ConfirmDeleteModal } from '@/components/shared/ConfirmDeleteModal';
 import { JalaliDatePicker } from '@/components/shared/JalaliDatePicker';
 import { ServiceQuoteModal } from '@/components/shared/ServiceQuoteModal';
 import { ChannelConfigModal } from '@/components/publishing/ChannelConfigModal';
+import { CollapsibleAdvanced, StepRoleBadge } from '@/components/shared/SimpleModeUI';
 import { useApp } from '@/context/AppContext';
 import { SERVICE_CATALOG } from '@/data/catalog';
 import type {
@@ -52,7 +54,7 @@ import type {
   SitePublishMode,
 } from '@/types';
 import { formatJalaliDisplay, formatJalaliKey, getTodayJalaliTehran } from '@/utils/jalali';
-import { formatNumber, toPersianDigits } from '@/utils/format';
+import { formatNumber, normalizePersianText, toPersianDigits } from '@/utils/format';
 import {
   CHANNEL_SPECS,
   getChannelStatusMeta,
@@ -108,6 +110,7 @@ export default function PublishingPage() {
   const apiService = SERVICE_CATALOG.find((s) => s.id === 'svc-api');
 
   // Step 5: Destination & Channel Modals
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   const [deliveryTab, setDeliveryTab] = useState<DeliveryTab>(
     settings.connectionType === 'custom-api' ? 'custom-api' : 'wordpress'
   );
@@ -125,6 +128,7 @@ export default function PublishingPage() {
   const publishCadence = state.studioDoc.publishCadence || 'daily';
 
   const [statusFilter, setStatusFilter] = useState<'all' | QueueStatus>('all');
+  const [queueSearch, setQueueSearch] = useState('');
   const [queueModalOpen, setQueueModalOpen] = useState(false);
   const [editingQueue, setEditingQueue] = useState<QueueItem | null>(null);
   const [deletingQueue, setDeletingQueue] = useState<QueueItem | null>(null);
@@ -155,13 +159,16 @@ export default function PublishingPage() {
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const hash = window.location.hash;
+    if (hash === '#llms-manager') {
+      setAdvancedOpen(true);
+    }
     if (hash === '#schedule' || hash === '#llms-manager' || hash === '#published-manager') {
-      const el = document.getElementById(hash.slice(1));
-      if (el) {
-        window.setTimeout(() => {
+      window.setTimeout(() => {
+        const el = document.getElementById(hash.slice(1));
+        if (el) {
           el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }, 120);
-      }
+        }
+      }, 140);
     }
   }, []);
 
@@ -189,8 +196,17 @@ export default function PublishingPage() {
   }, [state.queue]);
 
   const filteredQueue = useMemo(() => {
-    return state.queue.filter((item) => statusFilter === 'all' || item.status === statusFilter);
-  }, [state.queue, statusFilter]);
+    const q = normalizePersianText(queueSearch);
+    return state.queue.filter((item) => {
+      const matchStatus = statusFilter === 'all' || item.status === statusFilter;
+      const matchQuery =
+        !q ||
+        normalizePersianText(item.title).includes(q) ||
+        normalizePersianText(item.platform).includes(q) ||
+        normalizePersianText(item.scheduledDateJalali).includes(q);
+      return matchStatus && matchQuery;
+    });
+  }, [state.queue, statusFilter, queueSearch]);
 
   const publishedSiteItems = useMemo(
     () => state.queue.filter((item) => item.status === 'published'),
@@ -433,50 +449,159 @@ export default function PublishingPage() {
     document.getElementById('schedule')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
+  const handleSimpleConfirmAndPublish = () => {
+    runQueueNow();
+    if (settings.llmsAutoPush) {
+      const res = pushLlmsTxtNow();
+      if (!res.ok && res.reason === 'no-connection') {
+        notify(
+          'فایل راهنمای هوش مصنوعی (llms.txt) به‌روزرسانی شد و آماده دانلود داخل بسته فشرده (ZIP) است.',
+          'info'
+        );
+      }
+    }
+  };
+
   return (
     <AppShell
       title="انتشار، اتصال کانال‌ها و زمان‌بندی"
+      mobileTitle="انتشار و صف"
       stepText="گام ۵ و ۶ از ۶"
-      subtitle="محل انتشار و تنظیمات واقعی ۱۰ کانال را پیکربندی کنید، بسته کامل ZIP را دریافت کنید و صف زمان‌بندی را مدیریت نمایید"
-      headerAction={
-        <button
-          type="button"
-          disabled={downloadingZip}
-          onClick={() => void handleDownloadManualZip()}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-geo-teal hover:opacity-95 text-on-geo-teal text-[12px] font-bold cursor-pointer whitespace-nowrap disabled:opacity-60"
-        >
-          {downloadingZip ? (
-            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-          ) : (
-            <FolderDown className="w-3.5 h-3.5" />
-          )}
-          <span>دانلود کامل بسته انتشار دستی (ZIP)</span>
-        </button>
-      }
+      subtitle="محتوای آماده را با یک کلیک تأیید و منتشر کنید؛ فایل راهنمای هوش مصنوعی (llms.txt) خودکار همگام می‌شود."
     >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <StepRoleBadge
+          role="confirm"
+          extraText="گام ۵ و ۶ از ۶ · تأیید انتشار و همگام‌سازی خودکار llms.txt"
+        />
+      </div>
+
       {/* =========================================================
-          SECTION 1 — گام ۵: محل انتشار و اتصال کانال‌ها
+          SIMPLE MODE (Auto-Pilot Default): Calm Confirmation + 1-Click Publish + llms.txt Switch
          ========================================================= */}
-      <section className="bg-surface border border-border rounded-2xl p-4 sm:p-6 card-elevated flex flex-col gap-5">
+      <section className="bg-surface border border-border rounded-2xl p-5 sm:p-6 card-elevated flex flex-col gap-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="min-w-0 flex flex-col gap-1">
+            <h2 className="font-bold text-[16.5px] text-text-primary">
+              تأیید و انتشار محتوای آماده
+            </h2>
+            <p className="text-[13px] text-text-secondary leading-relaxed">
+              مقصد فعلی: <strong className="text-text-primary">{destinationLabel}</strong> · حالت
+              ارسال:{' '}
+              <strong className="text-text-primary">
+                {activePublishMode === 'draft' ? 'پیش‌نویس برای بازبینی' : 'انتشار مستقیم روی سایت'}
+              </strong>{' '}
+              · صف آماده:{' '}
+              <strong className="text-primary tabular-nums">
+                {formatNumber(queueStats.ready)} مطلب
+              </strong>
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleSimpleConfirmAndPublish}
+              className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[13px] font-bold shadow-xs transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <Send className="w-4 h-4 shrink-0" />
+              <span>تأیید و انتشار</span>
+            </button>
+            <button
+              type="button"
+              disabled={downloadingZip}
+              onClick={() => void handleDownloadManualZip()}
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-3 rounded-xl border border-border bg-canvas hover:border-primary text-text-primary text-[12.5px] font-bold transition-colors cursor-pointer whitespace-nowrap disabled:opacity-60"
+            >
+              {downloadingZip ? (
+                <Loader2 className="w-4 h-4 animate-spin text-primary shrink-0" />
+              ) : (
+                <FolderDown className="w-4 h-4 text-primary shrink-0" />
+              )}
+              <span>دانلود بسته فشرده آماده (ZIP)</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Calm Compact llms.txt Summary & Auto-Sync Switch (Default ON) */}
+        <div className="rounded-xl bg-canvas border border-border p-3.5 sm:p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="flex items-start gap-2.5 min-w-0">
+            <span className="w-8 h-8 rounded-xl bg-primary-soft text-primary flex items-center justify-center shrink-0 mt-0.5">
+              <Bot className="w-4 h-4" />
+            </span>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
+                <span className="font-bold text-text-primary">
+                  فایل راهنمای هوش مصنوعی سایت (<span dir="ltr">llms.txt</span>)
+                </span>
+                {settings.llmsSyncStatus === 'synced' ? (
+                  <span className="inline-flex items-center gap-1 text-[11.5px] font-bold text-primary">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    همگام با سایت
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 text-[11.5px] font-bold text-on-warning-soft">
+                    <Clock3 className="w-3.5 h-3.5 text-warning" />
+                    دارای تغییرات جدید — آماده ارسال
+                  </span>
+                )}
+              </div>
+              <p className="text-[11.5px] text-text-secondary mt-0.5 tabular-nums">
+                {formatNumber(llmsBundle.includedCount)} از {formatNumber(llmsBundle.totalCount)}{' '}
+                صفحه در این نقشه ثبت شده است تا چت‌بات‌های هوش مصنوعی سایت شما را دقیق بشناسند.
+              </p>
+            </div>
+          </div>
+
+          <label className="inline-flex items-center gap-2.5 cursor-pointer text-[12px] font-bold text-text-primary shrink-0">
+            <button
+              type="button"
+              role="switch"
+              aria-checked={settings.llmsAutoPush}
+              aria-label="به‌روزرسانی خودکار فایل راهنمای هوش مصنوعی llms.txt"
+              onClick={() => toggleLlmsAutoPush(!settings.llmsAutoPush)}
+              className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+                settings.llmsAutoPush ? 'bg-primary' : 'bg-border-strong'
+              }`}
+            >
+              <span
+                className={`inline-block h-4.5 w-4.5 rounded-full bg-white shadow-xs transition-transform ${
+                  settings.llmsAutoPush ? '-translate-x-5.5' : '-translate-x-1'
+                }`}
+              />
+            </button>
+            <span>به‌روزرسانی خودکار llms.txt</span>
+          </label>
+        </div>
+      </section>
+
+      {/* =========================================================
+          COLLAPSIBLE ADVANCED: 10 Channels, WordPress/API, Draft Mode, Full llms.txt Manager
+         ========================================================= */}
+      <CollapsibleAdvanced
+        title="تنظیمات پیشرفته (اتصال ۱۰ کانال، رابط برنامه‌نویسی API، کپی‌پک دستی و متن llms.txt)"
+        subtitle="اتصال مستقیم وردپرس و ووکامرس، درگاه اختصاصی (API)، پیام‌رسان‌ها و مارکت‌پلیس‌های ایرانی، حالت پیش‌نویس و ویرایش کامل llms.txt"
+        badgeText="تنظیم دستی (اختیاری)"
+        open={advancedOpen}
+        onToggle={setAdvancedOpen}
+      >
+      <section className="bg-canvas border border-border rounded-2xl p-4 sm:p-5 flex flex-col gap-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 border-b border-border">
           <div>
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-primary-soft text-primary text-[11px] font-bold mb-1.5">
-              گام ۵ از ۶
-            </span>
-            <h2 className="font-bold text-[17px] text-text-primary">
+            <h2 className="font-bold text-[16px] text-text-primary">
               محل انتشار و روش تحویل محتوا
             </h2>
             <p className="text-[12.5px] text-text-secondary mt-0.5">
-              اتصال مستقیم وردپرس و ووکامرس، درگاه اختصاصی JSON یا دانلود یک‌جای بسته انتشار دستی ZIP
+              اتصال مستقیم وردپرس و ووکامرس، رابط برنامه‌نویسی اختصاصی (API) یا دانلود بسته فشرده دستی (ZIP)
             </p>
           </div>
           <button
             type="button"
             onClick={scrollToSchedule}
-            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-border bg-canvas hover:border-primary text-[12px] font-bold text-text-primary cursor-pointer whitespace-nowrap shrink-0"
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-border bg-surface hover:border-primary text-[12px] font-bold text-text-primary cursor-pointer whitespace-nowrap shrink-0"
           >
             <CalendarClock className="w-4 h-4 text-primary" />
-            <span>رفتن به گام ۶ (زمان‌بندی و صف)</span>
+            <span>رفتن به زمان‌بندی و صف</span>
           </button>
         </div>
 
@@ -1016,6 +1141,7 @@ export default function PublishingPage() {
           </div>
         )}
       </section>
+      </CollapsibleAdvanced>
 
       {/* =========================================================
           SECTION 2 — گام ۶ (#schedule): زمان‌بندی، تأیید و گزارش صف
@@ -1149,6 +1275,16 @@ export default function PublishingPage() {
               <span>فهرست و گزارش صف انتشار</span>
             </h3>
             <div className="flex flex-wrap items-center gap-2">
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-text-secondary absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="search"
+                  value={queueSearch}
+                  onChange={(e) => setQueueSearch(e.target.value)}
+                  placeholder="جست‌وجو در صف..."
+                  className="w-40 sm:w-48 pr-8 pl-2.5 py-2 rounded-xl border border-border bg-canvas text-[12px] text-text-primary focus:border-primary focus:outline-none"
+                />
+              </div>
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value as 'all' | QueueStatus)}
@@ -1170,18 +1306,34 @@ export default function PublishingPage() {
               </button>
               <button
                 type="button"
-                onClick={runQueueNow}
+                onClick={handleSimpleConfirmAndPublish}
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[12px] font-bold cursor-pointer shadow-xs"
               >
                 <Send className="w-3.5 h-3.5" />
-                <span>تأیید و اجرای صف انتشار</span>
+                <span>اجرای صف انتشار</span>
               </button>
             </div>
           </div>
 
           {filteredQueue.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-border-strong bg-canvas p-8 text-center text-[13px] text-text-secondary">
-              موردی با این وضعیت در صف انتشار وجود ندارد.
+            <div className="rounded-xl border border-dashed border-border-strong bg-canvas p-8 text-center flex flex-col items-center gap-3 text-[13px] text-text-secondary">
+              <span>
+                {state.queue.length === 0
+                  ? 'هنوز مطلبی در صف انتشار ثبت نشده است.'
+                  : 'موردی مطابق با جست‌وجو یا فیلتر فعلی در صف یافت نشد.'}
+              </span>
+              {(queueSearch.trim().length > 0 || statusFilter !== 'all') && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQueueSearch('');
+                    setStatusFilter('all');
+                  }}
+                  className="px-3.5 py-1.5 rounded-xl border border-border bg-surface text-[12px] font-bold text-primary hover:border-primary cursor-pointer"
+                >
+                  پاک‌سازی فیلترها
+                </button>
+              )}
             </div>
           ) : (
             <div className="flex flex-col gap-2.5">

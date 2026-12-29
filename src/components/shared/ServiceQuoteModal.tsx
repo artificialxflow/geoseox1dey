@@ -14,7 +14,7 @@ import { JalaliDatePicker } from '@/components/shared/JalaliDatePicker';
 import { useApp } from '@/context/AppContext';
 import { SERVICE_CATALOG, type ServiceCatalogItem } from '@/data/catalog';
 import type { ServiceOrder } from '@/types';
-import { formatToman } from '@/utils/format';
+import { formatToman, toLatinDigits } from '@/utils/format';
 import { formatJalaliKey, getTodayJalaliTehran } from '@/utils/jalali';
 
 const TIMELINES = ['فوری (۲ هفته)', 'استاندارد (۴ هفته)', 'منعطف (۶ تا ۸ هفته)'];
@@ -100,7 +100,7 @@ export function ServiceQuoteModal({
       dueDateJalali,
       brandName: brandName.trim() || activeProject.name,
       siteUrl: siteUrl.trim(),
-      phone: phone.trim(),
+      phone: toLatinDigits(phone).trim(),
       email: email.trim(),
       notes: notes.trim() || `درخواست بررسی و قیمت‌گذاری برای «${selectedService.name}»`,
       fileName: fileName || undefined,
@@ -429,10 +429,11 @@ export function ServiceQuoteModal({
                   <span className="text-[12px] font-bold text-text-primary">شماره تماس</span>
                   <input
                     type="tel"
+                    inputMode="tel"
                     required
                     dir="ltr"
                     value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
+                    onChange={(e) => setPhone(toLatinDigits(e.target.value))}
                     className="px-3.5 py-2.5 rounded-xl border border-border bg-canvas text-[13px] tabular-nums text-text-primary focus:border-primary focus:outline-none"
                   />
                 </label>

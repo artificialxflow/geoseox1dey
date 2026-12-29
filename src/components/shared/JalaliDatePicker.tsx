@@ -8,6 +8,7 @@ import {
   JALALI_WEEKDAYS_FULL,
   formatJalaliDisplay,
   formatJalaliKey,
+  getDynamicJalaliYearRange,
   getJalaliFirstWeekday,
   getJalaliMonthLength,
   getTodayJalaliTehran,
@@ -21,6 +22,8 @@ interface JalaliDatePickerProps {
   label?: string;
   placeholder?: string;
   className?: string;
+  minYear?: number;
+  maxYear?: number;
 }
 
 export function JalaliDatePicker({
@@ -29,13 +32,50 @@ export function JalaliDatePicker({
   label,
   placeholder = 'انتخاب تاریخ شمسی',
   className = '',
+  minYear,
+  maxYear,
 }: JalaliDatePickerProps) {
   const today = useMemo(() => getTodayJalaliTehran(), []);
   const selected = useMemo(() => parseJalaliKey(value), [value]);
   const [open, setOpen] = useState(false);
   const [viewYear, setViewYear] = useState(selected?.jy ?? today.jy);
   const [viewMonth, setViewMonth] = useState(selected?.jm ?? today.jm);
+
   const containerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+
+  const yearBounds = useMemo(() => {
+    const dyn = getDynamicJalaliYearRange(today.jy, 15, 15);
+    let minY = minYear ?? dyn.minYear;
+    let maxY = maxYear ?? dyn.maxYear;
+    if (selected?.jy) {
+      if (selected.jy < minY) minY = selected.jy;
+      if (selected.jy > maxY) maxY = selected.jy;
+    }
+    if (viewYear < minY) minY = viewYear;
+    if (viewYear > maxY) maxY = viewYear;
+    if (minY > maxY) {
+      const tmp = minY;
+      minY = maxY;
+      maxY = tmp;
+    }
+    return { minYear: minY, maxYear: maxY };
+  }, [today.jy, minYear, maxYear, selected?.jy, viewYear]);
+
+  const yearOptions = useMemo(() => {
+    const list: number[] = [];
+    for (let y = yearBounds.minYear; y <= yearBounds.maxYear; y += 1) {
+      list.push(y);
+    }
+    return list;
+  }, [yearBounds.minYear, yearBounds.maxYear]);
+
+  const closeAndRestoreFocus = () => {
+    setOpen(false);
+    window.requestAnimationFrame(() => {
+      triggerRef.current?.focus();
+    });
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -45,7 +85,10 @@ export function JalaliDatePicker({
       }
     };
     const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        closeAndRestoreFocus();
+      }
     };
     document.addEventListener('mousedown', handleOutside);
     document.addEventListener('keydown', handleEscape);
@@ -65,8 +108,10 @@ export function JalaliDatePicker({
 
   const goPrevMonth = () => {
     if (viewMonth === 1) {
-      setViewMonth(12);
-      setViewYear((y) => y - 1);
+      if (viewYear > yearBounds.minYear) {
+        setViewMonth(12);
+        setViewYear((y) => y - 1);
+      }
     } else {
       setViewMonth((m) => m - 1);
     }
@@ -74,8 +119,10 @@ export function JalaliDatePicker({
 
   const goNextMonth = () => {
     if (viewMonth === 12) {
-      setViewMonth(1);
-      setViewYear((y) => y + 1);
+      if (viewYear < yearBounds.maxYear) {
+        setViewMonth(1);
+        setViewYear((y) => y + 1);
+      }
     } else {
       setViewMonth((m) => m + 1);
     }
@@ -88,22 +135,25 @@ export function JalaliDatePicker({
 
   const selectDate = (jd: number) => {
     onChange(formatJalaliKey({ jy: viewYear, jm: viewMonth, jd }));
-    setOpen(false);
+    closeAndRestoreFocus();
   };
 
   const selectToday = () => {
     setViewYear(today.jy);
     setViewMonth(today.jm);
     onChange(formatJalaliKey(today));
-    setOpen(false);
+    closeAndRestoreFocus();
   };
 
   return (
     <div ref={containerRef} className={`relative flex flex-col gap-1.5 ${className}`}>
       {label && <span className="text-[12px] font-medium text-text-primary">{label}</span>}
       <button
+        ref={triggerRef}
         type="button"
         onClick={handleOpenToggle}
+        aria-expanded={open}
+        aria-haspopup="dialog"
         className="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border border-border bg-canvas hover:border-border-strong text-[13px] text-text-primary text-right transition-colors cursor-pointer"
       >
         <span className={selected ? 'tabular-nums text-text-primary' : 'text-text-muted'}>
@@ -118,23 +168,49 @@ export function JalaliDatePicker({
           role="dialog"
           aria-label="تقویم شمسی به وقت تهران"
         >
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center justify-between gap-1.5">
             <button
               type="button"
               onClick={goPrevMonth}
               aria-label="ماه قبل"
-              className="p-2 rounded-lg border border-border bg-canvas hover:bg-surface-subtle text-text-primary cursor-pointer"
+              className="p-2 rounded-lg border border-border bg-canvas hover:bg-surface-subtle text-text-primary cursor-pointer shrink-0"
             >
               <ChevronRight className="w-4 h-4" />
             </button>
-            <div className="text-[13px] font-bold text-text-primary tabular-nums text-center">
-              {JALALI_MONTH_NAMES[viewMonth - 1]} {toPersianDigits(viewYear)}
+
+            <div className="flex items-center justify-center gap-1.5 min-w-0 flex-1">
+              <select
+                value={viewMonth}
+                onChange={(e) => setViewMonth(Number(e.target.value))}
+                aria-label="انتخاب ماه شمسی"
+                className="px-2 py-1.5 rounded-lg border border-border bg-canvas text-[12px] font-bold text-text-primary focus:border-primary focus:outline-none cursor-pointer"
+              >
+                {JALALI_MONTH_NAMES.map((name, idx) => (
+                  <option key={name} value={idx + 1}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={viewYear}
+                onChange={(e) => setViewYear(Number(e.target.value))}
+                aria-label="انتخاب سال شمسی"
+                className="px-2 py-1.5 rounded-lg border border-border bg-canvas text-[12px] font-bold tabular-nums text-text-primary focus:border-primary focus:outline-none cursor-pointer"
+              >
+                {yearOptions.map((yr) => (
+                  <option key={yr} value={yr}>
+                    {toPersianDigits(yr)}
+                  </option>
+                ))}
+              </select>
             </div>
+
             <button
               type="button"
               onClick={goNextMonth}
               aria-label="ماه بعد"
-              className="p-2 rounded-lg border border-border bg-canvas hover:bg-surface-subtle text-text-primary cursor-pointer"
+              className="p-2 rounded-lg border border-border bg-canvas hover:bg-surface-subtle text-text-primary cursor-pointer shrink-0"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>

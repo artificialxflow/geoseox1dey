@@ -16,7 +16,7 @@ import { JalaliDatePicker } from '@/components/shared/JalaliDatePicker';
 import { useApp } from '@/context/AppContext';
 import { SUBSCRIPTION_PLANS } from '@/data/catalog';
 import type { ServiceOrder } from '@/types';
-import { formatToman, formatNumber } from '@/utils/format';
+import { formatToman, formatNumber, toLatinDigits } from '@/utils/format';
 import { formatJalaliKey, getTodayJalaliTehran } from '@/utils/jalali';
 
 export default function CartPage() {
@@ -49,7 +49,7 @@ export default function CartPage() {
     const created = checkoutCart({
       brandName,
       siteUrl,
-      phone,
+      phone: toLatinDigits(phone).trim(),
       email,
       notes,
       dueDateJalali,
@@ -153,7 +153,8 @@ export default function CartPage() {
                       className="text-right p-4 rounded-2xl border border-border bg-canvas hover:border-primary transition-colors flex flex-col gap-1 cursor-pointer"
                     >
                       <span className="font-bold text-[14px] text-text-primary">{p.title}</span>
-                      <span className="text-[13px] font-bold text-primary tabular-nums">
+                      <span className="text-[11px] font-medium text-primary">{p.suitableFor}</span>
+                      <span className="text-[13px] font-bold text-primary tabular-nums mt-0.5">
                         {p.monthlyPriceToman === 0
                           ? 'رایگان'
                           : `${formatToman(p.monthlyPriceToman)} / ماه`}
@@ -289,10 +290,11 @@ export default function CartPage() {
                     <span className="text-[12px] font-medium text-text-primary">شماره تماس</span>
                     <input
                       type="tel"
+                      inputMode="tel"
                       required
                       dir="ltr"
                       value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
+                      onChange={(e) => setPhone(toLatinDigits(e.target.value))}
                       className="px-3.5 py-2.5 rounded-xl border border-border bg-canvas text-[13px] tabular-nums text-text-primary focus:border-primary focus:outline-none"
                     />
                   </label>
@@ -351,19 +353,32 @@ export default function CartPage() {
                 </div>
               </div>
 
-              <p className="text-[12px] text-text-muted leading-relaxed bg-canvas border border-border rounded-xl p-3">
-                پرداخت در این پروتوتایپ به‌صورت نمایشی انجام می‌شود؛ بلافاصله سفارش در پنل ادمین
-                ثبت و وضعیت اشتراک پروژه به‌روزرسانی خواهد شد.
-              </p>
+              <div className="text-[12px] text-text-secondary leading-relaxed bg-primary-soft/45 border border-primary/25 rounded-xl p-3">
+                <p className="font-bold text-text-primary mb-0.5">
+                  پرداخت نمایشی — بدون نیاز به کارت بانکی
+                </p>
+                <p>
+                  پرداخت در این پروتوتایپ به‌صورت نمایشی انجام می‌شود؛ بلافاصله سفارش در پنل ادمین
+                  ثبت و وضعیت اشتراک پروژه به‌روزرسانی خواهد شد.
+                </p>
+              </div>
 
               <button
                 type="submit"
                 className="w-full py-3.5 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[14px] font-bold inline-flex items-center justify-center gap-2 shadow-sm transition-colors cursor-pointer"
               >
                 <CreditCard className="w-4 h-4" />
-                <span>تکمیل سفارش و پرداخت (نمایشی)</span>
+                <span>تکمیل سریع و فعال‌سازی (نمایشی)</span>
                 <ArrowLeft className="w-4 h-4" />
               </button>
+
+              <Link
+                href="/checkout"
+                className="w-full py-2.5 rounded-xl border border-border bg-canvas hover:bg-surface-subtle text-text-primary text-[13px] font-bold inline-flex items-center justify-center gap-1.5 transition-colors"
+              >
+                <span>ادامه در صفحه اختصاصی تسویه‌حساب</span>
+                <ArrowLeft className="w-3.5 h-3.5" />
+              </Link>
             </aside>
           </form>
         )}

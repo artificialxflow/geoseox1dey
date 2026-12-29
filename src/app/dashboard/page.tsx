@@ -148,55 +148,49 @@ export default function DashboardPage() {
   const nextAction = (() => {
     if (!workflow.brandBookCompleted) {
       return {
-        heading: `گام ۱: تعیین کتابچه برند و نوع سایت برای ${activeProject.name}`,
-        description: `پیش از تحلیل کلیدواژه و تولید محتوا، لحن برند، مخاطب هدف، مزیت‌های رقابتی و خطوط قرمز ${activeProject.name} را مشخص کنید تا تمام مقالات دقیقاً مطابق هویت شما نوشته شوند.`,
-        primaryLabel: 'تعیین کتابچه برند',
+        stepNum: 1,
+        heading: `گام ۱ از ۶: معرفی کوتاه کسب‌وکار و کتابچه برند ${activeProject.name}`,
+        whatHappensNext:
+          'دو خط درباره کسب‌وکار خود می‌نویسید و جئوسئوایکس به‌صورت خودکار لحن برند، مخاطب و مزیت‌های رقابتی را می‌سازد.',
         primaryHref: '/setup',
-        secondaryLabel: 'مشاهده کلیدواژه‌ها',
-        secondaryHref: '/keywords',
         loadStudio: false,
       };
     }
     if (!workflow.keywordsCompleted) {
       return {
-        heading: 'گام ۲: ورود فایل سرچ کنسول گوگل و انتخاب کلیدواژه‌ها',
-        description: `فایل‌های CSV سرچ کنسول را بارگذاری یا کلیدواژه‌های هدف ${activeProject.name} را نهایی کنید تا درخت موضوعی دقیق‌تری ساخته شود.`,
-        primaryLabel: 'ورود به کلیدواژه‌ها',
+        stepNum: 2,
+        heading: 'گام ۲ از ۶: انتخاب خودکار کلیدواژه‌های پربازده',
+        whatHappensNext:
+          'موضوعات پرتقاضا در گوگل به‌صورت خودکار پیشنهاد می‌شوند و در صورت تمایل می‌توانید فایل سرچ کنسول را هم اضافه کنید.',
         primaryHref: '/keywords',
-        secondaryLabel: 'مشاهده درخت موضوعی',
-        secondaryHref: '/clusters',
         loadStudio: false,
       };
     }
     if (!workflow.clustersCompleted) {
       return {
-        heading: 'گام ۳: جست‌وجوی وب و نهایی‌سازی درخت موضوعی',
-        description: `نتایج وب و رقبا را تحلیل کنید، ساختار پیلارها و کلاسترها را بازبینی نمایید و پرامپت‌های هر صفحه را تأیید کنید.`,
-        primaryLabel: 'ورود به درخت موضوعی',
+        stepNum: 3,
+        heading: 'گام ۳ از ۶: ساخت نقشه موضوعی و تحلیل خودکار وب',
+        whatHappensNext:
+          'ساختار مقالات اصلی و فرعی، پژوهش وب و دستور نگارش همهٔ صفحات در پس‌زمینه آماده و برای تأیید شما نمایش داده می‌شود.',
         primaryHref: '/clusters',
-        secondaryLabel: 'رفتن به استودیو',
-        secondaryHref: '/studio',
         loadStudio: false,
       };
     }
     if (nextPriorityEntry) {
       return {
-        heading: `گام ۴: تولید محتوای اولویت‌دار — ${nextPriorityEntry.item.title}`,
-        description: `این عنوان در پیلار «${nextPriorityEntry.folder.title}» قرار دارد و تکمیل آن پوشش موضوعی ${activeProject.name} را کامل‌تر می‌کند.`,
-        primaryLabel: 'ادامه در استودیو',
+        stepNum: 4,
+        heading: `گام ۴ از ۶: تولید خودکار محتوای «${nextPriorityEntry.item.title}»`,
+        whatHappensNext:
+          'با یک کلیک متن کامل، تصویر شاخص، تنظیمات گوگل و فایل راهنمای هوش مصنوعی ساخته و تا امتیاز ۹۰+ اصلاح می‌شود.',
         primaryHref: '/studio',
-        secondaryLabel: 'بازبینی درخت موضوعی',
-        secondaryHref: '/clusters',
         loadStudio: true,
       };
     }
     return {
-      heading: 'همه موضوعات اولویت‌دار تکمیل شده‌اند — صف انتشار را بررسی کنید',
-      description: `ظرفیت مصرف ماهانه شما ${toPersianDigits(quotaPct)}٪ است؛ می‌توانید مطالب آماده را با حالت پیش‌نویس یا انتشار مستقیم روی سایت ارسال کنید.`,
-      primaryLabel: 'مدیریت انتشار و صف',
+      stepNum: publishedQueueCount > 0 ? 6 : 5,
+      heading: 'گام ۵ و ۶ از ۶: تأیید نهایی و انتشار زمان‌بندی‌شده',
+      whatHappensNext: `ظرفیت ماهانه شما ${toPersianDigits(quotaPct)}٪ مصرف شده است؛ محتواهای آماده با یک دکمه منتشر و فایل راهنمای هوش مصنوعی سایت به‌روزرسانی می‌شود.`,
       primaryHref: '/publishing',
-      secondaryLabel: 'تولید محتوای جدید',
-      secondaryHref: '/studio',
       loadStudio: false,
     };
   })();
@@ -214,59 +208,93 @@ export default function DashboardPage() {
           isReadyOrApproved:
             nextPriorityEntry.item.status === 'published' ||
             Boolean(nextPriorityEntry.item.promptPack?.approved),
+          pageGoal:
+            nextPriorityEntry.item.pageGoal ?? nextPriorityEntry.folder.pageGoal ?? 'blog_guide',
         }
       );
     }
     router.push(nextAction.primaryHref);
   };
 
+  const sixStepProgress = [
+    { num: 1, label: 'هویت برند', done: workflow.brandBookCompleted },
+    { num: 2, label: 'کلیدواژه', done: workflow.keywordsCompleted },
+    { num: 3, label: 'درخت موضوعی', done: workflow.clustersCompleted },
+    { num: 4, label: 'تولید محتوا', done: !nextPriorityEntry },
+    { num: 5, label: 'اتصال سایت', done: connectedCount > 0 },
+    { num: 6, label: 'انتشار', done: publishedQueueCount > 0 },
+  ];
+
   return (
     <AppShell
       title="داشبورد و خلاصه وضعیت"
+      mobileTitle="داشبورد"
       subtitle={`پروژه فعال: ${activeProject.name} · ${activeProject.domain}`}
     >
-      {/* Clean Single-Elevation Next-Action Card */}
-      <section className="rounded-2xl p-5 sm:p-6 bg-surface border border-border card-elevated flex flex-col lg:flex-row lg:items-center justify-between gap-5">
-        <div className="flex flex-col gap-2 min-w-0 max-w-2xl">
-          <div className="inline-flex items-center gap-2 text-[12px] font-bold text-geo-teal">
-            <Compass className="w-4 h-4 shrink-0" />
-            <span>اقدام بعدی پیشنهادی</span>
-          </div>
-          <h2 className="font-bold text-[18px] sm:text-[21px] leading-snug text-text-primary text-balance">
-            {nextAction.heading}
-          </h2>
-          <p className="text-[13px] text-text-secondary leading-relaxed">
-            {nextAction.description}
-          </p>
-
-          <div className="flex items-center gap-3 pt-1 max-w-md">
-            <div className="flex-1 h-2 rounded-full bg-surface-subtle overflow-hidden">
-              <div
-                className="h-full rounded-full bg-geo-teal transition-all duration-300"
-                style={{ width: `${overallProgress}%` }}
-              />
+      {/* Calm Single-CTA Hero Card with 1-to-6 Progress Bar & "What Happens Next?" */}
+      <section className="rounded-2xl p-5 sm:p-7 bg-surface border border-border card-elevated flex flex-col gap-5">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+          <div className="flex flex-col gap-2 min-w-0 max-w-2xl">
+            <div className="inline-flex items-center gap-2 text-[12px] font-bold text-primary">
+              <Compass className="w-4 h-4 shrink-0" />
+              <span>مسیر پیشنهادی شما · گام {toPersianDigits(nextAction.stepNum)} از ۶</span>
             </div>
-            <span className="text-[12px] font-bold text-text-primary tabular-nums shrink-0">
-              پیشرفت کل: {toPersianDigits(overallProgress)}٪
-            </span>
+            <h2 className="font-bold text-[19px] sm:text-[22px] leading-snug text-text-primary text-balance">
+              {nextAction.heading}
+            </h2>
+            <p className="text-[13px] text-text-secondary leading-relaxed">
+              <strong className="text-text-primary">حالا چه اتفاقی می‌افتد؟ </strong>
+              {nextAction.whatHappensNext}
+            </p>
+          </div>
+
+          {/* Single Big Primary CTA */}
+          <div className="shrink-0">
+            <button
+              type="button"
+              onClick={handleContinueNextAction}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[14.5px] font-bold shadow-sm transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <span>ادامهٔ گام بعدی</span>
+              <ArrowLeft className="w-4.5 h-4.5 shrink-0" />
+            </button>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          <button
-            type="button"
-            onClick={handleContinueNextAction}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[13px] font-bold transition-colors cursor-pointer whitespace-nowrap"
-          >
-            <span>{nextAction.primaryLabel}</span>
-            <ArrowLeft className="w-4 h-4" />
-          </button>
-          <Link
-            href={nextAction.secondaryHref}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-border bg-canvas hover:bg-surface-subtle text-text-primary text-[13px] font-medium transition-colors whitespace-nowrap"
-          >
-            <span>{nextAction.secondaryLabel}</span>
-          </Link>
+        {/* Clear 1-to-6 Step Progress Strip */}
+        <div className="pt-4 border-t border-border flex flex-col gap-2.5">
+          <div className="flex items-center justify-between gap-2 text-[12px]">
+            <span className="font-bold text-text-secondary">نوار پیشرفت مراحل ۱ تا ۶</span>
+            <span className="font-bold text-primary tabular-nums">
+              {toPersianDigits(overallProgress)}٪ تکمیل‌شده
+            </span>
+          </div>
+          <div className="w-full h-2 rounded-full bg-canvas overflow-hidden border border-border/70">
+            <div
+              className="h-full rounded-full bg-primary transition-all duration-300"
+              style={{ width: `${overallProgress}%` }}
+            />
+          </div>
+          <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 pt-1">
+            {sixStepProgress.map((s) => {
+              const isCurrent = s.num === nextAction.stepNum;
+              return (
+                <div
+                  key={s.num}
+                  className={`px-2.5 py-1.5 rounded-lg text-[11.5px] flex items-center gap-1.5 ${
+                    s.done
+                      ? 'bg-geo-teal-soft/50 text-on-geo-teal-soft font-bold'
+                      : isCurrent
+                        ? 'bg-primary-soft text-primary font-bold'
+                        : 'bg-canvas text-text-secondary'
+                  }`}
+                >
+                  <span className="tabular-nums">{toPersianDigits(s.num)}.</span>
+                  <span className="truncate">{s.label}</span>
+                </div>
+              );
+            })}
+          </div>
         </div>
       </section>
 
@@ -386,17 +414,10 @@ export default function DashboardPage() {
                   prompt: 'وضعیت فعلی پروژه و قدم بعدی من چیست؟',
                 })
               }
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[12.5px] font-bold transition-colors cursor-pointer"
-            >
-              <Sparkles className="w-4 h-4" />
-              <span>دریافت گزارش از دستیار هوشمند</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => dispatchOpenAssistant({ tab: 'memory' })}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-border bg-canvas hover:border-primary text-text-primary text-[12px] font-bold transition-colors cursor-pointer"
             >
-              <span>نمایش در پنجره چت‌بات</span>
+              <Sparkles className="w-3.5 h-3.5 text-primary" />
+              <span>پرسش از دستیار هوشمند</span>
             </button>
           </div>
         </div>

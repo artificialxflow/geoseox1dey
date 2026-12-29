@@ -162,14 +162,19 @@ export function formatJalaliKey(date: JalaliDate): string {
   return `${date.jy}/${pad2(date.jm)}/${pad2(date.jd)}`;
 }
 
-export function parseJalaliKey(raw: string): JalaliDate | null {
+export function parseJalaliKey(
+  raw: string,
+  options?: { minYear?: number; maxYear?: number }
+): JalaliDate | null {
   const clean = toLatinDigits(raw).trim();
-  const match = clean.match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/);
+  const match = clean.match(/^(\d{1,4})\/(\d{1,2})\/(\d{1,2})$/);
   if (!match) return null;
   const jy = Number(match[1]);
   const jm = Number(match[2]);
   const jd = Number(match[3]);
-  if (jy < 1300 || jy > 1500 || jm < 1 || jm > 12) return null;
+  const minY = options?.minYear ?? 1;
+  const maxY = options?.maxYear ?? 3177;
+  if (!Number.isFinite(jy) || jy < minY || jy > maxY || jm < 1 || jm > 12) return null;
   const maxD = getJalaliMonthLength(jy, jm);
   if (jd < 1 || jd > maxD) return null;
   return { jy, jm, jd };
@@ -186,6 +191,18 @@ export function getTodayJalaliTehran(): JalaliDate {
   const gm = Number(parts.find((p) => p.type === 'month')?.value ?? 1);
   const gd = Number(parts.find((p) => p.type === 'day')?.value ?? 1);
   return gregorianToJalali(gy, gm, gd);
+}
+
+export function getDynamicJalaliYearRange(
+  baseYear?: number,
+  spanBefore = 15,
+  spanAfter = 15
+): { minYear: number; maxYear: number } {
+  const currentYear = baseYear ?? getTodayJalaliTehran().jy;
+  return {
+    minYear: Math.max(1, currentYear - spanBefore),
+    maxYear: Math.min(3177, currentYear + spanAfter),
+  };
 }
 
 export function getCurrentTehranTimeText(): string {

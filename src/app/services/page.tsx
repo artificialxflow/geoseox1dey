@@ -53,6 +53,7 @@ export default function ServicesPage() {
   return (
     <AppShell
       title="خدمات اختصاصی"
+      mobileTitle="خدمات اختصاصی"
       subtitle="انتخاب خدمت و دریافت مظنه در ویزارد ۳ مرحله‌ای"
     >
       {/* Calm Overview Strip */}

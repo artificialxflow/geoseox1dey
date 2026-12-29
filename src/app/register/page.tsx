@@ -3,20 +3,22 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, UserPlus } from 'lucide-react';
+import { ArrowRight, Rocket, ShieldCheck } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 
 export default function RegisterPage() {
   const router = useRouter();
-  const { register, loginDemo } = useApp();
-  const [fullName, setFullName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const { state, register, updateBrandBook, loginDemo } = useApp();
+  const [brandOrName, setBrandOrName] = useState('');
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleStartFree = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!fullName.trim() || !email.trim()) return;
-    register(fullName.trim(), email.trim());
+    const displayName = brandOrName.trim() || 'برند جدید من';
+    register(displayName, 'starter@geoseox.ir');
+    if (brandOrName.trim()) {
+      const currentBrandBook = state.brandBooks[state.activeProjectId];
+      updateBrandBook({ ...currentBrandBook, siteName: brandOrName.trim() });
+    }
     router.push('/setup');
   };
 
@@ -40,57 +42,32 @@ export default function RegisterPage() {
         </div>
 
         <div>
-          <h1 className="font-bold text-[22px] text-text-primary">ثبت‌نام و شروع رایگان</h1>
-          <p className="text-[13px] text-text-secondary mt-1">
-            بدون نیاز به کارت بانکی یا دیتابیس — تمام داده‌ها روی مرورگر شما ذخیره می‌شوند.
+          <h1 className="font-bold text-[21px] text-text-primary">شروع پروژهٔ رایگان</h1>
+          <p className="text-[13px] text-text-secondary mt-1 leading-relaxed">
+            بدون نیاز به ایمیل، رمز عبور یا کارت بانکی — فقط نام خود یا برندتان را بنویسید و
+            مستقیم وارد گام ۱ شوید.
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <form onSubmit={handleStartFree} className="flex flex-col gap-4">
           <label className="flex flex-col gap-1.5">
-            <span className="text-[12px] font-medium text-text-primary">نام و نام خانوادگی</span>
+            <span className="text-[12.5px] font-bold text-text-primary">نام یا نام برند</span>
             <input
               type="text"
-              required
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
-              placeholder="مثلاً: سارا محمدی"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-canvas text-[14px] text-text-primary focus:border-primary focus:outline-none"
-            />
-          </label>
-
-          <label className="flex flex-col gap-1.5">
-            <span className="text-[12px] font-medium text-text-primary">ایمیل کاری</span>
-            <input
-              type="email"
-              required
-              dir="ltr"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@store.ir"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-canvas text-[14px] text-text-primary focus:border-primary focus:outline-none"
-            />
-          </label>
-
-          <label className="flex flex-col gap-1.5">
-            <span className="text-[12px] font-medium text-text-primary">رمز عبور (نمایشی)</span>
-            <input
-              type="password"
-              required
-              dir="ltr"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="حداقل ۶ کاراکتر"
+              autoFocus
+              value={brandOrName}
+              onChange={(e) => setBrandOrName(e.target.value)}
+              placeholder="مثلاً: کلینیک زیبایی آوا یا فروشگاه لپ‌تاپ‌مارکت"
               className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-canvas text-[14px] text-text-primary focus:border-primary focus:outline-none"
             />
           </label>
 
           <button
             type="submit"
-            className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[14px] font-medium shadow-sm transition-colors cursor-pointer"
+            className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[14px] font-bold shadow-sm transition-colors cursor-pointer"
           >
-            <UserPlus className="w-4 h-4" />
-            <span>ایجاد حساب و رفتن به تنظیمات سایت</span>
+            <Rocket className="w-4 h-4" />
+            <span>شروع رایگان — بدون ورود</span>
           </button>
         </form>
 
@@ -98,17 +75,18 @@ export default function RegisterPage() {
           type="button"
           onClick={() => {
             loginDemo();
-            router.push('/dashboard');
+            router.push('/admin');
           }}
-          className="w-full py-2.5 rounded-xl border border-border bg-canvas hover:bg-surface-subtle text-[13px] font-medium text-text-primary cursor-pointer"
+          className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl border border-border bg-canvas hover:bg-surface-subtle text-[13px] font-bold text-text-primary cursor-pointer"
         >
-          ورود سریع با حساب دمو مدیر کل (لپ‌تاپ‌مارکت)
+          <ShieldCheck className="w-4 h-4 text-geo-teal" />
+          <span>ورود دمؤ مدیر کل</span>
         </button>
 
         <p className="text-center text-[13px] text-text-secondary">
-          قبلاً ثبت‌نام کرده‌اید؟{' '}
-          <Link href="/login" className="text-primary font-medium hover:underline">
-            ورود به حساب
+          مستقیم می‌خواهید وضعیت پروژهٔ آماده را ببینید؟{' '}
+          <Link href="/dashboard" className="text-primary font-bold hover:underline">
+            رفتن به داشبورد
           </Link>
         </p>
       </div>

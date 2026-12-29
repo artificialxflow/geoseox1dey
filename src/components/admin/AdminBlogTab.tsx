@@ -313,7 +313,7 @@ export function AdminBlogTab() {
         <form onSubmit={handleSave} className="flex flex-col gap-4">
           {/* 4 Clean Sub-tabs */}
           <div
-            className="grid grid-cols-4 gap-1.5 p-1 rounded-xl bg-canvas border border-border"
+            className="flex items-center gap-1.5 overflow-x-auto max-w-full sm:grid sm:grid-cols-4 p-1 rounded-xl bg-canvas border border-border"
             role="tablist"
             aria-label="بخش‌های ویرایشگر مقاله"
           >
@@ -327,7 +327,7 @@ export function AdminBlogTab() {
                   role="tab"
                   aria-selected={active}
                   onClick={() => setModalTab(t.id)}
-                  className={`inline-flex items-center justify-center gap-1 py-2 px-2 rounded-lg text-[12px] font-bold transition-colors cursor-pointer ${
+                  className={`inline-flex items-center justify-center gap-1 py-2 px-3 sm:px-2 rounded-lg text-[12px] font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                     active
                       ? 'bg-primary text-on-primary shadow-sm'
                       : 'text-text-secondary hover:text-text-primary hover:bg-surface'
@@ -375,9 +375,9 @@ export function AdminBlogTab() {
                     زمان مطالعه (دقیقه)
                   </span>
                   <input
-                    type="number"
-                    min={1}
-                    max={60}
+                    type="text"
+                    inputMode="numeric"
+                    dir="ltr"
                     value={form.readTimeMinutes}
                     onChange={(e) => setForm({ ...form, readTimeMinutes: e.target.value })}
                     className="px-3 py-2 rounded-xl border border-border bg-canvas text-[12px] tabular-nums text-text-primary focus:border-primary focus:outline-none"

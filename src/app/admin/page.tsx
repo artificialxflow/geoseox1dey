@@ -37,7 +37,13 @@ import type {
   ServiceOrder,
   TeamMember,
 } from '@/types';
-import { formatNumber, formatToman, parseNumericInput, toPersianDigits } from '@/utils/format';
+import {
+  formatNumber,
+  formatToman,
+  normalizePersianText,
+  parseNumericInput,
+  toPersianDigits,
+} from '@/utils/format';
 import { formatJalaliDisplay } from '@/utils/jalali';
 
 type AdminTab = 'orders' | 'crm' | 'blog' | 'ai';
@@ -85,13 +91,14 @@ export default function AdminPage() {
   const [drawerNote, setDrawerNote] = useState('');
 
   const filteredOrders = useMemo(() => {
-    const q = orderSearch.trim().toLowerCase();
+    const q = normalizePersianText(orderSearch);
     return state.orders.filter((o) => {
       const matchQ =
         !q ||
-        o.brandName.toLowerCase().includes(q) ||
-        o.code.toLowerCase().includes(q) ||
-        o.serviceName.toLowerCase().includes(q);
+        normalizePersianText(o.brandName).includes(q) ||
+        normalizePersianText(o.code).includes(q) ||
+        normalizePersianText(o.serviceName).includes(q) ||
+        normalizePersianText(o.phone).includes(q);
       const matchStatus = orderStatusFilter === 'all' || o.status === orderStatusFilter;
       return matchQ && matchStatus;
     });
@@ -180,7 +187,7 @@ export default function AdminPage() {
 
   if (!hydrated) {
     return (
-      <AppShell title="پنل مدیریت مرکزی" subtitle="در حال بررسی سطح دسترسی...">
+      <AppShell title="پنل مدیریت مرکزی" mobileTitle="مدیریت" subtitle="در حال بررسی سطح دسترسی...">
         <div className="max-w-xl mx-auto w-full my-10 bg-surface border border-border rounded-3xl p-8 card-elevated animate-pulse flex flex-col items-center gap-3">
           <div className="w-12 h-12 rounded-2xl bg-secondary" />
           <div className="h-5 w-48 rounded-lg bg-secondary" />
@@ -192,7 +199,7 @@ export default function AdminPage() {
 
   if (!isAdmin) {
     return (
-      <AppShell title="پنل مدیریت مرکزی" subtitle="دسترسی محدود به مدیر کل سیستم">
+      <AppShell title="پنل مدیریت مرکزی" mobileTitle="مدیریت" subtitle="دسترسی محدود به مدیر کل سیستم">
         <section className="max-w-xl mx-auto w-full my-8 bg-surface border border-border rounded-3xl p-6 sm:p-8 card-elevated-lg flex flex-col items-center text-center gap-4">
           <span className="w-14 h-14 rounded-2xl bg-error-soft text-error flex items-center justify-center">
             <ShieldAlert className="w-7 h-7" />
@@ -238,6 +245,7 @@ export default function AdminPage() {
   return (
     <AppShell
       title="پنل مدیریت مرکزی"
+      mobileTitle="مدیریت"
       subtitle="خلاصه کارهای فوری و مدیریت سفارش‌ها، CRM، وبلاگ و تنظیمات هوش مصنوعی"
     >
       {/* Urgent-Action Clickable KPI Strip */}
@@ -380,7 +388,7 @@ export default function AdminPage() {
       {/* Main 4-Tab Workspace */}
       <section className="bg-surface border border-border rounded-2xl p-4 sm:p-6 card-elevated flex flex-col gap-5">
         <div
-          className="grid grid-cols-2 lg:grid-cols-4 gap-2 p-1.5 rounded-2xl bg-canvas border border-border"
+          className="flex items-center gap-1.5 overflow-x-auto max-w-full lg:grid lg:grid-cols-4 p-1.5 rounded-2xl bg-canvas border border-border"
           role="tablist"
           aria-label="ماژول‌های پنل مدیریت"
         >
@@ -394,14 +402,14 @@ export default function AdminPage() {
                 role="tab"
                 aria-selected={active}
                 onClick={() => setActiveTab(tab.id)}
-                className={`inline-flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-[12px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                className={`inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-[12px] font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                   active
                     ? 'bg-primary text-on-primary shadow-sm'
                     : 'text-text-secondary hover:text-text-primary hover:bg-surface'
                 }`}
               >
                 <Icon className="w-4 h-4 shrink-0" />
-                <span className="truncate">{tab.label}</span>
+                <span>{tab.label}</span>
                 {typeof tab.count === 'number' && (
                   <span
                     className={`text-[11px] tabular-nums ${
@@ -446,8 +454,24 @@ export default function AdminPage() {
             </div>
 
             {filteredOrders.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-border-strong bg-canvas p-8 text-center text-[13px] text-text-secondary">
-                درخواستی با این فیلتر یافت نشد.
+              <div className="rounded-xl border border-dashed border-border-strong bg-canvas p-8 text-center flex flex-col items-center gap-2.5">
+                <p className="text-[13px] font-medium text-text-secondary">
+                  {state.orders.length === 0
+                    ? 'هنوز هیچ سفارش یا استعلام قیمتی ثبت نشده است.'
+                    : 'درخواستی با این فیلتر یا جست‌وجو یافت نشد.'}
+                </p>
+                {state.orders.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOrderSearch('');
+                      setOrderStatusFilter('all');
+                    }}
+                    className="px-3.5 py-1.5 rounded-xl border border-border bg-surface hover:border-primary text-[12px] font-bold text-primary cursor-pointer"
+                  >
+                    پاک کردن فیلترها
+                  </button>
+                )}
               </div>
             ) : (
               <div className="flex flex-col gap-3">
@@ -638,9 +662,9 @@ export default function AdminPage() {
                   قیمت پیشنهادی / نهایی (تومان)
                 </span>
                 <input
-                  type="number"
-                  min={0}
-                  step={100000}
+                  type="text"
+                  inputMode="numeric"
+                  dir="ltr"
                   value={proposedPriceInput}
                   onChange={(e) => setProposedPriceInput(e.target.value)}
                   className="px-3.5 py-2 rounded-xl border border-border bg-surface text-[13px] font-bold tabular-nums text-text-primary focus:border-primary focus:outline-none"

@@ -68,22 +68,22 @@ export default function LandingPage() {
 
           <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 lg:py-20">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-              {/* Right Column (RTL): Strong Display Copy & Primary Actions */}
+              {/* Right Column (RTL): Simple Non-Technical Display Copy & Clear Primary CTA */}
               <div className="lg:col-span-6 flex flex-col gap-5 min-w-0">
                 <p className="text-[13px] font-bold text-primary flex items-center gap-2">
                   <Sparkles className="w-4 h-4 shrink-0" />
-                  <span>پلتفرم هوشمند سئو و دیده‌شدن در پاسخ‌های هوش مصنوعی (GEO)</span>
+                  <span>دستیار خودکار تولید و انتشار محتوا برای گوگل و پاسخ‌های هوش مصنوعی</span>
                 </p>
 
-                <h1 className="font-bold text-[30px] leading-[46px] sm:text-[44px] sm:leading-[62px] text-text-primary text-balance">
-                  محتوایی بسازید که هم در{' '}
-                  <span className="text-primary">گوگل رتبه بگیرد</span> و هم توسط{' '}
-                  <span className="text-geo-teal">هوش مصنوعی</span> پیشنهاد شود
+                <h1 className="font-bold text-[28px] leading-[44px] sm:text-[42px] sm:leading-[60px] text-text-primary text-balance">
+                  مشتری‌ها در <span className="text-primary">گوگل</span> و{' '}
+                  <span className="text-geo-teal">هوش مصنوعی</span>، مستقیم سایت شما را پیدا کنند
                 </h1>
 
-                <p className="text-[15.5px] leading-[30px] text-text-secondary max-w-xl">
-                  از کتابچه برند و تحلیل کلیدواژه تا نقشه پیلار-کلاستر، تولید دسته‌ای مقالات و
-                  انتشار خودکار در وردپرس، ووکامرس و پیام‌رسان‌های ایرانی — یکپارچه و بدون پیچیدگی.
+                <p className="text-[15px] leading-[29px] text-text-secondary max-w-xl">
+                  فقط در دو خط بگویید کسب‌وکار شما چیست؛ جئوسئوایکس به‌صورت خودکار موضوعات پربازده را
+                  پیدا می‌کند، مقاله و تصویر استاندارد می‌سازد و با تأیید شما روی سایت و شبکه‌های
+                  ایرانی منتشر می‌کند — بدون نیاز به دانش فنی.
                 </p>
 
                 <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -92,30 +92,30 @@ export default function LandingPage() {
                     className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[14.5px] font-bold shadow-sm transition-colors whitespace-nowrap"
                   >
                     <Rocket className="w-4 h-4 shrink-0" />
-                    <span>شروع رایگان</span>
+                    <span>شروع پروژهٔ رایگان</span>
                   </Link>
                   <Link
                     href="/dashboard"
-                    className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-surface hover:bg-primary-soft border border-border-strong text-text-primary text-[14.5px] font-bold transition-colors whitespace-nowrap"
+                    className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-surface hover:bg-primary-soft border border-border-strong text-text-primary text-[14px] font-bold transition-colors whitespace-nowrap"
                   >
                     <PlayCircle className="w-4 h-4 text-geo-teal shrink-0" />
-                    <span>مشاهده دمو</span>
+                    <span>مشاهده فضای کار</span>
                   </Link>
                 </div>
 
-                {/* Proof micro-strip */}
+                {/* Plain-Persian Glossary Micro-Strip */}
                 <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-2 text-[12.5px] text-text-secondary">
                   <span className="inline-flex items-center gap-1.5">
                     <CheckCircle2 className="w-4 h-4 text-primary shrink-0" />
-                    <span>شروع بدون نیاز به کارت بانکی</span>
+                    <span>شروع فوری بدون رمز عبور و کارت بانکی</span>
                   </span>
                   <span className="inline-flex items-center gap-1.5">
                     <CheckCircle2 className="w-4 h-4 text-primary shrink-0" />
-                    <span>تولید خودکار llms.txt و Schema</span>
+                    <span>بهینه‌سازی پاسخ هوش مصنوعی (GEO)</span>
                   </span>
                   <span className="inline-flex items-center gap-1.5">
                     <CheckCircle2 className="w-4 h-4 text-primary shrink-0" />
-                    <span>حافظه هوشمند پروژه و مشاور زنده</span>
+                    <span>ساخت خودکار فایل راهنمای هوش مصنوعی (llms.txt) و کد معرفی به گوگل (Schema)</span>
                   </span>
                 </div>
               </div>
@@ -277,8 +277,9 @@ export default function LandingPage() {
                 رشد ملموس در کلیک گوگل و ارجاع هوش مصنوعی
               </h2>
               <p className="text-[14px] leading-relaxed text-text-secondary">
-                ترکیب صفحهٔ پیلار، پاسخ کوتاه ساختاریافته و فایل llms.txt باعث می‌شود موتورهای جست‌وجو
-                و دستیارهای هوشمند برند شما را سریع‌تر بشناسند.
+                ترکیب صفحهٔ راهنمای جامع (پیلار)، پاسخ کوتاه ساختاریافته برای پاسخ‌های هوش مصنوعی
+                (GEO)، کد معرفی صفحه به گوگل (Schema) و فایل راهنمای هوش مصنوعی (llms.txt) باعث
+                می‌شود گوگل و چت‌بات‌های هوش مصنوعی برند شما را سریع‌تر معرفی کنند.
               </p>
               <div className="grid grid-cols-2 gap-3 pt-2">
                 <div className="p-3.5 rounded-xl bg-primary-soft border border-primary/20">
@@ -334,6 +335,10 @@ export default function LandingPage() {
                   <p className="text-[12.5px] text-text-secondary leading-relaxed">
                     {plan.description}
                   </p>
+                  <div className="rounded-xl bg-canvas border border-border px-3 py-2 text-[11.5px] leading-relaxed">
+                    <span className="font-bold text-primary">مناسب چه کسی است؟ </span>
+                    <span className="text-text-primary">{plan.suitableFor}</span>
+                  </div>
                   <ul className="flex flex-col gap-2 pt-2 border-t border-border text-[12.5px] text-text-primary">
                     {plan.features.map((feat) => (
                       <li key={feat} className="flex items-start gap-2">
