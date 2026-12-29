@@ -10,6 +10,20 @@ export function toLatinDigits(value: string): string {
     .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
 }
 
+export function normalizeDigits(value: string): string {
+  return toLatinDigits(value);
+}
+
+export function normalizePersianText(value: string): string {
+  return normalizeDigits(value)
+    .replace(/ي/g, 'ی')
+    .replace(/ك/g, 'ک')
+    .replace(/\u200c/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
 export function formatNumber(value: number, usePersian = true): string {
   const safe = Number.isFinite(value) ? value : 0;
   const formatted = new Intl.NumberFormat('en-US', {

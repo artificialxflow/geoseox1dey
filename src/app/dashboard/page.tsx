@@ -364,15 +364,15 @@ export default function DashboardPage() {
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="font-bold text-[16.5px] text-text-primary">
-                  حافظه هوشمند پروژه (RAG)
+                  حافظهٔ هوشمند پروژه
                 </h2>
-                <span className="px-2.5 py-0.5 rounded-md bg-primary-tint text-on-primary-soft text-[11px] font-bold tabular-nums">
-                  آمادگی حافظه: {toPersianDigits(ragMemory.overallReadiness)}٪
+                <span className="text-[12px] font-bold text-primary tabular-nums">
+                  · آمادگی حافظه: {toPersianDigits(ragMemory.overallReadiness)}٪
                 </span>
               </div>
               <p className="text-[12.5px] text-text-secondary mt-0.5">
-                دستیار هوشمند و موتور تولید محتوا به‌صورت زنده از این ۵ منبع پروژه برای پاسخ‌گویی و
-                رعایت لحن برند تغذیه می‌شوند.
+                دستیار هوشمند و موتور تولید محتوا به‌صورت زنده از این ۵ منبع پروژه برای تحلیل،
+                پیشنهاد سناریو و رعایت لحن برند تغذیه می‌شوند.
               </p>
             </div>
           </div>
@@ -383,7 +383,7 @@ export default function DashboardPage() {
               onClick={() =>
                 dispatchOpenAssistant({
                   tab: 'chat',
-                  prompt: 'گزارش وضعیت پروژه و پیشنهاد قدم بعدی',
+                  prompt: 'وضعیت فعلی پروژه و قدم بعدی من چیست؟',
                 })
               }
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[12.5px] font-bold transition-colors cursor-pointer"

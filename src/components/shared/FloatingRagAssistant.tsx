@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   Bot,
   X,
@@ -13,49 +14,41 @@ import {
   Clock3,
   ArrowLeft,
   MessageSquareText,
+  Search,
+  RotateCcw,
+  Play,
+  History,
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import {
   ASSISTANT_OPEN_EVENT,
+  QUICK_START_PROMPTS,
   answerRagQuery,
   getProjectMemorySources,
+  type AssistantQuickAction,
   type OpenAssistantDetail,
 } from '@/utils/ragEngine';
-import { toPersianDigits } from '@/utils/format';
+import { normalizePersianText, toPersianDigits } from '@/utils/format';
 
 interface ChatMessage {
   id: string;
   role: 'assistant' | 'user';
   text: string;
   sources?: string[];
-  quickActions?: Array<{ label: string; href: string }>;
+  quickActions?: AssistantQuickAction[];
 }
 
-const SUGGESTION_CHIPS = [
-  'گزارش وضعیت پروژه',
-  'پیشنهاد قدم بعدی',
-  'پیلارها و کلاسترهای ناتمام',
-  'آپلود CSV سرچ کنسول',
-  'نحوه اتصال وردپرس',
-  'تفاوت پیلار و کلاستر چیست؟',
-];
-
 export function FloatingRagAssistant() {
-  const { state } = useApp();
+  const router = useRouter();
+  const { state, executeAssistantScenario } = useApp();
   const activeProject = state.projects[state.activeProjectId];
   const memory = useMemo(() => getProjectMemorySources(state), [state]);
 
   const [open, setOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<'chat' | 'memory'>('chat');
   const [input, setInput] = useState('');
-  const [messages, setMessages] = useState<ChatMessage[]>(() => [
-    {
-      id: 'welcome',
-      role: 'assistant',
-      text: `سلام! من دستیار هوشمند و راهنمای «جئوسئوایکس» هستم و به حافظه زنده پروژه «${activeProject.name}» متصلم. هر سؤالی درباره کار با سیستم (آپلود سرچ کنسول، اتصال وردپرس، GapGPT) یا گزارش لحظه‌ای پروژه دارید بپرسید.`,
-      sources: ['حافظه هوشمند پروژه (RAG)', 'راهنمای کامل جئوسئوایکس'],
-    },
-  ]);
+  const [memorySearch, setMemorySearch] = useState('');
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -79,7 +72,30 @@ export function FloatingRagAssistant() {
     setActiveTab('chat');
   };
 
-  // Listen for global open requests (e.g., from Dashboard RAG section)
+  const handleQuickAction = (act: AssistantQuickAction) => {
+    if (act.kind === 'scenario_quick_win') {
+      const res = executeAssistantScenario('quick_win_refresh', act.customTopic);
+      setOpen(false);
+      router.push(res.href);
+      return;
+    }
+    if (act.kind === 'scenario_topic_authority') {
+      const res = executeAssistantScenario('topic_authority_3level', act.customTopic);
+      setOpen(false);
+      router.push(res.href);
+      return;
+    }
+    if (act.kind === 'scenario_multichannel') {
+      const res = executeAssistantScenario('multichannel_feedback_publish', act.customTopic);
+      setOpen(false);
+      router.push(res.href);
+      return;
+    }
+    setOpen(false);
+    router.push(act.href);
+  };
+
+  // Listen for global open requests (e.g., from Dashboard smart memory section)
   useEffect(() => {
     const handler = (event: Event) => {
       const detail = (event as CustomEvent<OpenAssistantDetail>).detail ?? {};
@@ -135,6 +151,17 @@ export function FloatingRagAssistant() {
     }
   }, [messages, open, activeTab]);
 
+  const filteredMemorySources = useMemo(() => {
+    const q = normalizePersianText(memorySearch);
+    if (!q) return memory.sources;
+    return memory.sources.filter(
+      (s) =>
+        normalizePersianText(s.title).includes(q) ||
+        normalizePersianText(s.summary).includes(q) ||
+        normalizePersianText(s.metricLabel).includes(q)
+    );
+  }, [memory.sources, memorySearch]);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     sendPrompt(input);
@@ -145,12 +172,12 @@ export function FloatingRagAssistant() {
       ref={containerRef}
       className="fixed bottom-20 md:bottom-6 left-4 z-40 flex flex-col items-start"
     >
-      {/* Chat & RAG Memory Panel (Bottom Sheet on mobile, crisp popover on desktop) */}
+      {/* Smart Project Assistant Panel */}
       {open && (
         <div
           role="dialog"
-          aria-label="دستیار هوشمند و حافظه پروژه جئوسئوایکس"
-          className="fixed inset-x-3 bottom-36 max-h-[70vh] sm:static sm:inset-auto sm:mb-3 sm:w-[400px] sm:max-h-[75dvh] rounded-2xl bg-surface border border-border card-elevated-lg flex flex-col overflow-hidden"
+          aria-label="دستیار هوشمند پروژه جئوسئوایکس"
+          className="fixed inset-x-3 bottom-36 max-h-[72vh] sm:static sm:inset-auto sm:mb-3 sm:w-[420px] sm:max-h-[78dvh] rounded-2xl bg-surface border border-border card-elevated-lg flex flex-col overflow-hidden"
         >
           {/* Header */}
           <div className="bg-[#0F172A] text-white px-4 py-3 flex items-center justify-between gap-2 shrink-0 border-b border-emerald-400/20">
@@ -159,23 +186,55 @@ export function FloatingRagAssistant() {
                 <Bot className="w-4.5 h-4.5 text-white" />
               </span>
               <div className="min-w-0">
-                <p className="font-bold text-[13.5px] truncate">دستیار هوشمند جئوسئوایکس</p>
-                <p className="text-[11px] text-emerald-200 truncate">
-                  حافظه زنده: {activeProject.name} ({toPersianDigits(memory.overallReadiness)}٪)
+                <p className="font-bold text-[13.5px] truncate">دستیار هوشمند پروژه</p>
+                <p className="text-[11px] text-emerald-200 truncate tabular-nums">
+                  متصل به «{activeProject.name}» · آمادگی {toPersianDigits(memory.overallReadiness)}٪
                 </p>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              aria-label="بستن پنجره دستیار"
-              className="p-1.5 rounded-lg hover:bg-white/15 transition-colors cursor-pointer shrink-0"
-            >
-              <X className="w-4 h-4" />
-            </button>
+            <div className="flex items-center gap-1 shrink-0">
+              {messages.length > 0 && activeTab === 'chat' && (
+                <button
+                  type="button"
+                  onClick={() => setMessages([])}
+                  title="شروع گفت‌وگوی جدید"
+                  aria-label="شروع گفت‌وگوی جدید"
+                  className="p-1.5 rounded-lg hover:bg-white/15 transition-colors cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                aria-label="بستن پنجره دستیار"
+                className="p-1.5 rounded-lg hover:bg-white/15 transition-colors cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
           </div>
 
-          {/* 2 Tabs: Chat vs Project RAG Memory */}
+          {/* Compact Connected Memory Sources Strip */}
+          <div className="px-3.5 py-2 bg-primary-soft/65 border-b border-border flex flex-col gap-0.5 shrink-0">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10.5px] font-bold text-primary">
+                منابع متصل به حافظهٔ دستیار
+              </span>
+              <button
+                type="button"
+                onClick={() => setActiveTab(activeTab === 'memory' ? 'chat' : 'memory')}
+                className="text-[10.5px] font-bold text-text-secondary hover:text-primary cursor-pointer whitespace-nowrap"
+              >
+                {activeTab === 'memory' ? 'بازگشت به گفت‌وگو' : 'مشاهده جزئیات ←'}
+              </button>
+            </div>
+            <p className="text-[11px] text-text-secondary truncate tabular-nums">
+              {memory.connectedStripItems.join(' · ')}
+            </p>
+          </div>
+
+          {/* 2 Tabs: Chat vs Project Memory */}
           <div className="grid grid-cols-2 gap-1 p-1.5 bg-canvas border-b border-border shrink-0">
             <button
               type="button"
@@ -187,7 +246,7 @@ export function FloatingRagAssistant() {
               }`}
             >
               <MessageSquareText className="w-3.5 h-3.5" />
-              <span>دستیار و راهنما</span>
+              <span>مشاور و سناریوها</span>
             </button>
             <button
               type="button"
@@ -199,7 +258,7 @@ export function FloatingRagAssistant() {
               }`}
             >
               <Database className="w-3.5 h-3.5" />
-              <span>حافظه پروژه (RAG)</span>
+              <span>حافظهٔ هوشمند پروژه</span>
             </button>
           </div>
 
@@ -208,70 +267,105 @@ export function FloatingRagAssistant() {
             <>
               <div
                 ref={scrollRef}
-                className="flex-1 overflow-y-auto p-3.5 space-y-3 bg-canvas/60 min-h-[260px]"
+                className="flex-1 overflow-y-auto p-3.5 space-y-3 bg-canvas/60 min-h-[250px]"
               >
-                {messages.map((msg) => (
-                  <div
-                    key={msg.id}
-                    className={`flex flex-col gap-1.5 ${
-                      msg.role === 'user' ? 'items-start' : 'items-end'
-                    }`}
-                  >
-                    <div
-                      className={`max-w-[92%] rounded-2xl px-3.5 py-2.5 text-[12.5px] leading-relaxed whitespace-pre-line ${
-                        msg.role === 'user'
-                          ? 'bg-primary text-on-primary rounded-tr-sm'
-                          : 'bg-surface border border-border text-text-primary rounded-tl-sm'
-                      }`}
-                    >
-                      {msg.text}
+                {messages.length === 0 ? (
+                  <div className="flex flex-col gap-3">
+                    <div className="rounded-2xl bg-surface border border-border p-3.5 text-[12.5px] leading-relaxed text-text-primary">
+                      سلام! من مشاور هوشمند پروژهٔ <strong>«{activeProject.name}»</strong> هستم.
+                      داده‌های کتابچه برند، سرچ کنسول، درخت موضوعی، لاگ بهینه‌سازی و بازخوردها را
+                      به‌صورت زنده بررسی می‌کنم و می‌توانم سناریوهای عملی تولید محتوا را برایتان اجرا
+                      کنم.
+                    </div>
 
-                      {msg.sources && msg.sources.length > 0 && (
-                        <div className="mt-2 pt-2 border-t border-border/70 flex flex-wrap gap-1">
-                          {msg.sources.map((src) => (
-                            <span
-                              key={src}
-                              className="px-2 py-0.5 rounded-md bg-primary-soft text-on-primary-soft text-[10px] font-bold"
-                            >
-                              منبع: {src}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-
-                      {msg.quickActions && msg.quickActions.length > 0 && (
-                        <div className="mt-2 flex flex-wrap gap-1.5">
-                          {msg.quickActions.map((act) => (
-                            <Link
-                              key={act.href + act.label}
-                              href={act.href}
-                              onClick={() => setOpen(false)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-primary text-on-primary text-[11px] font-bold hover:bg-primary-hover transition-colors"
-                            >
-                              <span>{act.label}</span>
-                              <ArrowLeft className="w-3 h-3" />
-                            </Link>
-                          ))}
-                        </div>
-                      )}
+                    {/* 4 Exact Quick Start Buttons */}
+                    <div className="flex flex-col gap-1.5">
+                      <p className="text-[11px] font-bold text-text-secondary px-1">
+                        شروع سریع با یک کلیک:
+                      </p>
+                      {QUICK_START_PROMPTS.map((prompt) => (
+                        <button
+                          key={prompt}
+                          type="button"
+                          onClick={() => sendPrompt(prompt)}
+                          className="w-full text-right px-3.5 py-2.5 rounded-xl bg-surface border border-border hover:border-primary hover:bg-primary-soft/50 text-[12px] font-bold text-text-primary flex items-center justify-between gap-2 transition-colors cursor-pointer"
+                        >
+                          <span className="leading-snug">{prompt}</span>
+                          <ArrowLeft className="w-3.5 h-3.5 text-primary shrink-0" />
+                        </button>
+                      ))}
                     </div>
                   </div>
-                ))}
+                ) : (
+                  messages.map((msg) => (
+                    <div
+                      key={msg.id}
+                      className={`flex flex-col gap-1.5 ${
+                        msg.role === 'user' ? 'items-start' : 'items-end'
+                      }`}
+                    >
+                      <div
+                        className={`max-w-[94%] rounded-2xl px-3.5 py-2.5 text-[12.5px] leading-relaxed whitespace-pre-line break-words ${
+                          msg.role === 'user'
+                            ? 'bg-primary text-on-primary rounded-tr-sm'
+                            : 'bg-surface border border-border text-text-primary rounded-tl-sm'
+                        }`}
+                      >
+                        {msg.text}
+
+                        {msg.sources && msg.sources.length > 0 && (
+                          <div className="mt-2 pt-2 border-t border-border/70 text-[10.5px] text-text-secondary">
+                            منابع تحلیل: {msg.sources.join(' · ')}
+                          </div>
+                        )}
+
+                        {msg.quickActions && msg.quickActions.length > 0 && (
+                          <div className="mt-2.5 flex flex-col gap-1.5">
+                            {msg.quickActions.map((act) => {
+                              const isScenario = act.kind && act.kind !== 'navigate';
+                              const isPrimary = act.accent !== 'secondary';
+                              return (
+                                <button
+                                  key={act.href + act.label}
+                                  type="button"
+                                  onClick={() => handleQuickAction(act)}
+                                  className={`w-full inline-flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-[11.5px] font-bold transition-colors cursor-pointer text-right ${
+                                    isPrimary
+                                      ? 'bg-primary text-on-primary hover:bg-primary-hover'
+                                      : 'bg-primary-soft text-primary border border-primary/25 hover:bg-primary-tint'
+                                  }`}
+                                >
+                                  <span className="inline-flex items-center gap-1.5 min-w-0">
+                                    {isScenario && <Play className="w-3 h-3 shrink-0" />}
+                                    <span className="truncate">{act.label}</span>
+                                  </span>
+                                  <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ))
+                )}
               </div>
 
-              {/* Quick Suggestion Chips */}
-              <div className="px-3 py-2 bg-surface border-t border-border flex items-center gap-1.5 overflow-x-auto shrink-0">
-                {SUGGESTION_CHIPS.map((chip) => (
-                  <button
-                    key={chip}
-                    type="button"
-                    onClick={() => sendPrompt(chip)}
-                    className="px-2.5 py-1 rounded-lg bg-primary-soft hover:bg-primary-tint text-on-primary-soft text-[11px] font-bold whitespace-nowrap transition-colors cursor-pointer shrink-0"
-                  >
-                    {chip}
-                  </button>
-                ))}
-              </div>
+              {/* Compact Quick Switch Bar when already chatting */}
+              {messages.length > 0 && (
+                <div className="px-3 py-2 bg-surface border-t border-border flex items-center gap-1.5 overflow-x-auto shrink-0">
+                  {QUICK_START_PROMPTS.map((chip) => (
+                    <button
+                      key={chip}
+                      type="button"
+                      onClick={() => sendPrompt(chip)}
+                      className="px-2.5 py-1 rounded-lg bg-primary-soft hover:bg-primary-tint text-on-primary-soft text-[10.5px] font-bold whitespace-nowrap transition-colors cursor-pointer shrink-0"
+                    >
+                      {chip.length > 34 ? `${chip.slice(0, 34)}…` : chip}
+                    </button>
+                  ))}
+                </div>
+              )}
 
               {/* Input Form */}
               <form
@@ -282,7 +376,7 @@ export function FloatingRagAssistant() {
                   type="text"
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
-                  placeholder="سؤال درباره سیستم یا وضعیت پروژه..."
+                  placeholder="سؤال درباره پروژه، سرچ کنسول، GA4 یا سناریو..."
                   className="flex-1 min-w-0 px-3 py-2 rounded-xl border border-border bg-canvas text-[12.5px] text-text-primary placeholder:text-text-secondary focus:border-primary focus:outline-none"
                 />
                 <button
@@ -297,25 +391,22 @@ export function FloatingRagAssistant() {
             </>
           )}
 
-          {/* TAB 2: Live Project RAG Memory Sources */}
+          {/* TAB 2: Live Project Memory Sources & Optimization Log */}
           {activeTab === 'memory' && (
             <div className="flex-1 overflow-y-auto p-3.5 space-y-3 bg-canvas/60">
-              <div className="rounded-xl bg-primary-soft/75 border border-primary/25 p-3 flex items-center justify-between gap-2">
-                <div>
-                  <p className="text-[12px] font-bold text-text-primary">
-                    حافظه هوشمند پروژه (RAG)
-                  </p>
-                  <p className="text-[11px] text-text-secondary mt-0.5">
-                    دستیار هوشمند پاسخ‌ها را مستقیماً از این ۵ منبع زنده تولید می‌کند.
-                  </p>
-                </div>
-                <span className="px-2.5 py-1 rounded-lg bg-primary text-on-primary text-[12px] font-bold tabular-nums shrink-0">
-                  {toPersianDigits(memory.overallReadiness)}٪
-                </span>
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-text-secondary absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={memorySearch}
+                  onChange={(e) => setMemorySearch(e.target.value)}
+                  placeholder="جست‌وجو در حافظهٔ پروژه (اعداد فارسی/لاتین)..."
+                  className="w-full pr-8.5 pl-3 py-2 rounded-xl border border-border bg-surface text-[12px] text-text-primary focus:border-primary focus:outline-none"
+                />
               </div>
 
               <div className="space-y-2">
-                {memory.sources.map((src) => (
+                {filteredMemorySources.map((src) => (
                   <Link
                     key={src.id}
                     href={src.href}
@@ -337,7 +428,7 @@ export function FloatingRagAssistant() {
                         {toPersianDigits(src.readinessPct)}٪
                       </span>
                     </div>
-                    <p className="text-[11px] text-text-secondary mt-1 line-clamp-1">
+                    <p className="text-[11px] text-text-secondary mt-1 line-clamp-2">
                       {src.summary}
                     </p>
                     <div className="mt-2 w-full h-1.5 rounded-full bg-surface-subtle overflow-hidden">
@@ -350,24 +441,58 @@ export function FloatingRagAssistant() {
                 ))}
               </div>
 
+              {/* Recent Optimization Log inside Memory */}
+              <div className="rounded-xl bg-surface border border-border p-3 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-[12px] font-bold text-text-primary">
+                    <History className="w-3.5 h-3.5 text-primary" />
+                    <span>آخرین ثبت‌های لاگ بهینه‌سازی</span>
+                  </span>
+                  <span className="text-[10.5px] text-text-secondary tabular-nums">
+                    {toPersianDigits(state.optimizationLogs.length)} رکورد
+                  </span>
+                </div>
+                {state.optimizationLogs.length === 0 ? (
+                  <p className="text-[11px] text-text-secondary">
+                    هنوز اصلاح خودکاری در استودیو ثبت نشده است.
+                  </p>
+                ) : (
+                  <div className="space-y-1.5">
+                    {state.optimizationLogs.slice(0, 3).map((log) => (
+                      <div
+                        key={log.id}
+                        className="text-[11px] pb-1.5 border-b border-border/70 last:border-b-0 last:pb-0"
+                      >
+                        <p className="font-bold text-text-primary truncate">{log.title}</p>
+                        <p className="text-text-secondary tabular-nums mt-0.5">
+                          امتیاز {toPersianDigits(log.scoreBefore)} ←{' '}
+                          <strong className="text-primary">{toPersianDigits(log.scoreAfter)}</strong> ·{' '}
+                          {log.timestampText}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
               <button
                 type="button"
-                onClick={() => sendPrompt('گزارش وضعیت پروژه و پیشنهاد قدم بعدی')}
-                className="w-full py-2.5 px-3.5 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[12.5px] font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                onClick={() => sendPrompt(QUICK_START_PROMPTS[3])}
+                className="w-full py-2.5 px-3.5 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-[12px] font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
               >
                 <Sparkles className="w-4 h-4" />
-                <span>دریافت گزارش تحلیلی از حافظه پروژه</span>
+                <span>پیشنهاد سناریوی محتوا از روی حافظهٔ پروژه</span>
               </button>
             </div>
           )}
         </div>
       )}
 
-      {/* Floating Deep Slate Navy Trigger Button (Harmonious on Emerald theme) */}
+      {/* Floating Deep Slate Navy Trigger Button */}
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
-        aria-label={open ? 'بستن دستیار هوشمند' : 'باز کردن دستیار هوشمند و راهنما'}
+        aria-label={open ? 'بستن دستیار هوشمند' : 'باز کردن دستیار هوشمند پروژه'}
         aria-expanded={open}
         className={`inline-flex items-center gap-2 px-3.5 sm:px-4 py-3 rounded-full bg-[#0F172A] hover:bg-[#1E293B] text-white font-bold text-[13px] shadow-lg transition-all cursor-pointer ${
           open ? 'ring-4 ring-emerald-200/70' : 'ring-1 ring-emerald-400/40'

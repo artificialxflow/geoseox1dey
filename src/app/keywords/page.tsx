@@ -18,6 +18,9 @@ import {
   Info,
   BarChart3,
   X,
+  ShieldAlert,
+  GitMerge,
+  Sparkle,
 } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { WizardBottomBar } from '@/components/shared/WizardNav';
@@ -25,7 +28,14 @@ import { Modal } from '@/components/shared/Modal';
 import { ConfirmDeleteModal } from '@/components/shared/ConfirmDeleteModal';
 import { useApp } from '@/context/AppContext';
 import type { KeywordIntent, KeywordItem, KeywordSource, KeywordStatus } from '@/types';
-import { difficultyMeta, formatNumber, parseNumericInput, toPersianDigits } from '@/utils/format';
+import {
+  difficultyMeta,
+  formatNumber,
+  normalizePersianText,
+  parseNumericInput,
+  toPersianDigits,
+} from '@/utils/format';
+import { checkTitleAgainstExisting, suggestReangledTitle } from '@/utils/doorwayGuard';
 import {
   GSC_TEMPLATES,
   downloadGscTemplate,
@@ -234,6 +244,7 @@ export default function KeywordsPage() {
     deleteKeyword,
     toggleKeywordSelect,
     syncSearchConsole,
+    recordGscUpload,
     notify,
   } = useApp();
 
@@ -260,13 +271,21 @@ export default function KeywordsPage() {
   const [form, setForm] = useState<KeywordFormState>(EMPTY_FORM);
 
   const filteredKeywords = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = normalizePersianText(search);
     return state.keywords.filter((kw) => {
-      const matchSearch = !q || kw.keyword.toLowerCase().includes(q);
+      const matchSearch =
+        !q ||
+        normalizePersianText(kw.keyword).includes(q) ||
+        normalizePersianText(kw.category).includes(q);
       const matchIntent = intentFilter === 'all' || kw.intent === intentFilter;
       return matchSearch && matchIntent;
     });
   }, [state.keywords, search, intentFilter]);
+
+  const keywordDoorwayWarning = useMemo(
+    () => (modalOpen ? checkTitleAgainstExisting(form.keyword, state.folders) : null),
+    [modalOpen, form.keyword, state.folders]
+  );
 
   const selectedCount = useMemo(
     () => state.keywords.filter((k) => k.selected).length,
@@ -334,6 +353,28 @@ export default function KeywordsPage() {
       setEmptyFileNotice(null);
     }
 
+    const detectedFiles: Array<'Queries.csv' | 'Pages.csv' | 'Chart.csv'> = [];
+    result.reports.forEach((rep) => {
+      if (rep.kind === 'queries' && !detectedFiles.includes('Queries.csv')) {
+        detectedFiles.push('Queries.csv');
+      } else if (rep.kind === 'pages' && !detectedFiles.includes('Pages.csv')) {
+        detectedFiles.push('Pages.csv');
+      } else if (rep.kind === 'chart' && !detectedFiles.includes('Chart.csv')) {
+        detectedFiles.push('Chart.csv');
+      }
+    });
+    if (detectedFiles.length > 0) {
+      recordGscUpload(
+        detectedFiles,
+        result.chartSummary
+          ? {
+              totalClicks: result.chartSummary.totalClicks,
+              totalImpressions: result.chartSummary.totalImpressions,
+            }
+          : undefined
+      );
+    }
+
     if (result.keywords.length > 0 && result.chartSummary) {
       notify(
         `${toPersianDigits(result.keywords.length)} موضوع استخراج و کارت خلاصه آمار سرچ کنسول به‌روزرسانی شد.`,
@@ -360,6 +401,15 @@ export default function KeywordsPage() {
     setCsvParsed(sampleResult.keywords);
     setChartSummary(sampleResult.chartSummary);
     setEmptyFileNotice(null);
+    recordGscUpload(
+      ['Queries.csv', 'Pages.csv', 'Chart.csv'],
+      sampleResult.chartSummary
+        ? {
+            totalClicks: sampleResult.chartSummary.totalClicks,
+            totalImpressions: sampleResult.chartSummary.totalImpressions,
+          }
+        : undefined
+    );
   };
 
   const openAddModal = () => {
@@ -896,6 +946,54 @@ export default function KeywordsPage() {
               className="px-3.5 py-2.5 rounded-xl border border-border bg-canvas text-[13px] text-text-primary focus:border-primary focus:outline-none"
             />
           </label>
+          {keywordDoorwayWarning && (
+            <div className="rounded-xl border border-warning/45 bg-warning-soft/55 p-3 flex flex-col gap-2.5">
+              <div className="flex items-start gap-2">
+                <ShieldAlert className="w-4 h-4 text-on-warning-soft shrink-0 mt-0.5" />
+                <div className="text-[11.5px] leading-relaxed text-on-warning-soft min-w-0">
+                  <p className="font-bold">
+                    احتمال صفحهٔ تکراری / درگاهی ({toPersianDigits(keywordDoorwayWarning.similarityPct)}٪ شباهت)
+                  </p>
+                  <p className="mt-0.5">
+                    مشابه صفحهٔ موجود «{keywordDoorwayWarning.matchedTitle}»
+                    {keywordDoorwayWarning.detectedPattern
+                      ? ` · ${keywordDoorwayWarning.detectedPattern}`
+                      : ''}
+                    . ساخت صفحهٔ مجزا می‌تواند باعث رقابت داخلی شود.
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setModalOpen(false);
+                    notify(
+                      `از ساخت کلیدواژهٔ تکراری صرف‌نظر شد؛ پیشنهاد می‌شود محتوای «${keywordDoorwayWarning.matchedTitle}» را تقویت کنید.`,
+                      'success'
+                    );
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface border border-warning/45 text-on-warning-soft text-[11.5px] font-bold hover:border-primary hover:text-primary cursor-pointer"
+                >
+                  <GitMerge className="w-3.5 h-3.5" />
+                  <span>ادغام با صفحهٔ موجود</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setForm((prev) => ({
+                      ...prev,
+                      keyword: suggestReangledTitle(prev.keyword, 1),
+                    }))
+                  }
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-on-primary text-[11.5px] font-bold hover:bg-primary-hover cursor-pointer"
+                >
+                  <Sparkle className="w-3.5 h-3.5" />
+                  <span>نگه‌داشتن با تغییر زاویهٔ موضوع</span>
+                </button>
+              </div>
+            </div>
+          )}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <label className="flex flex-col gap-1">
               <span className="text-[12px] font-bold text-text-primary">حجم جست‌وجو</span>

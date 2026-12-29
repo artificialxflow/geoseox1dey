@@ -31,6 +31,11 @@ import {
   ChevronUp,
   HelpCircle,
   ListChecks,
+  ShieldAlert,
+  GitMerge,
+  Compass,
+  BookOpen,
+  ShoppingBag,
 } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { Modal } from '@/components/shared/Modal';
@@ -41,6 +46,7 @@ import { WizardBottomBar } from '@/components/shared/WizardNav';
 import { useApp } from '@/context/AppContext';
 import type {
   CoverageLevel,
+  PageGoal,
   ResearchSource,
   TopicFolder,
   TopicItem,
@@ -49,8 +55,14 @@ import type {
   TopicPromptPack,
   WebResearchInsights,
 } from '@/types';
-import { formatNumber } from '@/utils/format';
+import { formatNumber, normalizePersianText, toPersianDigits } from '@/utils/format';
 import { getCurrentTehranTimeText } from '@/utils/jalali';
+import { buildGoalAwareArticlePrompt, getPageGoalMeta } from '@/utils/seoAudit';
+import {
+  checkTitleAgainstExisting,
+  scanFoldersForDoorwayAlerts,
+  suggestReangledTitle,
+} from '@/utils/doorwayGuard';
 
 type StatusFilter = 'all' | 'ready' | 'approved' | 'review';
 
@@ -204,6 +216,8 @@ export default function ClustersPage() {
     toggleFolderTopicsSelection,
     bulkUpdateTopicStatus,
     applyWebResearchResults,
+    mergeDoorwayTopics,
+    reangleDoorwayTopic,
     loadTopicIntoStudio,
     notify,
   } = useApp();
@@ -301,10 +315,43 @@ export default function ClustersPage() {
     title: '',
     type: 'cluster' as TopicItemType,
     status: 'needs-content' as TopicItemStatus,
+    pageGoal: 'blog_guide' as PageGoal,
     targetUrl: '',
   });
 
   const selectedSet = useMemo(() => new Set(state.selectedTopicIds), [state.selectedTopicIds]);
+
+  // Doorway Guard: real-time duplicate & city/model doorway detection
+  const doorwayAlerts = useMemo(
+    () => scanFoldersForDoorwayAlerts(state.folders),
+    [state.folders]
+  );
+
+  const doorwayByItemId = useMemo(() => {
+    const map = new Map<string, (typeof doorwayAlerts)[number]>();
+    doorwayAlerts.forEach((alert) => {
+      if (!map.has(alert.sourceItemId)) {
+        map.set(alert.sourceItemId, alert);
+      }
+    });
+    return map;
+  }, [doorwayAlerts]);
+
+  const itemDoorwayWarning = useMemo(
+    () =>
+      itemModalOpen
+        ? checkTitleAgainstExisting(itemForm.title, state.folders, editingItem?.item.id)
+        : null,
+    [itemModalOpen, itemForm.title, state.folders, editingItem?.item.id]
+  );
+
+  const folderDoorwayWarning = useMemo(
+    () =>
+      folderModalOpen && !editingFolder
+        ? checkTitleAgainstExisting(folderForm.title, state.folders)
+        : null,
+    [folderModalOpen, editingFolder, folderForm.title, state.folders]
+  );
 
   // Close 3-dot dropdown on click outside or Escape
   useEffect(() => {
@@ -357,7 +404,7 @@ export default function ClustersPage() {
   );
 
   const filteredFolders = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = normalizePersianText(searchQuery);
     return state.folders
       .filter((f) => (!iotFilterOnly ? true : f.categoryTag === 'iot'))
       .map((folder) => {
@@ -367,13 +414,13 @@ export default function ClustersPage() {
 
         const folderMatchesQuery =
           !q ||
-          folder.title.toLowerCase().includes(q) ||
-          (pillarItem?.title.toLowerCase().includes(q) ?? false);
+          normalizePersianText(folder.title).includes(q) ||
+          (pillarItem ? normalizePersianText(pillarItem.title).includes(q) : false);
 
         const matchingClusters = clusterItems.filter((cl) => {
-          const subMatch = (cl.subtopics ?? []).some((s) => s.toLowerCase().includes(q));
+          const subMatch = (cl.subtopics ?? []).some((s) => normalizePersianText(s).includes(q));
           const matchesQ =
-            !q || folderMatchesQuery || cl.title.toLowerCase().includes(q) || subMatch;
+            !q || folderMatchesQuery || normalizePersianText(cl.title).includes(q) || subMatch;
           const matchesS = statusFilter === 'all' || getItemStatusCategory(cl) === statusFilter;
           return matchesQ && matchesS;
         });
@@ -738,6 +785,7 @@ export default function ClustersPage() {
       title: '',
       type: 'cluster',
       status: 'needs-content',
+      pageGoal: 'blog_guide',
       targetUrl: '',
     });
     setItemModalOpen(true);
@@ -751,20 +799,59 @@ export default function ClustersPage() {
       title: item.title,
       type: item.type,
       status: item.status,
+      pageGoal: item.pageGoal ?? 'blog_guide',
       targetUrl: item.targetUrl || '',
     });
     setItemModalOpen(true);
   };
 
+  const handleMergeCandidateIntoExisting = (
+    candidateTitle: string,
+    matchedFolderId: string,
+    matchedItemId: string,
+    closeModal?: () => void
+  ) => {
+    const matchedFolder = state.folders.find((f) => f.id === matchedFolderId);
+    const matchedItem = matchedFolder?.items.find((i) => i.id === matchedItemId);
+    if (!matchedItem) return;
+    const nextSubs = Array.from(new Set([...(matchedItem.subtopics ?? []), candidateTitle.trim()]));
+    updateTopicItem(matchedFolderId, matchedItemId, { subtopics: nextSubs }, true);
+    notify(
+      `موضوع «${candidateTitle.trim()}» به‌عنوان زیرموضوع در صفحهٔ موجود «${matchedItem.title}» ادغام شد.`,
+      'success'
+    );
+    if (closeModal) closeModal();
+  };
+
   const handleSaveItem = (e: React.FormEvent) => {
     e.preventDefault();
     if (!itemForm.title.trim() || !targetFolderId) return;
+    const targetFolder = state.folders.find((f) => f.id === targetFolderId);
+    const generatedArticlePrompt = buildGoalAwareArticlePrompt({
+      title: itemForm.title.trim(),
+      pageGoal: itemForm.pageGoal,
+      brandBook,
+      folderTitle: targetFolder?.title,
+    });
+    const basePack = editingItem?.item.promptPack
+      ? { ...editingItem.item.promptPack, articlePrompt: generatedArticlePrompt }
+      : {
+          ...makeDefaultPromptPack(
+            itemForm.title.trim(),
+            targetFolder?.title || activeProject.name,
+            brandBook.siteName || activeProject.name,
+            defaultSource
+          ),
+          articlePrompt: generatedArticlePrompt,
+        };
     const payload = {
       title: itemForm.title.trim(),
       type: itemForm.type,
       status: itemForm.status,
+      pageGoal: itemForm.pageGoal,
       targetUrl: itemForm.targetUrl.trim() || undefined,
       researchSource: defaultSource,
+      promptPack: basePack,
     };
     if (editingItem) {
       updateTopicItem(editingItem.folderId, editingItem.item.id, payload);
@@ -801,6 +888,7 @@ export default function ClustersPage() {
           isPillar: leadEntry.item.type === 'pillar',
           isReadyOrApproved:
             leadEntry.item.status === 'published' || Boolean(leadEntry.item.promptPack?.approved),
+          pageGoal: leadEntry.item.pageGoal ?? 'blog_guide',
         }
       );
     }
@@ -841,6 +929,69 @@ export default function ClustersPage() {
               {quietSavedText}
             </span>
           )}
+        </div>
+
+        {/* Page Goal Switcher: Blog Guide vs Service / Sales */}
+        <div className="rounded-xl bg-canvas border border-border p-3 flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11.5px] font-bold text-text-primary">هدف صفحه</span>
+            <span className="text-[10.5px] text-text-secondary">
+              تغییر خودکار ساختار و پرامپت
+            </span>
+          </div>
+          <div className="grid grid-cols-2 gap-1.5" role="radiogroup" aria-label="هدف صفحه">
+            {(
+              [
+                { id: 'blog_guide', label: 'مقاله وبلاگی / راهنمای خرید', icon: BookOpen },
+                { id: 'service_sales', label: 'صفحه خدمات / فروش', icon: ShoppingBag },
+              ] as const
+            ).map((opt) => {
+              const currentGoal: PageGoal = activeEditorInfo.item.pageGoal ?? 'blog_guide';
+              const active = currentGoal === opt.id;
+              const Icon = opt.icon;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => {
+                    const nextArticlePrompt = buildGoalAwareArticlePrompt({
+                      title: activeEditorInfo.item.title,
+                      pageGoal: opt.id,
+                      brandBook,
+                      folderTitle: activeEditorInfo.folder.title,
+                      takeaways: activeEditorInfo.folder.webResearch?.keyTakeaways,
+                    });
+                    const nextPack: TopicPromptPack = {
+                      ...promptDraft,
+                      articlePrompt: nextArticlePrompt,
+                      updatedAtText: `هدف: ${getPageGoalMeta(opt.id).shortLabel}`,
+                    };
+                    setPromptDraft(nextPack);
+                    updateTopicItem(
+                      activeEditorInfo.folder.id,
+                      activeEditorInfo.item.id,
+                      { pageGoal: opt.id, promptPack: nextPack },
+                      true
+                    );
+                    setQuietSavedText(`هدف: ${getPageGoalMeta(opt.id).shortLabel}`);
+                  }}
+                  className={`px-2.5 py-2 rounded-lg border text-right flex items-center gap-1.5 text-[11px] font-bold transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-primary-soft border-primary text-primary'
+                      : 'bg-surface border-border text-text-secondary hover:text-text-primary'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">{opt.label}</span>
+                </button>
+              );
+            })}
+          </div>
+          <p className="text-[10.5px] text-text-secondary leading-relaxed">
+            {getPageGoalMeta(activeEditorInfo.item.pageGoal ?? 'blog_guide').description}
+          </p>
         </div>
 
         <label className="flex flex-col gap-1">
@@ -1321,6 +1472,73 @@ export default function ClustersPage() {
             </div>
           )}
         </div>
+
+        {/* Inline Doorway Guard Summary Banner (when suspicious duplicates exist) */}
+        {doorwayAlerts.length > 0 && (
+          <div className="rounded-xl border border-warning/40 bg-warning-soft/55 p-3.5 flex flex-col gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 font-bold text-[12.5px] text-on-warning-soft">
+                <ShieldAlert className="w-4 h-4 text-warning shrink-0" />
+                <span>
+                  نگهبان صفحات درگاهی و تکراری: {formatNumber(doorwayAlerts.length)} مورد مشکوک
+                  شناسایی شد
+                </span>
+              </span>
+              <span className="text-[11px] text-text-secondary">
+                برای جلوگیری از افت سئو، ادغام کنید یا زاویهٔ موضوع را متمایز نمایید
+              </span>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              {doorwayAlerts.slice(0, 3).map((alert) => (
+                <div
+                  key={alert.id}
+                  className="rounded-lg bg-surface border border-warning/30 px-3 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11.5px]"
+                >
+                  <div className="min-w-0">
+                    <p className="font-bold text-text-primary break-words">
+                      احتمال صفحهٔ تکراری / درگاهی: «{alert.sourceTitle}» ≈ «{alert.matchedTitle}»
+                    </p>
+                    <p className="text-[11px] text-text-secondary mt-0.5 tabular-nums">
+                      شباهت {toPersianDigits(alert.similarityPct)}٪
+                      {alert.detectedPattern ? ` · ${alert.detectedPattern}` : ''}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        mergeDoorwayTopics(
+                          alert.sourceFolderId,
+                          alert.sourceItemId,
+                          alert.matchedFolderId,
+                          alert.matchedItemId
+                        )
+                      }
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-primary text-on-primary text-[11px] font-bold cursor-pointer whitespace-nowrap"
+                    >
+                      <GitMerge className="w-3.5 h-3.5" />
+                      <span>ادغام با صفحهٔ موجود</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        reangleDoorwayTopic(
+                          alert.sourceFolderId,
+                          alert.sourceItemId,
+                          suggestReangledTitle(alert.sourceTitle)
+                        )
+                      }
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border bg-canvas hover:border-primary text-text-primary text-[11px] font-bold cursor-pointer whitespace-nowrap"
+                    >
+                      <Compass className="w-3.5 h-3.5 text-primary" />
+                      <span>نگه‌داشتن با تغییر زاویهٔ موضوع</span>
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </section>
 
       {/* 3-Column Hierarchical Workspace (Desktop lg+: Right Pillars | Middle Indented Clusters | Left Prompt Panel) */}
@@ -1604,37 +1822,83 @@ export default function ClustersPage() {
                     </button>
                   </div>
                   <div className="flex flex-col gap-1.5">
-                    {(clusterSuggestions[activeFolderEntry.folder.id] ?? []).map((title) => (
-                      <div
-                        key={title}
-                        className="rounded-lg bg-surface border border-border px-2.5 py-2 flex items-center justify-between gap-2 text-[12px]"
-                      >
-                        <span className="text-text-primary font-medium leading-snug break-words">
-                          {title}
-                        </span>
-                        <div className="flex items-center gap-1 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleAcceptClusterSuggestion(activeFolderEntry.folder.id, title)
-                            }
-                            className="px-2 py-1 rounded-md bg-primary text-on-primary text-[11px] font-bold cursor-pointer"
-                          >
-                            افزودن
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleDismissClusterSuggestion(activeFolderEntry.folder.id, title)
-                            }
-                            aria-label="رد پیشنهاد"
-                            className="p-1 rounded-md text-text-secondary hover:text-error cursor-pointer"
-                          >
-                            <X className="w-3.5 h-3.5" />
-                          </button>
+                    {(clusterSuggestions[activeFolderEntry.folder.id] ?? []).map((title) => {
+                      const sugWarn = checkTitleAgainstExisting(title, state.folders);
+                      return (
+                        <div
+                          key={title}
+                          className={`rounded-lg bg-surface border px-2.5 py-2 flex flex-col gap-2 text-[12px] ${
+                            sugWarn ? 'border-warning/50' : 'border-border'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-text-primary font-medium leading-snug break-words">
+                              {title}
+                            </span>
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleAcceptClusterSuggestion(activeFolderEntry.folder.id, title)
+                                }
+                                className="px-2 py-1 rounded-md bg-primary text-on-primary text-[11px] font-bold cursor-pointer"
+                              >
+                                افزودن
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleDismissClusterSuggestion(activeFolderEntry.folder.id, title)
+                                }
+                                aria-label="رد پیشنهاد"
+                                className="p-1 rounded-md text-text-secondary hover:text-error cursor-pointer"
+                              >
+                                <X className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                          {sugWarn && (
+                            <div className="rounded-lg bg-warning-soft/55 border border-warning/35 px-2.5 py-2 flex flex-col gap-1.5 text-[11px]">
+                              <span className="font-bold text-on-warning-soft inline-flex items-center gap-1">
+                                <ShieldAlert className="w-3.5 h-3.5 text-warning shrink-0" />
+                                احتمال صفحهٔ تکراری / درگاهی با «{sugWarn.matchedTitle}» (
+                                {toPersianDigits(sugWarn.similarityPct)}٪)
+                              </span>
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    handleMergeCandidateIntoExisting(
+                                      title,
+                                      sugWarn.matchedFolderId,
+                                      sugWarn.matchedItemId
+                                    );
+                                    handleDismissClusterSuggestion(activeFolderEntry.folder.id, title);
+                                  }}
+                                  className="px-2 py-1 rounded-md bg-primary text-on-primary font-bold cursor-pointer"
+                                >
+                                  ادغام با صفحهٔ موجود
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const reangled = suggestReangledTitle(title);
+                                    handleAcceptClusterSuggestion(
+                                      activeFolderEntry.folder.id,
+                                      reangled
+                                    );
+                                    handleDismissClusterSuggestion(activeFolderEntry.folder.id, title);
+                                  }}
+                                  className="px-2 py-1 rounded-md border border-border bg-surface text-text-primary font-bold cursor-pointer"
+                                >
+                                  نگه‌داشتن با تغییر زاویهٔ موضوع
+                                </button>
+                              </div>
+                            </div>
+                          )}
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               )}
@@ -1762,6 +2026,9 @@ export default function ClustersPage() {
                                       <Clock3 className="w-3 h-3" />
                                     )}
                                     {badge.label}
+                                  </span>
+                                  <span className="text-text-secondary font-medium">
+                                    · هدف: {getPageGoalMeta(cluster.pageGoal ?? 'blog_guide').shortLabel}
                                   </span>
                                   <span className="inline-flex items-center gap-1 text-geo-teal font-semibold">
                                     <Link2 className="w-3 h-3" />
@@ -1901,6 +2168,58 @@ export default function ClustersPage() {
                               ))}
                             </div>
                           )}
+
+                          {/* Inline Doorway Guard Warning on Suspicious Card */}
+                          {(() => {
+                            const cardAlert = doorwayByItemId.get(cluster.id);
+                            if (!cardAlert) return null;
+                            return (
+                              <div
+                                onClick={(e) => e.stopPropagation()}
+                                className="mt-2.5 rounded-lg border border-warning/40 bg-warning-soft/55 p-2.5 flex flex-col gap-2 text-[11px]"
+                              >
+                                <div className="flex items-start gap-1.5 text-on-warning-soft font-bold">
+                                  <ShieldAlert className="w-3.5 h-3.5 text-warning shrink-0 mt-0.5" />
+                                  <span className="leading-relaxed">
+                                    احتمال صفحهٔ تکراری / درگاهی با «{cardAlert.matchedTitle}» (شباهت{' '}
+                                    {toPersianDigits(cardAlert.similarityPct)}٪
+                                    {cardAlert.detectedPattern ? ` · ${cardAlert.detectedPattern}` : ''})
+                                  </span>
+                                </div>
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      mergeDoorwayTopics(
+                                        cardAlert.sourceFolderId,
+                                        cardAlert.sourceItemId,
+                                        cardAlert.matchedFolderId,
+                                        cardAlert.matchedItemId
+                                      )
+                                    }
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-primary text-on-primary font-bold cursor-pointer"
+                                  >
+                                    <GitMerge className="w-3 h-3" />
+                                    <span>ادغام با صفحهٔ موجود</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      reangleDoorwayTopic(
+                                        cardAlert.sourceFolderId,
+                                        cardAlert.sourceItemId,
+                                        suggestReangledTitle(cardAlert.sourceTitle)
+                                      )
+                                    }
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-border bg-surface hover:border-primary text-text-primary font-bold cursor-pointer"
+                                  >
+                                    <Compass className="w-3 h-3 text-primary" />
+                                    <span>نگه‌داشتن با تغییر زاویهٔ موضوع</span>
+                                  </button>
+                                </div>
+                              </div>
+                            );
+                          })()}
                         </div>
                       </div>
                     );
@@ -2151,6 +2470,50 @@ export default function ClustersPage() {
               className="px-3.5 py-2.5 rounded-xl border border-border bg-canvas text-[13px] text-text-primary focus:border-primary focus:outline-none"
             />
           </label>
+          {folderDoorwayWarning && (
+            <div className="rounded-xl border border-warning/45 bg-warning-soft/60 p-3 flex flex-col gap-2 text-[11.5px]">
+              <div className="flex items-start gap-1.5 font-bold text-on-warning-soft">
+                <ShieldAlert className="w-4 h-4 text-warning shrink-0 mt-0.5" />
+                <span>
+                  احتمال صفحهٔ تکراری / درگاهی: شباهت {toPersianDigits(folderDoorwayWarning.similarityPct)}٪
+                  با «{folderDoorwayWarning.matchedTitle}»
+                  {folderDoorwayWarning.detectedPattern
+                    ? ` (${folderDoorwayWarning.detectedPattern})`
+                    : ''}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleMergeCandidateIntoExisting(
+                      folderForm.title,
+                      folderDoorwayWarning.matchedFolderId,
+                      folderDoorwayWarning.matchedItemId,
+                      () => setFolderModalOpen(false)
+                    )
+                  }
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-primary text-on-primary font-bold cursor-pointer"
+                >
+                  <GitMerge className="w-3.5 h-3.5" />
+                  <span>ادغام با صفحهٔ موجود</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setFolderForm((prev) => ({
+                      ...prev,
+                      title: suggestReangledTitle(prev.title),
+                    }))
+                  }
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border bg-surface text-text-primary font-bold cursor-pointer"
+                >
+                  <Compass className="w-3.5 h-3.5 text-primary" />
+                  <span>نگه‌داشتن با تغییر زاویهٔ موضوع</span>
+                </button>
+              </div>
+            </div>
+          )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <label className="flex flex-col gap-1">
               <span className="text-[12px] font-bold text-text-primary">دسته والد</span>
@@ -2223,6 +2586,86 @@ export default function ClustersPage() {
               className="px-3.5 py-2.5 rounded-xl border border-border bg-canvas text-[13px] text-text-primary focus:border-primary focus:outline-none"
             />
           </label>
+
+          {/* Inline Doorway Guard Warning in Add/Edit Cluster Modal */}
+          {itemDoorwayWarning && (
+            <div className="rounded-xl border border-warning/45 bg-warning-soft/60 p-3 flex flex-col gap-2 text-[11.5px]">
+              <div className="flex items-start gap-1.5 font-bold text-on-warning-soft">
+                <ShieldAlert className="w-4 h-4 text-warning shrink-0 mt-0.5" />
+                <span>
+                  احتمال صفحهٔ تکراری / درگاهی: شباهت {toPersianDigits(itemDoorwayWarning.similarityPct)}٪
+                  با «{itemDoorwayWarning.matchedTitle}»
+                  {itemDoorwayWarning.detectedPattern
+                    ? ` (${itemDoorwayWarning.detectedPattern})`
+                    : ''}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleMergeCandidateIntoExisting(
+                      itemForm.title,
+                      itemDoorwayWarning.matchedFolderId,
+                      itemDoorwayWarning.matchedItemId,
+                      () => setItemModalOpen(false)
+                    )
+                  }
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-primary text-on-primary font-bold cursor-pointer"
+                >
+                  <GitMerge className="w-3.5 h-3.5" />
+                  <span>ادغام با صفحهٔ موجود</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setItemForm((prev) => ({
+                      ...prev,
+                      title: suggestReangledTitle(prev.title),
+                    }))
+                  }
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border bg-surface text-text-primary font-bold cursor-pointer"
+                >
+                  <Compass className="w-3.5 h-3.5 text-primary" />
+                  <span>نگه‌داشتن با تغییر زاویهٔ موضوع</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Page Goal Selector */}
+          <div className="flex flex-col gap-1.5">
+            <span className="text-[12px] font-bold text-text-primary">هدف صفحه</span>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2" role="radiogroup">
+              {(
+                [
+                  { id: 'blog_guide', label: 'مقاله وبلاگی / راهنمای خرید', icon: BookOpen },
+                  { id: 'service_sales', label: 'صفحه خدمات / فروش (تبدیل‌محور)', icon: ShoppingBag },
+                ] as const
+              ).map((opt) => {
+                const active = itemForm.pageGoal === opt.id;
+                const Icon = opt.icon;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => setItemForm({ ...itemForm, pageGoal: opt.id })}
+                    className={`p-2.5 rounded-xl border text-right flex items-center gap-2 text-[11.5px] font-bold cursor-pointer transition-colors ${
+                      active
+                        ? 'bg-primary-soft border-primary text-primary'
+                        : 'bg-canvas border-border text-text-secondary hover:text-text-primary'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4 shrink-0" />
+                    <span className="leading-snug">{opt.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           <div className="grid grid-cols-2 gap-3">
             <label className="flex flex-col gap-1">
               <span className="text-[12px] font-bold text-text-primary">نوع صفحه</span>

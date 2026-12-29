@@ -81,11 +81,15 @@ export interface TopicPromptPack {
   updatedAtText?: string;
 }
 
+export type PageGoal = 'blog_guide' | 'service_sales';
+
 export interface TopicItem {
   id: string;
   type: TopicItemType;
   title: string;
   status: TopicItemStatus;
+  pageGoal?: PageGoal;
+  doorwayResolvedAngle?: string;
   targetUrl?: string;
   coverImage?: string;
   researchSource?: ResearchSource;
@@ -112,6 +116,7 @@ export interface TopicFolder {
   summary: string;
   coverImage?: string;
   researchSource?: ResearchSource;
+  pageGoal?: PageGoal;
   webResearch?: WebResearchInsights;
   categoryTag?: 'seo' | 'iot';
   items: TopicItem[];
@@ -166,6 +171,7 @@ export interface StudioDocument {
     inlineImages: boolean;
     seoLlms: boolean;
   };
+  pageGoal?: PageGoal;
   contentPageType?: ContentPageType;
   wordCountMode?: WordCountMode;
   targetWordRange: WordRangeOption;
@@ -456,6 +462,40 @@ export interface BackgroundGenJob {
   finishedAtText?: string;
 }
 
+export interface OptimizationLogEntry {
+  id: string;
+  documentId: string;
+  title: string;
+  pageGoal: PageGoal;
+  scoreBefore: number;
+  scoreAfter: number;
+  fixedIssues: string[];
+  timestampText: string;
+  createdAtJalali: string;
+}
+
+export interface GscUploadStatus {
+  hasUploadedFiles: boolean;
+  uploadedFiles: Array<'Queries.csv' | 'Pages.csv' | 'Chart.csv'>;
+  lastUploadedText?: string;
+  totalClicks?: number;
+  totalImpressions?: number;
+}
+
+export interface DoorwayAlert {
+  id: string;
+  sourceFolderId: string;
+  sourceItemId: string;
+  sourceTitle: string;
+  matchedFolderId: string;
+  matchedItemId: string;
+  matchedTitle: string;
+  reason: 'near-duplicate' | 'city-or-model-doorway';
+  similarityPct: number;
+  detectedPattern?: string;
+  status: 'open' | 'merged' | 'reangled';
+}
+
 export interface AppState {
   authUser: AuthUser | null;
   activeProjectId: ProjectId;
@@ -464,10 +504,12 @@ export interface AppState {
   brandBooks: Record<ProjectId, BrandBook>;
   keywords: KeywordItem[];
   gscOpportunities: GscOpportunity[];
+  gscUploadStatus: GscUploadStatus;
   folders: TopicFolder[];
   selectedTopicIds: string[];
   lastSyncTime: string;
   studioDoc: StudioDocument;
+  optimizationLogs: OptimizationLogEntry[];
   publishSettings: PublishSettings;
   queue: QueueItem[];
   orders: ServiceOrder[];

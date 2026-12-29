@@ -25,6 +25,13 @@ import {
   Send,
   FolderDown,
   ArrowLeft,
+  AlertCircle,
+  BookOpen,
+  Briefcase,
+  History,
+  Search,
+  ShieldCheck,
+  Wrench,
 } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { SafeImage } from '@/components/shared/SafeImage';
@@ -33,6 +40,7 @@ import { WizardBottomBar } from '@/components/shared/WizardNav';
 import { useApp } from '@/context/AppContext';
 import type {
   ContentPageType,
+  PageGoal,
   PublishChannelId,
   StudioInlineImage,
   TopicFolder,
@@ -41,9 +49,15 @@ import type {
   WordRangeOption,
 } from '@/types';
 import { formatJalaliKey, getTodayJalaliTehran } from '@/utils/jalali';
-import { formatNumber, parseNumericInput, toPersianDigits } from '@/utils/format';
+import {
+  formatNumber,
+  normalizePersianText,
+  parseNumericInput,
+  toPersianDigits,
+} from '@/utils/format';
 import { generateEditorialCoverDataUrl } from '@/utils/aiCover';
 import { downloadManualPublishZip } from '@/utils/manualPublishZip';
+import { auditStudioDocument, countWords, getPageGoalMeta } from '@/utils/seoAudit';
 
 const PAGE_TYPE_WORD_RECOMMENDATIONS: Array<{
   type: ContentPageType;
@@ -94,6 +108,8 @@ export default function StudioPage() {
     backgroundGenJob,
     startBackgroundGeneration,
     updateStudioDoc,
+    setStudioPageGoal,
+    runStudioAutoFix,
     loadTopicIntoStudio,
     setSelectedTopicIds,
     toggleTopicSelection,
@@ -108,7 +124,11 @@ export default function StudioPage() {
   const [mode, setMode] = useState<GenerationMode>('selective');
   const [workspaceTab, setWorkspaceTab] = useState<StudioWorkspaceTab>('text');
   const [selectorExpanded, setSelectorExpanded] = useState(true);
+  const [topicSearch, setTopicSearch] = useState('');
   const [downloadingZip, setDownloadingZip] = useState(false);
+  const [autoFixing, setAutoFixing] = useState(false);
+  const [lastAutoFixNote, setLastAutoFixNote] = useState<string | null>(null);
+  const [showAllLogs, setShowAllLogs] = useState(false);
 
   const [selectedTargets, setSelectedTargets] = useState<Record<GenKey, boolean>>({
     article: true,
@@ -196,43 +216,97 @@ export default function StudioPage() {
     state.aiSettings.providers.find((p) => p.id === state.aiSettings.defaultImageProviderId)?.label ||
     'GapGPT';
 
-  const geoChecks = [
-    {
-      label: 'پاسخ کوتاه برای هوش مصنوعی آماده است',
-      done: doc.directAnswer.trim().length > 20,
-    },
-    {
-      label: 'عنوان و توضیحات نمایش در گوگل کامل است',
-      done: doc.metaTitle.trim().length > 10 && doc.metaDescription.trim().length > 20,
-    },
-    { label: 'داده ساختاریافته (Schema) فعال است', done: doc.hasSchema },
-    { label: 'بخش سؤالات متداول درج شده است', done: doc.hasFaq },
-    { label: 'فایل راهنمای هوش مصنوعی (llms.txt) آماده است', done: doc.hasLlmsTxt },
-    {
-      label: 'تصویر شاخص و تصاویر داخلی آماده است',
-      done: Boolean(doc.coverImage) && inlineImages.length > 0,
-    },
-  ];
-  const visibilityScore = Math.round(
-    (geoChecks.filter((c) => c.done).length / geoChecks.length) * 100
+  const pageGoal: PageGoal = doc.pageGoal ?? 'blog_guide';
+  const pageGoalMeta = getPageGoalMeta(pageGoal);
+
+  const auditReport = useMemo(
+    () => auditStudioDocument(doc, state.folders),
+    [doc, state.folders]
   );
+
+  const directAnswerWordCount = useMemo(() => countWords(doc.directAnswer), [doc.directAnswer]);
+
+  const filteredFolders = useMemo(() => {
+    const q = normalizePersianText(topicSearch);
+    if (!q) return state.folders;
+    return state.folders
+      .map((folder) => {
+        const folderMatch =
+          normalizePersianText(folder.title).includes(q) ||
+          normalizePersianText(folder.parentCategory).includes(q);
+        const matchedItems = folderMatch
+          ? folder.items
+          : folder.items.filter((it) => normalizePersianText(it.title).includes(q));
+        return { ...folder, items: matchedItems };
+      })
+      .filter((folder) => folder.items.length > 0);
+  }, [state.folders, topicSearch]);
+
+  const handleRunAutoFix = () => {
+    if (autoFixing) return;
+    setAutoFixing(true);
+    const t = window.setTimeout(() => {
+      const res = runStudioAutoFix();
+      setLastAutoFixNote(
+        `امتیاز سئو و GEO از ${toPersianDigits(res.scoreBefore)} به ${toPersianDigits(res.scoreAfter)} ارتقا یافت (${toPersianDigits(res.fixedIssues.length)} اصلاح انجام شد).`
+      );
+      setAutoFixing(false);
+    }, 360);
+    timersRef.current.push(t);
+  };
 
   const buildArticlePatchForTitle = (title: string) => {
     const wordNote =
       wordRange === 'custom'
         ? `${formatNumber(doc.customWordCount || 1350)} کلمه`
-        : WORD_RANGE_OPTIONS.find((w) => w.value === wordRange)?.label || '۱٬۲۰۰ تا ۱٬۵۰۰';
-    const nextDirectAnswer = `پاسخ کوتاه: برای نتیجه مطمئن در موضوع «${title}»، ابتدا نیاز واقعی و بودجه خود را مشخص کنید و سپس بر اساس معیارهای مقایسه و پشتیبانی معتبر در ${brandBook.siteName || activeProject.name} انتخاب نهایی را انجام دهید.`;
+        : WORD_RANGE_OPTIONS.find((w) => w.value === wordRange)?.label || '۱٬۲۰۰ تا ۱٬۸۰۰ کلمه';
+    const brandName = brandBook.siteName || activeProject.name;
+    const pillarItem = state.folders.flatMap((f) => f.items).find((it) => it.type === 'pillar');
+    const pillarLinkLine = pillarItem
+      ? `[${pillarItem.title}](${pillarItem.targetUrl || '/blog/student-laptop-guide-1405'})`
+      : '[راهنمای جامع پیلار اصلی](/blog/student-laptop-guide-1405)';
+
+    if (pageGoal === 'service_sales') {
+      const nextDirectAnswer = `اگر به دنبال ${title} با نتیجهٔ مطمئن و بدون اتلاف زمان هستید، ${brandName} با تکیه بر ${brandBook.advantages || 'پشتیبانی تخصصی و شفافیت کامل قیمت‌ها'}، دقیق‌ترین راهکار متناسب با نیاز واقعی شما را ارائه می‌دهد. پیش از تصمیم‌گیری می‌توانید نیاز دقیق خود را با مشاوران ما بررسی کرده و بهترین پیشنهاد را دریافت کنید.`;
+      const nextBody = [
+        `## راه‌حل مستقیم برای نیاز شما در «${title}»`,
+        `این صفحهٔ خدمات/فروش تبدیل‌محور (حجم هدف: ${wordNote}) بدون حاشیه و قصه‌گویی و با لحن ${brandBook.tone || 'شفاف، قاطع و اعتمادساز'} برای مخاطب هدف (${brandBook.audience || 'مشتریان آمادهٔ تصمیم‌گیری'}) تدوین شده است.`,
+        '',
+        `## مزیت‌های رقابتی ${brandName}`,
+        `- ${brandBook.advantages || 'گارانتی معتبر، تحویل سریع و مشاوره تخصصی پیش از خرید'}`,
+        `- شفافیت کامل در هزینه، زمان‌بندی و پشتیبانی پس از ارائه خدمت`,
+        `- دسترسی مستقیم به جزئیات مرجع در ${pillarLinkLine}`,
+        '',
+        `### رفع تردیدها و سؤالات متداول (FAQ)`,
+        `**۱. چطور مطمئن شوم «${title}» دقیقاً متناسب با نیاز من است؟**`,
+        `پیش از ثبت نهایی، نیازسنجی دقیق بر اساس بودجه و هدف شما انجام می‌شود تا هیچ هزینهٔ اضافه‌ای پرداخت نکنید.`,
+        '',
+        `**۲. شرایط پشتیبانی و پیگیری پس از سفارش چگونه است؟**`,
+        `${brandBook.advantages || 'تمامی خدمات و سفارش‌ها با پشتیبانی مستقیم و ضمانت شفاف ارائه می‌شوند.'}`,
+        '',
+        `## دعوت به اقدام مستقیم`,
+        `برای دریافت مشاوره تخصصی، استعلام قیمت یا ثبت سفارش در موضوع «${title}»، همین حالا با تیم ${brandName} تماس بگیرید یا درخواست خود را ثبت کنید.`,
+      ].join('\n');
+      return {
+        title,
+        directAnswer: nextDirectAnswer,
+        markdownBody: nextBody,
+        hasFaq: true,
+        hasComparisonTable: false,
+      };
+    }
+
+    const nextDirectAnswer = `در انتخاب و بررسی تخصصی «${title}»، توجه هم‌زمان به کیفیت فنی، طول عمر واقعی، خدمات پس از فروش و تناسب با بودجه اهمیت کلیدی دارد. بر اساس پژوهش وب و بررسی‌های بی‌طرفانهٔ ${brandName}، مقایسهٔ دقیق مشخصات کلیدی و پرهیز از انتخاب‌های هیجانی باعث می‌شود بهترین گزینه را با بیشترین ارزش خرید انتخاب کنید.`;
     const nextBody = [
-      `## مقدمه و جمع‌بندی سریع`,
-      `این مقاله با هدف پوشش کامل موضوع «${title}» (حجم هدف: ${wordNote}) و بر پایه راهنمای لحن ${brandBook.tone || 'تخصصی و شفاف'} تولید شده است.`,
+      `## مقدمه و جمع‌بندی تحقیقاتی`,
+      `این مقالهٔ وبلاگی و راهنمای خرید با هدف پوشش کامل موضوع «${title}» (حجم هدف: ${wordNote})، با لحن بی‌طرفانه و ${brandBook.tone || 'تخصصی و شفاف'} تولید شده است.`,
       '',
       `## معیارهای اصلی برای تصمیم‌گیری`,
-      `- بررسی تناسب ویژگی‌ها با نیاز روزمره کاربر`,
-      `- مقایسه هزینه واقعی در کنار کیفیت ساخت و خدمات پس از فروش`,
-      `- توجه به ضمانت معتبر و پاسخ‌گویی شفاف فروشنده (${brandBook.siteName || activeProject.name})`,
+      `- بررسی تناسب ویژگی‌ها با نیاز روزمره کاربر و مقایسهٔ فنی مدل‌ها`,
+      `- سنجش هزینهٔ واقعی در کنار کیفیت ساخت و خدمات پس از فروش`,
+      `- مطالعهٔ راهنمای مرجع در ${pillarLinkLine} برای دید جامع‌تر`,
       '',
-      `## جدول مقایسه سریع گزینه‌ها`,
+      `### جدول مقایسه سریع گزینه‌ها`,
       `| معیار | گزینه اقتصادی | گزینه متوازن (پیشنهادی) | گزینه حرفه‌ای |`,
       `| --- | --- | --- | --- |`,
       `| کارایی | مناسب کارهای سبک | مناسب استفاده روزمره و کاری | مناسب پروژه‌های سنگین |`,
@@ -240,10 +314,10 @@ export default function StudioPage() {
       '',
       `## سؤالات متداول کاربران`,
       `**۱. بهترین زمان برای اقدام یا خرید در موضوع «${title}» چه موقع است؟**`,
-      `زمانی که نیاز اصلی شما روشن باشد و حداقل دو گزینه هم‌رده را کنار هم مقایسه کرده باشید.`,
+      `زمانی که نیاز اصلی شما روشن باشد و حداقل دو گزینه هم‌رده را بر اساس معیارهای واقعی کنار هم مقایسه کرده باشید.`,
       '',
-      `**۲. چرا خدمات ${brandBook.siteName || activeProject.name} پیشنهاد می‌شود؟**`,
-      `${brandBook.advantages || 'ارسال سریع، ضمانت اصالت و مشاوره تخصصی پیش از خرید.'}`,
+      `**۲. چرا بررسی‌های ${brandName} قابل اتکا است؟**`,
+      `${brandBook.advantages || 'تحلیل بی‌طرفانه، استناد به داده‌های به‌روز و مشاوره تخصصی پیش از خرید.'}`,
     ].join('\n');
     return {
       title,
@@ -308,6 +382,7 @@ export default function StudioPage() {
         topicId: item.id,
         isPillar: item.type === 'pillar',
         isReadyOrApproved: item.status === 'published' || Boolean(item.promptPack?.approved),
+        pageGoal: item.pageGoal ?? folder.pageGoal ?? 'blog_guide',
       }
     );
     if (wordCountMode === 'auto' && rec) {
@@ -599,6 +674,91 @@ export default function StudioPage() {
           </Link>
         </div>
 
+        {/* Page Goal Selector: Blog / Guide vs Service / Sales */}
+        <div className="flex flex-col gap-2.5 pb-3.5 border-b border-border">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span className="text-[12.5px] font-bold text-text-primary">
+                هدف صفحه (تفکیک لحن و ساختار تولید محتوا)
+              </span>
+              <p className="text-[11.5px] text-text-secondary mt-0.5">
+                انتخاب هدف صفحه، ساختار تیترها، پرامپت تولید و معیار ممیزی داخلی را به‌طور هوشمند
+                متناسب با نوع صفحه تنظیم می‌کند.
+              </p>
+            </div>
+            <span
+              className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold ${pageGoalMeta.badgeClass}`}
+            >
+              حالت فعال: {pageGoalMeta.shortLabel}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5" role="radiogroup" aria-label="هدف صفحه">
+            {(
+              [
+                {
+                  id: 'blog_guide' as PageGoal,
+                  title: 'مقاله وبلاگی / راهنمای خرید',
+                  desc: 'لحن تحقیقاتی و بی‌طرف، ساختار پیلار-کلاستر، جدول مقایسه و استناد به یافته‌های پژوهش وب.',
+                  icon: BookOpen,
+                },
+                {
+                  id: 'service_sales' as PageGoal,
+                  title: 'صفحه خدمات / فروش (تبدیل‌محور)',
+                  desc: 'حذف حاشیه‌ها و قصه‌گویی؛ تمرکز مستقیم بر نیاز مشتری، مزیت‌های رقابتی برند، رفع تردید (FAQ) و دعوت به اقدام.',
+                  icon: Briefcase,
+                },
+              ] as const
+            ).map((opt) => {
+              const Icon = opt.icon;
+              const active = pageGoal === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => setStudioPageGoal(opt.id)}
+                  className={`p-3.5 rounded-xl border text-right transition-colors cursor-pointer flex items-start gap-3 ${
+                    active
+                      ? opt.id === 'service_sales'
+                        ? 'bg-geo-teal-soft/55 border-geo-teal'
+                        : 'bg-primary-soft/75 border-primary'
+                      : 'bg-canvas border-border hover:border-primary/45'
+                  }`}
+                >
+                  <span
+                    className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                      active
+                        ? opt.id === 'service_sales'
+                          ? 'bg-geo-teal text-on-geo-teal'
+                          : 'bg-primary text-on-primary'
+                        : 'bg-surface border border-border text-text-secondary'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-[13px] font-bold text-text-primary">{opt.title}</p>
+                      {active && (
+                        <CheckCircle2
+                          className={`w-4 h-4 shrink-0 ${
+                            opt.id === 'service_sales' ? 'text-geo-teal' : 'text-primary'
+                          }`}
+                        />
+                      )}
+                    </div>
+                    <p className="text-[11.5px] text-text-secondary leading-relaxed mt-1">
+                      {opt.desc}
+                    </p>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         {/* Smart Word Count Recommendations (Auto vs Manual) */}
         <div className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -761,6 +921,17 @@ export default function StudioPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2 text-[12px]">
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-text-secondary absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="search"
+                value={topicSearch}
+                onChange={(e) => setTopicSearch(e.target.value)}
+                placeholder="جست‌وجو در مقاله‌ها..."
+                className="w-40 sm:w-48 pr-8 pl-2.5 py-1.5 rounded-lg border border-border bg-canvas text-[12px] text-text-primary focus:border-primary focus:outline-none"
+              />
+            </div>
+
             <button
               type="button"
               onClick={() => setSelectedTopicIds(allSelectedInTree ? [] : allTopicIds)}
@@ -791,12 +962,14 @@ export default function StudioPage() {
 
         {selectorExpanded && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 pt-1">
-            {state.folders.length === 0 ? (
+            {filteredFolders.length === 0 ? (
               <div className="lg:col-span-2 rounded-xl border border-dashed border-border-strong bg-canvas p-5 text-center text-[12.5px] text-text-secondary">
-                هنوز پیلاری در گام ۴ ثبت نشده است.
+                {topicSearch.trim()
+                  ? 'مقاله‌ای با این جست‌وجو یافت نشد.'
+                  : 'هنوز پیلاری در گام ۴ ثبت نشده است.'}
               </div>
             ) : (
-              state.folders.map((folder) => {
+              filteredFolders.map((folder) => {
                 const itemIds = folder.items.map((it) => it.id);
                 const selectedInFolder = itemIds.filter((id) => selectedTopicSet.has(id)).length;
                 const allFolderSelected =
@@ -1188,172 +1361,199 @@ export default function StudioPage() {
         )}
       </section>
 
-      {/* Focused 3-Tab Content Workspace */}
-      <section className="bg-surface border border-border rounded-2xl p-4 sm:p-6 card-elevated flex flex-col gap-5">
-        <div
-          className="grid grid-cols-3 gap-2 p-1.5 rounded-xl bg-canvas border border-border"
-          role="tablist"
-          aria-label="بخش‌های خروجی مقاله"
-        >
-          {(
-            [
-              { id: 'text', label: 'متن مقاله', icon: FileText },
-              { id: 'images', label: 'تصاویر', icon: Images },
-              { id: 'seo', label: 'تنظیمات سئو', icon: Settings2 },
-            ] as const
-          ).map((tab) => {
-            const Icon = tab.icon;
-            const active = workspaceTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setWorkspaceTab(tab.id)}
-                className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-[12px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
-                  active
-                    ? 'bg-primary text-on-primary shadow-sm'
-                    : 'text-text-secondary hover:text-text-primary hover:bg-surface'
-                }`}
-              >
-                <Icon className="w-4 h-4 shrink-0" />
-                <span>{tab.label}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Tab 1: Focused Article Text Editor */}
-        {workspaceTab === 'text' && (
-          <div className="flex flex-col gap-4">
-            <label className="flex flex-col gap-1.5">
-              <span className="text-[12px] font-bold text-text-primary">عنوان مقاله</span>
-              <input
-                type="text"
-                value={doc.title}
-                onChange={(e) => updateStudioDoc({ title: e.target.value })}
-                className="px-3.5 py-2.5 rounded-xl border border-border bg-canvas font-bold text-[15px] text-text-primary focus:border-primary focus:outline-none"
-              />
-            </label>
-
-            <label className="flex flex-col gap-1.5">
-              <span className="text-[12px] font-bold text-on-geo-teal-soft">
-                پاسخ کوتاه برای هوش مصنوعی (GEO)
-              </span>
-              <textarea
-                rows={3}
-                value={doc.directAnswer}
-                onChange={(e) => updateStudioDoc({ directAnswer: e.target.value })}
-                className="px-3.5 py-2.5 rounded-xl border border-geo-teal/35 bg-geo-teal-soft/25 text-[13px] leading-relaxed text-text-primary focus:border-geo-teal focus:outline-none"
-              />
-            </label>
-
-            <label className="flex flex-col gap-1.5">
-              <span className="text-[12px] font-bold text-text-primary">متن اصلی مقاله</span>
-              <textarea
-                rows={12}
-                value={doc.markdownBody}
-                onChange={(e) => updateStudioDoc({ markdownBody: e.target.value })}
-                className="px-3.5 py-3 rounded-xl border border-border bg-canvas text-[13px] leading-7 text-text-primary focus:border-primary focus:outline-none"
-              />
-            </label>
-          </div>
-        )}
-
-        {/* Tab 2: Cover & Inline Images */}
-        {workspaceTab === 'images' && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-            <div className="lg:col-span-6 flex flex-col gap-3 rounded-xl border border-border bg-canvas p-4">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="font-bold text-[14px] text-text-primary">تصویر شاخص مقاله</h3>
+      {/* Focused 3-Tab Content Workspace + Sidebar Internal SEO/GEO Audit & Optimization Log */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+        <section className="xl:col-span-8 min-w-0 bg-surface border border-border rounded-2xl p-4 sm:p-6 card-elevated flex flex-col gap-5">
+          <div
+            className="grid grid-cols-3 gap-2 p-1.5 rounded-xl bg-canvas border border-border"
+            role="tablist"
+            aria-label="بخش‌های خروجی مقاله"
+          >
+            {(
+              [
+                { id: 'text', label: 'متن مقاله', icon: FileText },
+                { id: 'images', label: 'تصاویر', icon: Images },
+                { id: 'seo', label: 'تنظیمات سئو', icon: Settings2 },
+              ] as const
+            ).map((tab) => {
+              const Icon = tab.icon;
+              const active = workspaceTab === tab.id;
+              return (
                 <button
+                  key={tab.id}
                   type="button"
-                  onClick={() => runGenerate('cover')}
-                  disabled={Boolean(busyKey)}
-                  className="inline-flex items-center gap-1 text-[12px] font-bold text-primary hover:underline cursor-pointer"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setWorkspaceTab(tab.id)}
+                  className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-[12px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                    active
+                      ? 'bg-primary text-on-primary shadow-sm'
+                      : 'text-text-secondary hover:text-text-primary hover:bg-surface'
+                  }`}
                 >
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>{generatedFlags.cover ? 'تولید مجدد کاور' : 'ساخت کاور'}</span>
+                  <Icon className="w-4 h-4 shrink-0" />
+                  <span>{tab.label}</span>
                 </button>
-              </div>
-              <div className="rounded-xl overflow-hidden border border-border bg-surface">
-                <SafeImage
-                  src={doc.coverImage}
-                  alt={doc.title}
-                  width={640}
-                  height={360}
-                  className="w-full h-52 object-cover"
-                />
-              </div>
-              <label className="flex flex-col gap-1">
-                <span className="text-[11px] font-bold text-text-secondary">
-                  پرامپت تصویر شاخص
-                </span>
+              );
+            })}
+          </div>
+
+          {/* Tab 1: Focused Article Text Editor */}
+          {workspaceTab === 'text' && (
+            <div className="flex flex-col gap-4">
+              <label className="flex flex-col gap-1.5">
+                <span className="text-[12px] font-bold text-text-primary">عنوان مقاله</span>
                 <input
                   type="text"
-                  value={doc.imagePrompt}
-                  onChange={(e) => updateStudioDoc({ imagePrompt: e.target.value })}
-                  className="px-3 py-2 rounded-lg border border-border bg-surface text-[12px] text-text-primary focus:border-primary focus:outline-none"
+                  value={doc.title}
+                  onChange={(e) => updateStudioDoc({ title: e.target.value })}
+                  className="px-3.5 py-2.5 rounded-xl border border-border bg-canvas font-bold text-[15px] text-text-primary focus:border-primary focus:outline-none"
+                />
+              </label>
+
+              <label className="flex flex-col gap-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[12px] font-bold text-on-geo-teal-soft">
+                    پاسخ کوتاه برای هوش مصنوعی (GEO)
+                  </span>
+                  <span
+                    className={`text-[11px] font-bold tabular-nums px-2 py-0.5 rounded-md ${
+                      directAnswerWordCount >= 40 && directAnswerWordCount <= 60
+                        ? 'bg-primary-soft text-primary'
+                        : 'bg-warning-soft text-on-warning-soft'
+                    }`}
+                  >
+                    {toPersianDigits(directAnswerWordCount)} کلمه (استاندارد ۴۰ تا ۶۰)
+                  </span>
+                </div>
+                <textarea
+                  rows={3}
+                  value={doc.directAnswer}
+                  onChange={(e) => updateStudioDoc({ directAnswer: e.target.value })}
+                  className="px-3.5 py-2.5 rounded-xl border border-geo-teal/35 bg-geo-teal-soft/25 text-[13px] leading-relaxed text-text-primary focus:border-geo-teal focus:outline-none"
+                />
+              </label>
+
+              <label className="flex flex-col gap-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[12px] font-bold text-text-primary">متن اصلی مقاله</span>
+                  <span className="text-[11px] text-text-secondary tabular-nums">
+                    {formatNumber(countWords(doc.markdownBody))} کلمه
+                  </span>
+                </div>
+                <textarea
+                  rows={13}
+                  value={doc.markdownBody}
+                  onChange={(e) => updateStudioDoc({ markdownBody: e.target.value })}
+                  className="px-3.5 py-3 rounded-xl border border-border bg-canvas text-[13px] leading-7 text-text-primary focus:border-primary focus:outline-none"
                 />
               </label>
             </div>
+          )}
 
-            <div className="lg:col-span-6 flex flex-col gap-3 rounded-xl border border-border bg-canvas p-4">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="font-bold text-[14px] text-text-primary">
-                  تصاویر داخل صفحه ({formatNumber(inlineImages.length)})
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => runGenerate('inlineImages')}
-                  disabled={Boolean(busyKey)}
-                  className="inline-flex items-center gap-1 text-[12px] font-bold text-primary hover:underline cursor-pointer"
-                >
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>
-                    {inlineImages.length > 0 ? 'تولید مجدد تصاویر' : 'ساخت تصاویر داخلی'}
+          {/* Tab 2: Cover & Inline Images */}
+          {workspaceTab === 'images' && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+              <div className="flex flex-col gap-3 rounded-xl border border-border bg-canvas p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="font-bold text-[14px] text-text-primary">تصویر شاخص مقاله</h3>
+                  <button
+                    type="button"
+                    onClick={() => runGenerate('cover')}
+                    disabled={Boolean(busyKey)}
+                    className="inline-flex items-center gap-1 text-[12px] font-bold text-primary hover:underline cursor-pointer"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>{generatedFlags.cover ? 'تولید مجدد کاور' : 'ساخت کاور'}</span>
+                  </button>
+                </div>
+                <div className="rounded-xl overflow-hidden border border-border bg-surface">
+                  <SafeImage
+                    src={doc.coverImage}
+                    alt={doc.title}
+                    width={640}
+                    height={360}
+                    className="w-full h-48 object-cover"
+                  />
+                </div>
+                <label className="flex flex-col gap-1">
+                  <span className="text-[11px] font-bold text-text-secondary">
+                    پرامپت و متن جایگزین (alt) تصویر شاخص
                   </span>
-                </button>
+                  <input
+                    type="text"
+                    value={doc.imagePrompt}
+                    onChange={(e) => updateStudioDoc({ imagePrompt: e.target.value })}
+                    className="px-3 py-2 rounded-lg border border-border bg-surface text-[12px] text-text-primary focus:border-primary focus:outline-none"
+                  />
+                </label>
               </div>
-              {inlineImages.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-border-strong bg-surface p-8 text-center text-[12px] text-text-secondary">
-                  هنوز تصویری برای بخش‌های داخلی مقاله ساخته نشده است.
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {inlineImages.map((img) => (
-                    <div
-                      key={img.id}
-                      className="rounded-xl overflow-hidden border border-border bg-surface flex flex-col"
-                    >
-                      <SafeImage
-                        src={img.imageUrl}
-                        alt={img.sectionTitle}
-                        width={320}
-                        height={180}
-                        className="w-full h-32 object-cover"
-                      />
-                      <div className="p-2.5 text-[11px]">
-                        <p className="font-bold text-text-primary">{img.sectionTitle}</p>
-                        <p className="text-text-muted line-clamp-2 mt-0.5">{img.prompt}</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        )}
 
-        {/* Tab 3: SEO & Visibility Checks */}
-        {workspaceTab === 'seo' && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-            <div className="lg:col-span-7 flex flex-col gap-4">
+              <div className="flex flex-col gap-3 rounded-xl border border-border bg-canvas p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="font-bold text-[14px] text-text-primary">
+                    تصاویر داخل صفحه ({formatNumber(inlineImages.length)})
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => runGenerate('inlineImages')}
+                    disabled={Boolean(busyKey)}
+                    className="inline-flex items-center gap-1 text-[12px] font-bold text-primary hover:underline cursor-pointer"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>
+                      {inlineImages.length > 0 ? 'تولید مجدد تصاویر' : 'ساخت تصاویر داخلی'}
+                    </span>
+                  </button>
+                </div>
+                {inlineImages.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-border-strong bg-surface p-8 text-center text-[12px] text-text-secondary">
+                    هنوز تصویری برای بخش‌های داخلی مقاله ساخته نشده است.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {inlineImages.map((img) => (
+                      <div
+                        key={img.id}
+                        className="rounded-xl overflow-hidden border border-border bg-surface flex flex-col"
+                      >
+                        <SafeImage
+                          src={img.imageUrl}
+                          alt={img.sectionTitle}
+                          width={320}
+                          height={180}
+                          className="w-full h-32 object-cover"
+                        />
+                        <div className="p-2.5 text-[11px]">
+                          <p className="font-bold text-text-primary">{img.sectionTitle}</p>
+                          <p className="text-text-muted line-clamp-2 mt-0.5">{img.prompt}</p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Tab 3: SEO Settings & Google Preview */}
+          {workspaceTab === 'seo' && (
+            <div className="flex flex-col gap-4">
               <label className="flex flex-col gap-1">
-                <span className="text-[12px] font-bold text-text-primary">
-                  عنوان نمایش در گوگل (Meta Title)
-                </span>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[12px] font-bold text-text-primary">
+                    عنوان نمایش در گوگل (Meta Title)
+                  </span>
+                  <span
+                    className={`text-[11px] font-bold tabular-nums px-2 py-0.5 rounded-md ${
+                      auditReport.metaTitleLength >= 35 && auditReport.metaTitleLength <= 65
+                        ? 'bg-primary-soft text-primary'
+                        : 'bg-warning-soft text-on-warning-soft'
+                    }`}
+                  >
+                    {toPersianDigits(auditReport.metaTitleLength)} کاراکتر (استاندارد ۳۵ تا ۶۵)
+                  </span>
+                </div>
                 <input
                   type="text"
                   value={doc.metaTitle}
@@ -1363,9 +1563,22 @@ export default function StudioPage() {
               </label>
 
               <label className="flex flex-col gap-1">
-                <span className="text-[12px] font-bold text-text-primary">
-                  توضیحات متا (Meta Description)
-                </span>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[12px] font-bold text-text-primary">
+                    توضیحات متا (Meta Description)
+                  </span>
+                  <span
+                    className={`text-[11px] font-bold tabular-nums px-2 py-0.5 rounded-md ${
+                      auditReport.metaDescriptionLength >= 110 &&
+                      auditReport.metaDescriptionLength <= 165
+                        ? 'bg-primary-soft text-primary'
+                        : 'bg-warning-soft text-on-warning-soft'
+                    }`}
+                  >
+                    {toPersianDigits(auditReport.metaDescriptionLength)} کاراکتر (استاندارد ۱۱۰ تا
+                    ۱۶۵)
+                  </span>
+                </div>
                 <textarea
                   rows={3}
                   value={doc.metaDescription}
@@ -1439,30 +1652,6 @@ export default function StudioPage() {
                   />
                 </label>
               </div>
-            </div>
-
-            <div className="lg:col-span-5 flex flex-col gap-4">
-              <div className="rounded-xl border border-border bg-canvas p-4 flex flex-col gap-3">
-                <VisibilityRingGauge score={visibilityScore} />
-                <div className="flex flex-col gap-2 pt-3 border-t border-border text-[12px]">
-                  {geoChecks.map((check) => (
-                    <div key={check.label} className="flex items-start gap-2">
-                      <CheckCircle2
-                        className={`w-4 h-4 shrink-0 mt-0.5 ${
-                          check.done ? 'text-primary' : 'text-border-strong'
-                        }`}
-                      />
-                      <span
-                        className={
-                          check.done ? 'text-text-primary font-medium' : 'text-text-muted'
-                        }
-                      >
-                        {check.label}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
 
               <div className="rounded-xl border border-border bg-canvas p-4 flex flex-col gap-1">
                 <span className="text-[11px] font-bold text-text-secondary">
@@ -1479,9 +1668,193 @@ export default function StudioPage() {
                 </p>
               </div>
             </div>
+          )}
+        </section>
+
+        {/* Compact Sidebar Column: Internal SEO & GEO Audit Card + Auto-Fix to 90+ + Optimization Log */}
+        <aside className="xl:col-span-4 min-w-0 flex flex-col gap-4 xl:sticky xl:top-20">
+          {/* Card 1: Internal SEO & GEO Score + Auto-Fix Loop */}
+          <div className="bg-surface border border-border rounded-2xl p-4 card-elevated flex flex-col gap-3.5">
+            <div className="flex items-start justify-between gap-2 pb-3 border-b border-border">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="w-8 h-8 rounded-xl bg-primary-soft text-primary flex items-center justify-center shrink-0">
+                  <ShieldCheck className="w-4 h-4" />
+                </span>
+                <div className="min-w-0">
+                  <h3 className="font-bold text-[13.5px] text-text-primary truncate">
+                    ممیزی داخلی سئو و GEO
+                  </h3>
+                  <p className="text-[11px] text-text-secondary">{auditReport.gradeLabel}</p>
+                </div>
+              </div>
+              <span
+                className={`px-2 py-0.5 rounded-md border text-[10.5px] font-bold shrink-0 ${pageGoalMeta.badgeClass}`}
+              >
+                {pageGoalMeta.shortLabel}
+              </span>
+            </div>
+
+            <div className="flex items-center justify-between gap-3">
+              <div className="shrink-0">
+                <VisibilityRingGauge score={auditReport.totalScore} />
+              </div>
+              <div className="flex-1 min-w-0 flex flex-col gap-2">
+                <div className="flex items-baseline justify-between gap-1">
+                  <span className="text-[11.5px] text-text-secondary">امتیاز فعلی</span>
+                  <span className="font-bold text-[16px] text-text-primary tabular-nums">
+                    {toPersianDigits(auditReport.totalScore)} از ۱۰۰
+                  </span>
+                </div>
+                <div className="w-full h-2 rounded-full bg-canvas overflow-hidden border border-border/70">
+                  <div
+                    className={`h-full transition-all duration-300 ${
+                      auditReport.totalScore >= 90
+                        ? 'bg-primary'
+                        : auditReport.totalScore >= 75
+                          ? 'bg-geo-teal'
+                          : 'bg-warning'
+                    }`}
+                    style={{ width: `${Math.max(6, auditReport.totalScore)}%` }}
+                  />
+                </div>
+                <p className="text-[11px] text-text-secondary tabular-nums">
+                  {auditReport.failingChecks.length === 0
+                    ? 'همهٔ ۷ شاخص استاندارد پاس شده است.'
+                    : `${toPersianDigits(auditReport.failingChecks.length)} مورد نیازمند اصلاح تا سقف ۹۰+`}
+                </p>
+              </div>
+            </div>
+
+            {/* Auto-Fix to 90+ Button */}
+            <button
+              type="button"
+              onClick={handleRunAutoFix}
+              disabled={autoFixing}
+              className="w-full py-2.5 px-3.5 rounded-xl bg-primary hover:bg-primary-hover disabled:opacity-65 text-on-primary text-[12.5px] font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            >
+              {autoFixing ? (
+                <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+              ) : (
+                <Wrench className="w-4 h-4 shrink-0" />
+              )}
+              <span>
+                {autoFixing
+                  ? 'در حال اصلاح خودکار ایرادها...'
+                  : 'اصلاح خودکار ایرادها (تا امتیاز ۹۰+)'}
+              </span>
+            </button>
+
+            {lastAutoFixNote && (
+              <div className="rounded-xl bg-primary-soft/65 border border-primary/30 px-3 py-2 text-[11.5px] font-medium text-on-primary-soft leading-relaxed">
+                {lastAutoFixNote}
+              </div>
+            )}
+
+            {/* Detailed 7 Real Checks */}
+            <div className="flex flex-col gap-2 pt-2 border-t border-border">
+              {auditReport.checks.map((check) => (
+                <div
+                  key={check.id}
+                  className={`rounded-xl border px-2.5 py-2 flex items-start gap-2 text-[11.5px] ${
+                    check.passed
+                      ? 'bg-canvas/70 border-border/80'
+                      : 'bg-warning-soft/35 border-warning/35'
+                  }`}
+                >
+                  {check.passed ? (
+                    <CheckCircle2 className="w-3.5 h-3.5 text-primary shrink-0 mt-0.5" />
+                  ) : (
+                    <AlertCircle className="w-3.5 h-3.5 text-on-warning-soft shrink-0 mt-0.5" />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className={`font-bold leading-snug ${
+                          check.passed ? 'text-text-primary' : 'text-on-warning-soft'
+                        }`}
+                      >
+                        {check.label}
+                      </span>
+                      <span className="text-[10.5px] font-bold text-text-secondary tabular-nums shrink-0">
+                        {toPersianDigits(check.score)}/{toPersianDigits(check.maxScore)}
+                      </span>
+                    </div>
+                    <p className="text-[10.5px] text-text-secondary mt-0.5 leading-relaxed">
+                      {check.detail}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
-        )}
-      </section>
+
+          {/* Card 2: Compact Optimization Log */}
+          <div className="bg-surface border border-border rounded-2xl p-4 card-elevated flex flex-col gap-3">
+            <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-border">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="w-7 h-7 rounded-lg bg-geo-teal-soft text-geo-teal flex items-center justify-center shrink-0">
+                  <History className="w-3.5 h-3.5" />
+                </span>
+                <h3 className="font-bold text-[13px] text-text-primary truncate">
+                  لاگ بهینه‌سازی
+                </h3>
+              </div>
+              <span className="text-[11px] font-bold text-text-secondary tabular-nums">
+                {toPersianDigits(state.optimizationLogs.length)} ثبت
+              </span>
+            </div>
+
+            {state.optimizationLogs.length === 0 ? (
+              <p className="text-[11.5px] text-text-secondary leading-relaxed">
+                هنوز اصلاح خودکاری ثبت نشده است. با اجرای دکمهٔ «اصلاح خودکار ایرادها»، تاریخچهٔ
+                ارتقای امتیاز اینجا ثبت می‌شود.
+              </p>
+            ) : (
+              <div className="flex flex-col gap-2">
+                {(showAllLogs ? state.optimizationLogs : state.optimizationLogs.slice(0, 4)).map(
+                  (entry) => (
+                    <div
+                      key={entry.id}
+                      className="rounded-xl border border-border bg-canvas/80 p-2.5 flex flex-col gap-1.5"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="text-[11.5px] font-bold text-text-primary line-clamp-1">
+                          {entry.title}
+                        </p>
+                        <span className="px-1.5 py-0.5 rounded-md bg-primary-soft text-primary text-[10.5px] font-bold tabular-nums shrink-0">
+                          {toPersianDigits(entry.scoreBefore)} ← {toPersianDigits(entry.scoreAfter)}
+                        </span>
+                      </div>
+                      <ul className="text-[10.5px] text-text-secondary space-y-0.5 pr-3 list-disc">
+                        {entry.fixedIssues.slice(0, 2).map((fix, idx) => (
+                          <li key={idx} className="leading-relaxed">
+                            {fix}
+                          </li>
+                        ))}
+                      </ul>
+                      <p className="text-[10px] text-text-muted tabular-nums">
+                        {entry.timestampText}
+                      </p>
+                    </div>
+                  )
+                )}
+
+                {state.optimizationLogs.length > 4 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllLogs((prev) => !prev)}
+                    className="text-[11px] font-bold text-primary hover:underline text-center pt-1 cursor-pointer"
+                  >
+                    {showAllLogs
+                      ? 'نمایش کمتر'
+                      : `مشاهدهٔ همهٔ ${toPersianDigits(state.optimizationLogs.length)} رکورد لاگ`}
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        </aside>
+      </div>
 
       <WizardBottomBar
         prevHref="/clusters"

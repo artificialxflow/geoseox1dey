@@ -25,6 +25,8 @@ import type {
   ChannelStatus,
   CrmInteraction,
   KeywordItem,
+  OptimizationLogEntry,
+  PageGoal,
   ProjectId,
   PublishChannelId,
   PublishSettings,
@@ -44,6 +46,12 @@ import { formatJalaliKey, getCurrentTehranTimeText, getTodayJalaliTehran } from 
 import { normalizeChannelConnection, resolveChannelStatus } from '@/utils/channelConfig';
 import { cleanOneLineText } from '@/utils/llmsTxt';
 import { generateEditorialCoverDataUrl } from '@/utils/aiCover';
+import {
+  autoFixStudioDocument,
+  buildGoalAwareArticlePrompt,
+  getPageGoalMeta,
+} from '@/utils/seoAudit';
+import { toPersianDigits } from '@/utils/format';
 
 const STORAGE_KEY = 'geoseox_nextjs_proto_v2';
 
@@ -123,6 +131,10 @@ export interface AppContextValue {
   deleteKeyword: (id: string) => void;
   toggleKeywordSelect: (id: string) => void;
   syncSearchConsole: () => void;
+  recordGscUpload: (
+    files: Array<'Queries.csv' | 'Pages.csv' | 'Chart.csv'>,
+    stats?: { totalClicks?: number; totalImpressions?: number }
+  ) => void;
 
   // Folders & Clusters (Step 4)
   addFolder: (folder: Omit<TopicFolder, 'id' | 'items'>) => void;
@@ -148,19 +160,39 @@ export interface AppContextValue {
   toggleFolderTopicsSelection: (folderId: string) => void;
   bulkUpdateTopicStatus: (topicIds: string[], target: 'approved' | 'ready' | 'review') => void;
   applyWebResearchResults: (updatedFolders: TopicFolder[], activityText: string) => void;
+  mergeDoorwayTopics: (
+    sourceFolderId: string,
+    sourceItemId: string,
+    targetFolderId: string,
+    targetItemId: string
+  ) => void;
+  reangleDoorwayTopic: (folderId: string, itemId: string, newTitle: string) => void;
 
   // Studio (Step 4)
   updateStudioDoc: (patch: Partial<StudioDocument>) => void;
+  setStudioPageGoal: (pageGoal: PageGoal) => void;
+  runStudioAutoFix: () => { scoreBefore: number; scoreAfter: number; fixedIssues: string[] };
   startBackgroundGeneration: (options: BackgroundGenOptions) => void;
   loadTopicIntoStudio: (
     title: string,
     folderPath?: string,
     promptPack?: TopicPromptPack,
     researchSource?: ResearchSource,
-    meta?: { topicId?: string; isPillar?: boolean; isReadyOrApproved?: boolean }
+    meta?: {
+      topicId?: string;
+      isPillar?: boolean;
+      isReadyOrApproved?: boolean;
+      pageGoal?: PageGoal;
+    }
   ) => void;
   saveStudioToQueue: (scheduledDateJalali?: string, scheduledTime?: string) => void;
   publishStudioNow: () => void;
+
+  // Assistant proactive scenario execution
+  executeAssistantScenario: (
+    scenario: 'quick_win_refresh' | 'topic_authority_3level' | 'multichannel_feedback_publish',
+    customTopic?: string
+  ) => { href: string; summary: string };
 
   // Publishing (Step 5 & 6)
   updatePublishSettings: (patch: Partial<PublishSettings>) => void;
@@ -291,9 +323,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             },
           },
           brandBooks: { ...prev.brandBooks, ...(parsed.brandBooks ?? {}) },
+          gscUploadStatus: {
+            ...prev.gscUploadStatus,
+            ...(parsed.gscUploadStatus ?? {}),
+            uploadedFiles: Array.isArray(parsed.gscUploadStatus?.uploadedFiles)
+              ? parsed.gscUploadStatus.uploadedFiles
+              : prev.gscUploadStatus.uploadedFiles,
+          },
+          optimizationLogs: Array.isArray(parsed.optimizationLogs)
+            ? parsed.optimizationLogs
+            : prev.optimizationLogs,
           studioDoc: {
             ...prev.studioDoc,
             ...(parsed.studioDoc ?? {}),
+            pageGoal: parsed.studioDoc?.pageGoal ?? prev.studioDoc.pageGoal ?? 'blog_guide',
           },
           publishSettings: {
             ...prev.publishSettings,
@@ -974,7 +1017,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       folderPath?: string,
       promptPack?: TopicPromptPack,
       researchSource?: ResearchSource,
-      meta?: { topicId?: string; isPillar?: boolean; isReadyOrApproved?: boolean }
+      meta?: {
+        topicId?: string;
+        isPillar?: boolean;
+        isReadyOrApproved?: boolean;
+        pageGoal?: PageGoal;
+      }
     ) => {
       setState((prev) => {
         const defaultIncluded =
@@ -989,6 +1037,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             `راهنمای تخصصی درباره «${title}» در ${prev.projects[prev.activeProjectId].name}.`
           );
 
+        const resolvedGoal: PageGoal = meta?.pageGoal || prev.studioDoc.pageGoal || 'blog_guide';
+        const brandBook = prev.brandBooks[prev.activeProjectId];
+
         return {
           ...prev,
           studioDoc: {
@@ -996,9 +1047,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             id: makeId('doc'),
             linkedTopicId: meta?.topicId,
             title,
+            pageGoal: resolvedGoal,
             folderPath: folderPath || prev.studioDoc.folderPath,
             researchSource: researchSource ?? prev.studioDoc.researchSource ?? 'perplexity',
-            articlePrompt: promptPack?.articlePrompt ?? prev.studioDoc.articlePrompt,
+            articlePrompt:
+              promptPack?.articlePrompt ??
+              buildGoalAwareArticlePrompt({
+                title,
+                pageGoal: resolvedGoal,
+                brandBook,
+              }),
             imagePrompt: promptPack?.featuredImagePrompt ?? prev.studioDoc.imagePrompt,
             inlineImagePrompts:
               promptPack?.inlineImagePrompts ?? prev.studioDoc.inlineImagePrompts ?? [],
@@ -1026,6 +1084,359 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       notify(`موضوع و پرامپت‌های «${title}» در استودیو بارگذاری شد.`, 'info');
     },
     [notify]
+  );
+
+  const recordGscUpload = useCallback(
+    (
+      files: Array<'Queries.csv' | 'Pages.csv' | 'Chart.csv'>,
+      stats?: { totalClicks?: number; totalImpressions?: number }
+    ) => {
+      const nowText = getCurrentTehranTimeText();
+      setState((prev) => {
+        const merged = Array.from(new Set([...prev.gscUploadStatus.uploadedFiles, ...files]));
+        return {
+          ...prev,
+          lastSyncTime: nowText,
+          workflowProgress: { ...prev.workflowProgress, keywordsCompleted: true },
+          gscUploadStatus: {
+            hasUploadedFiles: merged.length > 0,
+            uploadedFiles: merged,
+            lastUploadedText: nowText,
+            totalClicks: stats?.totalClicks ?? prev.gscUploadStatus.totalClicks,
+            totalImpressions: stats?.totalImpressions ?? prev.gscUploadStatus.totalImpressions,
+          },
+        };
+      });
+    },
+    []
+  );
+
+  const setStudioPageGoal = useCallback(
+    (pageGoal: PageGoal) => {
+      const goalMeta = getPageGoalMeta(pageGoal);
+      setState((prev) => {
+        const brandBook = prev.brandBooks[prev.activeProjectId];
+        const nextPrompt = buildGoalAwareArticlePrompt({
+          title: prev.studioDoc.title,
+          pageGoal,
+          brandBook,
+        });
+        const nextHeadings =
+          pageGoal === 'service_sales'
+            ? [
+                { id: 'h-s1', text: 'چالش اصلی مشتری و راه‌حل مستقیم ما', checked: true },
+                { id: 'h-s2', text: 'مزیت‌های رقابتی و گارانتی خدمات', checked: true },
+                { id: 'h-s3', text: 'رفع تردیدها و سؤالات متداول (FAQ)', checked: true },
+                { id: 'h-s4', text: 'درخواست مشاوره، استعلام قیمت یا خرید فوری', checked: true },
+              ]
+            : [
+                { id: 'h-b1', text: 'پاسخ کوتاه و جمع‌بندی بی‌طرفانه', checked: true },
+                { id: 'h-b2', text: 'معیارهای کلیدی انتخاب بر اساس پژوهش وب', checked: true },
+                { id: 'h-b3', text: 'جدول مقایسه گزینه‌ها و ارزش خرید', checked: true },
+                { id: 'h-b4', text: 'سؤالات متداول و جمع‌بندی نهایی', checked: true },
+              ];
+        return {
+          ...prev,
+          studioDoc: {
+            ...prev.studioDoc,
+            pageGoal,
+            intent: pageGoal === 'service_sales' ? 'تراکنشی' : 'اطلاعاتی',
+            articlePrompt: nextPrompt,
+            headings: nextHeadings,
+            hasFaq: true,
+            hasComparisonTable: pageGoal === 'blog_guide',
+            lastSavedText: `هدف صفحه به «${goalMeta.shortLabel}» تغییر یافت`,
+          },
+        };
+      });
+      notify(`هدف صفحه به «${goalMeta.label}» تغییر کرد و پرامپت به‌روزرسانی شد.`, 'info');
+    },
+    [notify]
+  );
+
+  const runStudioAutoFix = useCallback(() => {
+    const brandBook = state.brandBooks[state.activeProjectId];
+    const result = autoFixStudioDocument(state.studioDoc, brandBook, state.folders);
+    const nowText = getCurrentTehranTimeText();
+    const todayKey = formatJalaliKey(getTodayJalaliTehran());
+
+    const logEntry: OptimizationLogEntry = {
+      id: makeId('opt'),
+      documentId: state.studioDoc.id,
+      title: state.studioDoc.title,
+      pageGoal: state.studioDoc.pageGoal || 'blog_guide',
+      scoreBefore: result.scoreBefore,
+      scoreAfter: result.scoreAfter,
+      fixedIssues: result.fixedIssues,
+      timestampText: nowText,
+      createdAtJalali: todayKey,
+    };
+
+    setState((prev) => ({
+      ...prev,
+      studioDoc: {
+        ...result.updatedDoc,
+        lastSavedText: `اصلاح خودکار تا امتیاز ${toPersianDigits(result.scoreAfter)} در ${nowText}`,
+      },
+      optimizationLogs: [logEntry, ...prev.optimizationLogs].slice(0, 30),
+      publishSettings: buildUpdatedLlmsPublishSettings(prev.publishSettings),
+      activities: pushActivity(
+        prev,
+        `اصلاح خودکار سئو و GEO برای «${logEntry.title}» (امتیاز ${toPersianDigits(result.scoreBefore)} ← ${toPersianDigits(result.scoreAfter)}).`
+      ),
+    }));
+
+    notify(
+      `اصلاح خودکار انجام شد: امتیاز صفحه از ${toPersianDigits(result.scoreBefore)} به ${toPersianDigits(result.scoreAfter)} ارتقا یافت و در لاگ بهینه‌سازی ثبت شد.`,
+      'success'
+    );
+
+    return {
+      scoreBefore: result.scoreBefore,
+      scoreAfter: result.scoreAfter,
+      fixedIssues: result.fixedIssues,
+    };
+  }, [notify, pushActivity, state.activeProjectId, state.brandBooks, state.folders, state.studioDoc]);
+
+  const mergeDoorwayTopics = useCallback(
+    (
+      sourceFolderId: string,
+      sourceItemId: string,
+      targetFolderId: string,
+      targetItemId: string
+    ) => {
+      let mergedTitle = '';
+      let targetTitle = '';
+      setState((prev) => {
+        const sourceFolder = prev.folders.find((f) => f.id === sourceFolderId);
+        const sourceItem = sourceFolder?.items.find((i) => i.id === sourceItemId);
+        if (!sourceItem) return prev;
+        mergedTitle = sourceItem.title;
+
+        const nextFolders = prev.folders.map((folder) => {
+          let items = folder.items;
+          if (folder.id === sourceFolderId) {
+            items = items.filter((i) => i.id !== sourceItemId);
+          }
+          if (folder.id === targetFolderId) {
+            items = items.map((item) => {
+              if (item.id !== targetItemId) return item;
+              targetTitle = item.title;
+              const mergedSubs = Array.from(
+                new Set([
+                  ...(item.subtopics || []),
+                  sourceItem.title,
+                  ...(sourceItem.subtopics || []),
+                ])
+              ).slice(0, 8);
+              return { ...item, subtopics: mergedSubs };
+            });
+          }
+          return { ...folder, items };
+        });
+
+        return {
+          ...prev,
+          folders: nextFolders,
+          selectedTopicIds: prev.selectedTopicIds.filter((id) => id !== sourceItemId),
+          activities: pushActivity(
+            prev,
+            `ادغام صفحه تکراری «${mergedTitle}» در صفحه مرجع «${targetTitle || 'موجود'}» (نگهبان درگاهی).`
+          ),
+        };
+      });
+      notify('عنوان تکراری با موفقیت در صفحهٔ موجود ادغام شد و از ساخت صفحهٔ درگاهی جلوگیری گردید.', 'success');
+    },
+    [notify, pushActivity]
+  );
+
+  const reangleDoorwayTopic = useCallback(
+    (folderId: string, itemId: string, newTitle: string) => {
+      const cleanTitle = newTitle.trim();
+      if (!cleanTitle) return;
+      setState((prev) => {
+        const brandBook = prev.brandBooks[prev.activeProjectId];
+        return {
+          ...prev,
+          folders: prev.folders.map((folder) => {
+            if (folder.id !== folderId) return folder;
+            return {
+              ...folder,
+              items: folder.items.map((item) => {
+                if (item.id !== itemId) return item;
+                const goal: PageGoal = item.pageGoal || 'blog_guide';
+                return {
+                  ...item,
+                  title: cleanTitle,
+                  doorwayResolvedAngle: cleanTitle,
+                  promptPack: item.promptPack
+                    ? {
+                        ...item.promptPack,
+                        articlePrompt: buildGoalAwareArticlePrompt({
+                          title: cleanTitle,
+                          pageGoal: goal,
+                          brandBook,
+                          folderTitle: folder.title,
+                        }),
+                        metaTitle: `${cleanTitle} | ${prev.projects[prev.activeProjectId].name}`,
+                      }
+                    : item.promptPack,
+                };
+              }),
+            };
+          }),
+          activities: pushActivity(
+            prev,
+            `تغییر زاویهٔ موضوعی برای جلوگیری از تکراری شدن: «${cleanTitle}».`
+          ),
+        };
+      });
+      notify('زاویهٔ موضوعی جدید اعمال شد و هشدار صفحهٔ تکراری برطرف گردید.', 'success');
+    },
+    [notify, pushActivity]
+  );
+
+  const executeAssistantScenario = useCallback(
+    (
+      scenario: 'quick_win_refresh' | 'topic_authority_3level' | 'multichannel_feedback_publish',
+      customTopic?: string
+    ): { href: string; summary: string } => {
+      const proj = state.projects[state.activeProjectId];
+      const brandBook = state.brandBooks[state.activeProjectId];
+      const todayKey = formatJalaliKey(getTodayJalaliTehran());
+      const nowText = getCurrentTehranTimeText();
+
+      if (scenario === 'quick_win_refresh') {
+        const topOpp = [...state.gscOpportunities].sort(
+          (a, b) =>
+            b.impressions / Math.max(b.clicks, 1) - a.impressions / Math.max(a.clicks, 1)
+        )[0];
+        const targetTitle = customTopic || topOpp?.query || state.studioDoc.title;
+        setState((prev) => ({
+          ...prev,
+          studioDoc: {
+            ...prev.studioDoc,
+            id: makeId('doc'),
+            title: targetTitle,
+            pageGoal: 'blog_guide',
+            metaTitle: `${targetTitle} | راهنمای کامل ${proj.name}`,
+            directAnswer:
+              'این بخش آمادهٔ بهینه‌سازی پاسخ کوتاه ۴۰ تا ۶۰ کلمه‌ای برای جذب کلیک بیشتر و استناد هوش مصنوعی است.',
+            articlePrompt: buildGoalAwareArticlePrompt({
+              title: targetTitle,
+              pageGoal: 'blog_guide',
+              brandBook,
+            }),
+            lastSavedText: `بارگذاری از سناریوی رشد سریع دستیار (${nowText})`,
+          },
+          activities: pushActivity(
+            prev,
+            `اجرای سناریوی رشد سریع دستیار برای اصلاح صفحه «${targetTitle}».`
+          ),
+        }));
+        notify(`صفحه «${targetTitle}» برای اصلاح عنوان سئو و پاسخ کوتاه در استودیو آماده شد.`, 'success');
+        return { href: '/studio', summary: `صفحه «${targetTitle}» در استودیو باز شد.` };
+      }
+
+      if (scenario === 'topic_authority_3level') {
+        const gapKw =
+          customTopic ||
+          state.keywords.find((k) => k.status === 'نیاز به محتوا' || k.status === 'در انتظار تحلیل')
+            ?.keyword ||
+          state.gscOpportunities[0]?.query ||
+          `راهنمای تخصصی ${proj.name}`;
+
+        const newFolderId = makeId('f-scen');
+        const pillarTitle = `راهنمای جامع ${gapKw} (نسخه تخصصی)`;
+        const newFolder: TopicFolder = {
+          id: newFolderId,
+          title: gapKw,
+          parentCategory: `سناریوی پوشش موضوعی ${proj.name}`,
+          coverageLabel: 'پیشنهاد دستیار هوشمند',
+          coverageLevel: 'medium',
+          keywordsCount: 4,
+          pagesCount: 3,
+          summary: `ساخته‌شده از روی شکاف محتوایی و سؤالات واقعی کاربران برای «${gapKw}» با ساختار ۳ سطحی.`,
+          researchSource: 'perplexity',
+          pageGoal: 'blog_guide',
+          items: [
+            {
+              id: makeId('it'),
+              type: 'pillar',
+              title: pillarTitle,
+              status: 'needs-content',
+              pageGoal: 'blog_guide',
+              researchSource: 'perplexity',
+              subtopics: ['معیارهای انتخاب هوشمندانه', 'مقایسه گزینه‌های بازار', 'سؤالات متداول کاربران'],
+            },
+            {
+              id: makeId('it'),
+              type: 'cluster',
+              title: `مقایسه معیارهای کلیدی و خطاهای رایج در ${gapKw}`,
+              status: 'needs-content',
+              pageGoal: 'blog_guide',
+              researchSource: 'perplexity',
+              subtopics: ['بررسی اشتباهات خریداران', 'جدول مقایسه سریع'],
+            },
+            {
+              id: makeId('it'),
+              type: 'cluster',
+              title: `مشاوره و انتخاب بهترین گزینه برای ${gapKw}`,
+              status: 'needs-content',
+              pageGoal: 'service_sales',
+              researchSource: 'perplexity',
+              subtopics: ['مزیت‌های رقابتی برند', 'رفع تردید و ثبت درخواست'],
+            },
+          ],
+        };
+
+        setState((prev) => ({
+          ...prev,
+          folders: [newFolder, ...prev.folders],
+          workflowProgress: { ...prev.workflowProgress, clustersCompleted: true },
+          activities: pushActivity(
+            prev,
+            `اجرای سناریوی پوشش ۳ سطحی دستیار: افزودن پیلار و ۲ کلاستر برای «${gapKw}».`
+          ),
+        }));
+        notify(`پیلار و ۲ کلاستر جدید برای «${gapKw}» به درخت موضوعی اضافه شد.`, 'success');
+        return { href: '/clusters', summary: `پیلار «${gapKw}» به درخت موضوعی افزوده شد.` };
+      }
+
+      // Scenario 3: multichannel_feedback_publish
+      const feedbackSource = state.queue.find((q) => q.feedbackNote)?.title || state.studioDoc.title;
+      const publishTitle = customTopic || `به‌روزرسانی و انتشار چندکاناله: ${feedbackSource}`;
+      setState((prev) => {
+        const defaultChannelId: PublishChannelId =
+          prev.publishSettings.connectionType === 'custom-api' ? 'custom-api' : 'wordpress';
+        const newQueueItem: QueueItem = {
+          id: makeId('q'),
+          title: publishTitle,
+          channelId: defaultChannelId,
+          platform:
+            defaultChannelId === 'custom-api' ? 'درگاه اتصال اختصاصی' : 'وردپرس و ووکامرس',
+          scheduledDateJalali: todayKey,
+          scheduledTime: prev.publishSettings.scheduleSlots[0] || '14:00',
+          status: 'ready',
+          siteStatus: prev.publishSettings.publishMode === 'draft' ? 'draft' : 'published',
+          attempts: 0,
+          maxAttempts: 3,
+          note: 'ایجادشده از سناریوی انتشار چندکاناله دستیار هوشمند + همگام‌سازی llms.txt',
+        };
+        return {
+          ...prev,
+          queue: [newQueueItem, ...prev.queue],
+          publishSettings: buildUpdatedLlmsPublishSettings(prev.publishSettings),
+          activities: pushActivity(
+            prev,
+            `اجرای سناریوی انتشار چندکاناله دستیار برای «${publishTitle}» و به‌روزرسانی llms.txt.`
+          ),
+        };
+      });
+      notify('سناریوی انتشار چندکاناله در صف زمان‌بندی ثبت و فایل llms.txt به‌روزرسانی شد.', 'success');
+      return { href: '/publishing#schedule', summary: 'صف انتشار و llms.txt آماده اجرا شد.' };
+    },
+    [notify, pushActivity, state]
   );
 
   const startBackgroundGeneration = useCallback(
@@ -2181,6 +2592,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       deleteKeyword,
       toggleKeywordSelect,
       syncSearchConsole,
+      recordGscUpload,
       addFolder,
       updateFolder,
       deleteFolder,
@@ -2194,11 +2606,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       toggleFolderTopicsSelection,
       bulkUpdateTopicStatus,
       applyWebResearchResults,
+      mergeDoorwayTopics,
+      reangleDoorwayTopic,
       updateStudioDoc,
+      setStudioPageGoal,
+      runStudioAutoFix,
       startBackgroundGeneration,
       loadTopicIntoStudio,
       saveStudioToQueue,
       publishStudioNow,
+      executeAssistantScenario,
       updatePublishSettings,
       toggleLlmsAutoPush,
       pushLlmsTxtNow,
@@ -2258,6 +2675,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       deleteKeyword,
       toggleKeywordSelect,
       syncSearchConsole,
+      recordGscUpload,
       addFolder,
       updateFolder,
       deleteFolder,
@@ -2271,11 +2689,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       toggleFolderTopicsSelection,
       bulkUpdateTopicStatus,
       applyWebResearchResults,
+      mergeDoorwayTopics,
+      reangleDoorwayTopic,
       updateStudioDoc,
+      setStudioPageGoal,
+      runStudioAutoFix,
       startBackgroundGeneration,
       loadTopicIntoStudio,
       saveStudioToQueue,
       publishStudioNow,
+      executeAssistantScenario,
       updatePublishSettings,
       toggleLlmsAutoPush,
       pushLlmsTxtNow,

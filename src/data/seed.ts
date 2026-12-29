@@ -166,6 +166,10 @@ export const INITIAL_SEED_STATE: AppState = {
       suggestionLevel: 'teal',
     },
   ],
+  gscUploadStatus: {
+    hasUploadedFiles: false,
+    uploadedFiles: [],
+  },
   folders: [
     {
       id: 'f-student',
@@ -185,6 +189,7 @@ export const INITIAL_SEED_STATE: AppState = {
           type: 'pillar',
           title: 'راهنمای جامع خرید لپ‌تاپ دانشجویی ۱۴۰۵',
           status: 'published',
+          pageGoal: 'blog_guide',
           targetUrl: '/blog/student-laptop-guide-1405',
           coverImage: SEED_ASSETS.laptopGuideCover,
           researchSource: 'perplexity',
@@ -247,6 +252,7 @@ export const INITIAL_SEED_STATE: AppState = {
           type: 'cluster',
           title: 'بهترین لپ‌تاپ برای رشته‌های مهندسی و برنامه‌نویسی',
           status: 'needs-content',
+          pageGoal: 'service_sales',
           researchSource: 'perplexity',
           promptPack: {
             articlePrompt:
@@ -370,6 +376,7 @@ export const INITIAL_SEED_STATE: AppState = {
       inlineImages: false,
       seoLlms: true,
     },
+    pageGoal: 'blog_guide',
     contentPageType: 'blog',
     wordCountMode: 'auto',
     targetWordRange: '1200-1800',
@@ -428,6 +435,22 @@ export const INITIAL_SEED_STATE: AppState = {
     linkedTopicId: 'it-2',
     lastSavedText: 'ذخیره خودکار در ۱۲ ثانیه پیش',
   },
+  optimizationLogs: [
+    {
+      id: 'opt-seed-1',
+      documentId: 'doc-seed-student',
+      title: 'راهنمای جامع خرید لپ‌تاپ دانشجویی ۱۴۰۵',
+      pageGoal: 'blog_guide',
+      scoreBefore: 72,
+      scoreAfter: 96,
+      fixedIssues: [
+        'تنظیم پاسخ کوتاه هوش مصنوعی در بازهٔ استاندارد ۴۰ تا ۶۰ کلمه',
+        'درج لینک داخلی مستقیم به صفحهٔ پیلار و جدول مقایسه',
+      ],
+      timestampText: 'دیروز، ساعت ۱۶:۲۰ به وقت تهران',
+      createdAtJalali: '1405/10/01',
+    },
+  ],
   publishSettings: {
     connectionType: 'wordpress',
     publishMode: 'draft',

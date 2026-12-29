@@ -115,7 +115,7 @@ export default function LandingPage() {
                   </span>
                   <span className="inline-flex items-center gap-1.5">
                     <CheckCircle2 className="w-4 h-4 text-primary shrink-0" />
-                    <span>حافظه هوشمند پروژه (RAG)</span>
+                    <span>حافظه هوشمند پروژه و مشاور زنده</span>
                   </span>
                 </div>
               </div>
